@@ -63,12 +63,14 @@ def recompute(
     *,
     run_hooks: bool = False,
     env: dict[str, str] | None = None,
+    hook_command: str | None = None,
 ) -> Recomputation:
     """Derive every row again from `subject_path` and compare.
 
     Nothing from the artifact runs unless `run_hooks` is true; the rows that need it are then
     listed in `not_recomputed`. They run in a copy of the artifact. A command or a variable named
-    only by the report is never used: the report is what is being checked.
+    only by the report is never used: the report is what is being checked. A report on a single hook
+    therefore needs `hook_command`, the command as the caller knows it.
     """
     subject = Path(subject_path)
     predicate = stmt["predicate"]
@@ -84,6 +86,7 @@ def recompute(
     if n > MAX_SAMPLES and run_hooks:
         why = f"the report asks for {n} runs, more than the {MAX_SAMPLES} allowed"
         refused["cost.latency_ms"] = why
+    given = hook_command if run_hooks and kind != "plugin" else None
     derived = {
         r.attribute: r.to_dict()
         for r in derived_rows(
@@ -94,6 +97,7 @@ def recompute(
             env=env,
             n=1 if refused else n,
             run_hooks=run_hooks,
+            hook_command=given,
         )
     }
     for attribute in refused:
@@ -106,9 +110,13 @@ def recompute(
             # Its hooks would go unmentioned: every kind but a plugin has none to report on.
             derived.pop(attribute, None)
             refused[attribute] = f"the artifact is a plugin; the report names another kind: {kind}"
-        elif kind in ("hook", "mcp-server") and said.get(attribute) != NOT_APPLICABLE:
+        elif (
+            given is None
+            and kind in ("hook", "mcp-server")
+            and said.get(attribute) != NOT_APPLICABLE
+        ):
             derived.pop(attribute, None)
-            why = "the command was given to `produce`, so only the report names it"
+            why = "only the report names the command; give it yourself with --hook-command"
             (refused if run_hooks else not_recomputed)[attribute] = why
     for row in reported:
         attribute = row["attribute"]

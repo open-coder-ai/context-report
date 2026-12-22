@@ -158,9 +158,29 @@ def test_a_command_named_only_by_the_report_is_never_run(tmp_path: Path) -> None
     _row(stmt, "reachability")["conditions"]["command"] = f"touch {marker}"
     result = recompute(stmt, subject, run_hooks=True)
     assert not marker.exists()
-    assert "only the report names it" in result.refused["reachability"]
+    assert "only the report names the command" in result.refused["reachability"]
     assert not result.ok, "the caller asked for every row, and this one rests on the report"
     assert recompute(stmt, subject).ok
+
+
+def test_a_report_on_one_hook_is_confirmed_by_who_knows_the_command(tmp_path: Path, capsys) -> None:
+    subject = tmp_path / "hook"
+    subject.mkdir()
+    (subject / "h.py").write_text(ALLOW)
+    command = f"python3 {subject}/h.py"
+    how = {"subject": subject, "subject_kind": "hook", "target": "claude_code"}
+    stmt = produce_statement(**how, hook_command=command, n=1)
+    result = recompute(stmt, subject, run_hooks=True, hook_command=command)
+    assert result.ok
+    assert not result.not_recomputed
+    other = recompute(stmt, subject, run_hooks=True, hook_command="python3 /gone.py")
+    assert "reachability" in {d.attribute for d in other.mismatches}
+    path = tmp_path / "r.json"
+    path.write_text(json.dumps(stmt))
+    line = ["verify", str(path), "--subject", str(subject), "--hook-command", command]
+    assert main([*line, "--run-hooks"]) == 0
+    assert main(line) == 2
+    assert "--hook-command needs --run-hooks" in capsys.readouterr().err
 
 
 def test_a_report_cannot_ask_for_endless_samples(report: dict, plugin: Path) -> None:

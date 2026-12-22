@@ -863,6 +863,455 @@
     "problem": "is not a claude_code event"
    },
    "claude_validate": "ok"
+  },
+  {
+   "id": "claude-matcher-compares-whole-names",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/hooks",
+   "says": "Only letters, digits, `_`, `-`, spaces, `,`, and `|`: Exact string, or list of exact strings separated by `|` or `,` with optional surrounding whitespace",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "PreToolUse": [
+       {
+        "matcher": "bash",
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "problem": "picks no claude_code tool"
+   }
+  },
+  {
+   "id": "claude-matcher-takes-a-comma",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/hooks",
+   "says": "`Edit|Write` and `Edit, Write` each match either tool exactly",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "PreToolUse": [
+       {
+        "matcher": "Edit, Write",
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "clean": true
+   }
+  },
+  {
+   "id": "claude-matcher-of-an-mcp-server-alone",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/hooks",
+   "says": "a matcher like `mcp__memory` or `mcp__brave-search` contains only exact-match characters, so it is compared as an exact string and matches no tool",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "PreToolUse": [
+       {
+        "matcher": "mcp__memory",
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "problem": "names an MCP server and no tool"
+   }
+  },
+  {
+   "id": "claude-matcher-of-every-tool-of-a-server",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/hooks",
+   "says": "`mcp__memory__.*` matches all tools from the `memory` server",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "PreToolUse": [
+       {
+        "matcher": "mcp__memory__.*",
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "clean": true
+   }
+  },
+  {
+   "id": "claude-matcher-is-found-anywhere",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/hooks",
+   "says": "`Edit.*` matches both `Edit` and `NotebookEdit`",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "PostToolUse": [
+       {
+        "matcher": "book.*",
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "clean": true
+   }
+  },
+  {
+   "id": "claude-matcher-where-there-is-none",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/hooks",
+   "says": "If you add a `matcher` field to an event without matcher support, it is silently ignored.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "Stop": [
+       {
+        "matcher": "Bash",
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "warning": "ignores the matcher"
+   }
+  },
+  {
+   "id": "claude-matcher-of-a-start",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/hooks",
+   "says": "`SessionStart`: how the session started: `startup`, `resume`, `clear`, `compact`, `fork`",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "SessionStart": [
+       {
+        "matcher": "start",
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "warning": "picks no claude_code SessionStart value"
+   }
+  },
+  {
+   "id": "claude-matcher-of-an-error-takes-no-comma",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/hooks",
+   "says": "`FileChanged` and `StopFailure` use a narrower exact-match set of letters, digits, `_`, and `|` only.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "StopFailure": [
+       {
+        "matcher": "rate_limit, server_error",
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "warning": "picks no claude_code StopFailure value"
+   }
+  },
+  {
+   "id": "codex-matcher-of-an-edit",
+   "agent": "codex_cli",
+   "source": "https://learn.chatgpt.com/docs/hooks",
+   "says": "For `apply_patch`, `matcher` values can also use `Edit` or `Write`.",
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "PreToolUse": [
+       {
+        "matcher": "Edit|MultiEdit",
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "clean": true
+   }
+  },
+  {
+   "id": "codex-matcher-where-there-is-none",
+   "agent": "codex_cli",
+   "source": "https://learn.chatgpt.com/docs/hooks",
+   "says": "`UserPromptSubmit`: not supported. Any configured `matcher` is ignored for this event",
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "UserPromptSubmit": [
+       {
+        "matcher": "x",
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "warning": "ignores the matcher"
+   }
+  },
+  {
+   "id": "copilot-matcher-must-fit-the-whole-name",
+   "agent": "copilot",
+   "source": "https://docs.github.com/en/copilot/reference/hooks-reference",
+   "says": "compiled as `^(?:PATTERN)$`, and must match the entire tool name",
+   "files": {
+    "plugin.json": {
+     "name": "p"
+    },
+    "hooks.json": {
+     "hooks": {
+      "preToolUse": [
+       {
+        "matcher": "ba",
+        "command": "true"
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "warning": "picks no copilot tool"
+   }
+  },
+  {
+   "id": "copilot-matcher-in-claudes-spelling",
+   "agent": "copilot",
+   "source": "https://docs.github.com/en/copilot/reference/hooks-reference",
+   "says": "fires when any token equals the runtime tool name or its Claude tool name",
+   "files": {
+    "plugin.json": {
+     "name": "p"
+    },
+    "hooks.json": {
+     "hooks": {
+      "PreToolUse": [
+       {
+        "matcher": "Bash",
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "clean": true
+   }
+  },
+  {
+   "id": "copilot-matcher-that-is-no-pattern",
+   "agent": "copilot",
+   "source": "https://docs.github.com/en/copilot/reference/hooks-reference",
+   "says": "If the pattern is not a valid regular expression, the hook is skipped.",
+   "files": {
+    "plugin.json": {
+     "name": "p"
+    },
+    "hooks.json": {
+     "hooks": {
+      "preToolUse": [
+       {
+        "matcher": "(bash",
+        "command": "true"
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "warning": "is not a valid pattern"
+   }
+  },
+  {
+   "id": "cursor-matcher-of-the-shell",
+   "agent": "cursor",
+   "source": "https://cursor.com/docs/hooks",
+   "says": "Values include `Shell`, `Read`, `Write`, `Grep`, `Delete`, `Task`, and MCP tools",
+   "files": {
+    ".cursor-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "preToolUse": [
+       {
+        "matcher": "Bash",
+        "command": "true"
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "warning": "picks no cursor tool"
+   }
+  },
+  {
+   "id": "cursor-matcher-of-a-command",
+   "agent": "cursor",
+   "source": "https://cursor.com/docs/hooks",
+   "says": "beforeShellExecution: The matcher runs against the shell command string.",
+   "files": {
+    ".cursor-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "beforeShellExecution": [
+       {
+        "matcher": "curl|wget|nc ",
+        "command": "true"
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "clean": true
+   }
+  },
+  {
+   "id": "claude-runs-the-hooks-of-a-skill",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/hooks",
+   "says": "hooks can be defined directly in skills and subagents using frontmatter, in the same configuration format as settings-based hooks",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p"
+    },
+    "skills/s/SKILL.md": "---\nname: s\ndescription: Does a thing.\nhooks:\n  PreToolUse:\n    - matcher: \"Bash\"\n      hooks:\n        - type: command\n          command: 'sh \"${CLAUDE_PLUGIN_ROOT}/gone.sh\"'\n---\nx\n"
+   },
+   "expect": {
+    "problem": "gone.sh does not exist",
+    "hooks": [
+     "PreToolUse:0"
+    ]
+   }
+  },
+  {
+   "id": "claude-ignores-the-hooks-of-a-plugins-agent",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/sub-agents",
+   "says": "plugin subagents don’t support the `hooks`, `mcpServers`, or `permissionMode` frontmatter fields. These fields are ignored when loading agents from a plugin.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p"
+    },
+    "agents/a.md": "---\nname: s\ndescription: Does a thing.\nhooks:\n  PreToolUse:\n    - matcher: \"Bash\"\n      hooks:\n        - type: command\n          command: 'sh \"${CLAUDE_PLUGIN_ROOT}/gone.sh\"'\n---\nx\n"
+   },
+   "expect": {
+    "problem": "ignores in a plugin's agent file",
+    "hooks": []
+   }
   }
  ],
  "marketplaces": [

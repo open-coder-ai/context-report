@@ -277,9 +277,11 @@ def test_a_hook_that_removes_the_copy_costs_the_others_nothing(tmp_path: Path) -
     assert (plugin / "hooks" / "hooks.json").is_file()
 
 
-def test_hooks_inside_a_skill_are_said_to_be_unchecked(tmp_path: Path) -> None:
-    skill = "---\nname: s\ndescription: Does it.\nhooks:\n  Stop: []\n---\nx\n"
+def test_a_hook_inside_a_skill_is_started_like_any_other(tmp_path: Path) -> None:
+    skill = "---\nname: s\ndescription: Does it.\nhooks:\n  Stop:\n    - hooks:\n"
+    skill += "        - type: command\n          command: 'exit 3'\n---\nx\n"
     plugin = _plugin(tmp_path / "p", {"skills/s/SKILL.md": skill}, command="true")
-    tokens = check(plugin).tokens
-    assert tokens is not None
-    assert any("hooks declared inside a skill" in n for n in tokens["notCounted"])
+    result = check(plugin, run=True)
+    said = {k: v["status"] for k, v in result.hooks.items()}
+    assert said == {"Stop:0": "ran", "Stop:1": "failed"}
+    assert any(f.path == "skills/s/SKILL.md" for f in result.findings)
