@@ -37,6 +37,7 @@ CHECKED_KINDS = frozenset({"plugin", "skill", "subagent"})
 
 _BAD_NAME = re.compile(r"[\s@:/\\\x00-\x1f\x7f]")
 _LONGEST_NAME = 64
+_OPEN_FORMAT = "https://agent-plugins.org/schemas/"  #: how an Agent Plugins manifest names itself
 _PLUGIN_FOLDERS = ("skills", "commands", "agents", "hooks")
 
 
@@ -225,7 +226,8 @@ def _declared_part_findings(root: Path, bundle: Bundle, target: str) -> list[Fin
     manifest = bundle.manifest
     if not isinstance(manifest, dict):
         return []
-    if target != "claude_code" and "agent-plugins.org" in str(manifest.get("$schema")):
+    schema = str(manifest.get("$schema"))
+    if target != "claude_code" and schema.startswith(_OPEN_FORMAT):
         return []  # the Agent Plugins format has no such fields: they are ignored
     out = []
     for field in (f"{kind}s" for kind in (layout(target) or {}).get("parts", {})):

@@ -63,6 +63,14 @@ def test_a_schema_url_does_not_switch_off_the_path_checks(tmp_path: Path) -> Non
     (other / "plugin.json").write_text(json.dumps(manifest))
     assert check(other, target="copilot").findings == []
 
+    for lookalike in (
+        "https://example.com/?agent-plugins.org",
+        "http://x.agent-plugins.org.example",
+    ):
+        manifest["$schema"] = lookalike
+        (other / "plugin.json").write_text(json.dumps(manifest))
+        assert not check(other, target="copilot").ok, lookalike
+
 
 def test_no_row_holds_the_words_of_a_parser(tmp_path: Path) -> None:
     """They change between Python versions, and an honest report would then fail elsewhere."""
