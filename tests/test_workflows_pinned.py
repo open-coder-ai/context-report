@@ -1,4 +1,4 @@
-"""Every GitHub Actions `uses:` in every workflow is pinned to a full commit SHA."""
+"""Every `uses:`, in the workflows and in action.yml, is pinned to a full commit SHA."""
 
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ SHA_RE = re.compile(r"^[^@]+@[0-9a-f]{40}$")
 
 
 def _workflow_files() -> list[Path]:
-    return sorted(WORKFLOWS_DIR.glob("*.yml")) + sorted(WORKFLOWS_DIR.glob("*.yaml"))
+    action = WORKFLOWS_DIR.parent.parent / "action.yml"
+    return [action, *sorted(WORKFLOWS_DIR.glob("*.yml")), *sorted(WORKFLOWS_DIR.glob("*.yaml"))]
 
 
 def test_workflows_directory_is_not_empty() -> None:
@@ -26,6 +27,8 @@ def test_every_uses_is_sha_pinned() -> None:
             if not match:
                 continue
             ref = match.group(1)
+            if ref == "$/":  # this repository's own action, at the commit being tested
+                continue
             if not SHA_RE.match(ref):
                 offenders.append(f"{path.relative_to(WORKFLOWS_DIR.parent.parent)}:{lineno}: {ref}")
     assert not offenders, "unpinned action reference(s):\n" + "\n".join(offenders)

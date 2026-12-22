@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -16,6 +17,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from context_report import annotate
 from context_report.produce import discover, payloads, static
 from context_report.produce.conformance import findings as structure_findings
 from context_report.produce.cost import context_tokens_row
@@ -58,6 +60,8 @@ class Checked:
     hooks: dict[str, dict[str, str]]
     #: always-on and on-invoke token estimates; None when the artifact has no text to count.
     tokens: dict[str, Any] | None
+    #: the folder each finding's `path` starts from.
+    folder: str = "."
 
     @property
     def ok(self) -> bool:
@@ -241,7 +245,8 @@ def check(
             "notCounted": uncounted(path, kind, target),
         }
     found.sort(key=lambda f: f.severity != PROBLEM)  # problems first, otherwise in file order
-    return Checked(path.resolve().name, kind, target, found, hooks, tokens)
+    folder = str(path if path.is_dir() else path.parent)
+    return Checked(path.resolve().name, kind, target, found, hooks, tokens, folder)
 
 
 def _count(n: int, noun: str) -> str:
@@ -309,7 +314,13 @@ def add_check_parser(subparsers: Any) -> None:
     )
     p.add_argument("--env", action="append", default=[], metavar="VAR=VALUE", help="used by --run")
     p.add_argument("--strict", action="store_true", help="exit 1 on warnings too")
-    p.add_argument("--json", action="store_true", dest="as_json", help="print the result as JSON")
+    form = p.add_mutually_exclusive_group()
+    form.add_argument("--json", action="store_true", dest="as_json", help="print it as JSON")
+    form.add_argument(
+        "--github",
+        action="store_true",
+        help="for a GitHub Actions step: also show each finding on its file and in the run summary",
+    )
 
 
 def _check_all(args: argparse.Namespace) -> tuple[list[Checked], list[Finding]]:
@@ -338,7 +349,9 @@ def run_check(args: argparse.Namespace) -> int:
     try:
         checked, listing = _check_all(args)
     except (OSError, ValueError) as exc:
-        print(f"error: {exc}", file=sys.stderr)  # noqa: T201
+        print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
+        if args.github:
+            annotate.show_error(str(exc))
         return 2
     if args.as_json:
         doc = {
@@ -347,8 +360,17 @@ def run_check(args: argparse.Namespace) -> int:
         }
         print(json.dumps(doc, indent=2))  # noqa: T201
     else:
-        for f in listing:
-            emit(f"{f.severity.upper()} {f.path}: {printable(f.message)}\n  fix: {f.fix}\n")
-        emit("\n".join(_render(c, ran=args.run) for c in checked).rstrip("\n"))
+        parts = [
+            f"{f.severity.upper()} {f.path}: {printable(f.message)}\n  fix: {f.fix}\n"
+            for f in listing
+        ]
+        parts.extend(_render(c, ran=args.run) for c in checked)
+        text = "\n".join(parts).rstrip("\n")
+        if args.github:
+            placed = [annotate.Placed(Path(args.path), f) for f in listing]
+            placed.extend(annotate.Placed(Path(c.folder), f) for c in checked for f in c.findings)
+            annotate.show(text, placed, os.environ)
+        else:
+            emit(text)
     failed = bool(listing) or any(not c.ok or (args.strict and c.findings) for c in checked)
     return 1 if failed else 0

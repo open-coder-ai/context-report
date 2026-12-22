@@ -51,10 +51,20 @@ tested on Windows.
 
 ### In CI
 
-```yaml
-- run: pip install context-report
-- run: context-report check .
-```
+On GitHub, use the action in this repository, from 0.3.0. Each problem is then shown on its file in the pull
+request, with the fix. The [latest release](https://github.com/open-coder-ai/context-report/releases/latest) has
+the lines to paste into a workflow, pinned to that release's commit.
+
+| Input | Default | What it does |
+|---|---|---|
+| `path` | `.` | The plugin, skill, instruction file or marketplace repository to check. |
+| `target` | every agent the plugin has a manifest for | Agents to check for, separated by spaces: `claude_code`, `codex_cli`, `copilot`, `cursor`. |
+| `strict` | `false` | Fail on warnings too. |
+| `run` | `false` | Also start every hook. This runs the plugin's own code on the runner, so it is refused for `pull_request_target` and `workflow_run`, which can hold secrets. |
+
+The outputs `problems` and `warnings` hold the counts. The action runs on Linux and macOS.
+
+Anywhere else, `pip install context-report` and run `context-report check .`.
 
 ## Reports: evidence someone else can check
 

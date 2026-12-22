@@ -1,0 +1,89 @@
+name: context-report check
+description: Find what is broken in an AI agent plugin, and how to fix it. For Claude Code, Codex, Copilot and Cursor.
+author: open-coder-ai
+branding:
+  icon: check-circle
+  color: purple
+
+inputs:
+  path:
+    description: The plugin, skill, instruction file or marketplace repository to check.
+    required: false
+    default: '.'
+  target:
+    description: >-
+      Agents to check for, separated by spaces: claude_code, codex_cli, copilot, cursor. Default: every agent the
+      plugin has a manifest for.
+    required: false
+    default: ''
+  strict:
+    description: Fail on warnings too.
+    required: false
+    default: 'false'
+  run:
+    description: >-
+      Also start every hook, in a copy of the plugin. This runs the plugin's own code on the runner, so it is refused
+      for the pull_request_target and workflow_run events, which can hold secrets.
+    required: false
+    default: 'false'
+
+outputs:
+  problems:
+    description: How many problems were found, over every agent checked.
+    value: ${{ steps.check.outputs.problems }}
+  warnings:
+    description: How many warnings were found, over every agent checked.
+    value: ${{ steps.check.outputs.warnings }}
+
+runs:
+  using: composite
+  steps:
+    # The workflow's own Python stays as it was: this one is only for the tool.
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+      id: python
+      with:
+        python-version: '3.12'
+        update-environment: false
+
+    # Installed from this action's own commit, so the version you pin is the version that runs. Every package it
+    # needs is pinned by hash. Run outside the workspace, whose files Python could otherwise import.
+    - name: Install context-report
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        SOURCE: ${{ github.action_path }}
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then
+          echo "::error title=context-report::This action runs on Linux and macOS; it is not tested on Windows."
+          exit 2
+        fi
+        "$PYTHON" -I -m venv context-report-venv
+        pip=context-report-venv/bin/pip
+        "$pip" install --quiet --disable-pip-version-check --require-hashes -r "$SOURCE/requirements/install.txt"
+        "$pip" install --quiet --disable-pip-version-check --no-deps --no-build-isolation "$SOURCE"
+
+    - name: Check
+      id: check
+      shell: bash
+      env:
+        CHECK_PATH: ${{ inputs.path }}
+        CHECK_TARGET: ${{ inputs.target }}
+        CHECK_STRICT: ${{ inputs.strict }}
+        CHECK_RUN: ${{ inputs.run }}
+      run: |
+        args=(--github)
+        for target in $CHECK_TARGET; do args+=(--target "$target"); done
+        for flag in strict:"$CHECK_STRICT" run:"$CHECK_RUN"; do
+          case "$flag" in
+            *:true) args+=("--${flag%%:*}") ;;
+            *:false) ;;
+            *) echo "::error title=context-report::The ${flag%%:*} input must be true or false."; exit 2 ;;
+          esac
+        done
+        case "$CHECK_RUN:$GITHUB_EVENT_NAME" in
+          true:pull_request_target | true:workflow_run)
+            echo "::error title=context-report::run is refused for $GITHUB_EVENT_NAME: it would start someone else's code where secrets may be."
+            exit 2 ;;
+        esac
+        "$RUNNER_TEMP/context-report-venv/bin/context-report" check "${args[@]}" -- "$CHECK_PATH"

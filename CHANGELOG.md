@@ -3,6 +3,16 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- A GitHub Action, `action.yml` in this repository: runs `check` and shows each finding on its file in
+  the pull request. It installs the tool from its own commit, with every
+  dependency pinned by hash. Linux and macOS.
+- `check --github`: the same output from any GitHub Actions step, with a run summary and the outputs
+  `problems` and `warnings`. Text that comes from the plugin is never read as a workflow command.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
@@ -145,5 +155,6 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
+[0.3.0]: https://github.com/open-coder-ai/context-report/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/open-coder-ai/context-report/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/open-coder-ai/context-report/releases/tag/v0.1.0
