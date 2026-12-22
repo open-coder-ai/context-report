@@ -12,6 +12,7 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 - Hooks written inside a skill file are read, checked, started with `--run` and part of a report, as Claude Code
   runs them. Hooks in a plugin's agent file are a problem, because Claude Code ignores them.
 - `verify --hook-command`: confirms a report on a single hook, with the command as you know it.
+- `docs/reading-a-report.md`: what each row of a report asks, how it is answered, and what each result means.
 
 ### Changed
 

@@ -29,6 +29,14 @@ def test_every_heading_is_a_schema_attribute() -> None:
     assert not extra, f"attributes.md has headings for unknown attributes: {sorted(extra)}"
 
 
+def test_the_guide_for_readers_explains_every_row_and_result() -> None:
+    guide = (ROOT / "docs" / "reading-a-report.md").read_text(encoding="utf-8")
+    headings = " ".join(line for line in guide.splitlines() if line.startswith("## "))
+    named = re.findall(r"[a-z]+(?:\.[A-Za-z_]+)?", headings.split("## conformance")[1])
+    assert {"conformance", *named} == SCHEMA_ATTRIBUTE_NAMES
+    assert all(f"| `{result}` |" in guide for result in SCHEMA["$defs"]["result"]["enum"])
+
+
 def test_every_predicate_field_is_documented() -> None:
     names = set(SCHEMA["$defs"]["predicate"]["properties"])
     missing = {n for n in names if n not in README}

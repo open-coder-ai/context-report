@@ -29,6 +29,8 @@ As a plugin for the four agents: `plugins/context-report` in the repository, wit
   tell, and the GitHub Action.
 - [Commands](https://github.com/open-coder-ai/context-report/blob/main/docs/cli.md): exit codes, JSON fields, and
   the commands that do use AI models.
+- [How to read a report](https://github.com/open-coder-ai/context-report/blob/main/docs/reading-a-report.md): what each
+  row asks, how it is answered, and what each result means.
 - [Library](https://github.com/open-coder-ai/context-report/blob/main/docs/library.md): the same from Python.
 - [Report format](https://github.com/open-coder-ai/context-report/blob/main/spec/attestation/v0.1/README.md) and
   its [rows](https://github.com/open-coder-ai/context-report/blob/main/spec/attestation/v0.1/attributes.md): a
