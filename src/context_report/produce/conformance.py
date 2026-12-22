@@ -7,8 +7,6 @@ import json
 import re
 from dataclasses import replace
 from datetime import date, datetime, timezone
-from functools import lru_cache
-from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -19,13 +17,14 @@ from context_report.produce.discover import (
     Hook,
     HooksDoc,
     event_entries,
+    handlers_in,
     hooks_in,
     load_json,
     no_dot_slash,
     read_bundle,
 )
 from context_report.produce.findings import PROBLEM, Finding, problem, warning
-from context_report.produce.layout import is_open_format, layout
+from context_report.produce.layout import facts, is_open_format, layout, ruleset
 from context_report.produce.parts import (
     AGENT,
     COMMAND,
@@ -62,17 +61,6 @@ CHECKED_KINDS = frozenset({"plugin", "skill", "subagent"})
 _BAD_NAME = re.compile(r"[\s@:/\\\x00-\x1f\x7f]")
 _LONGEST_NAME = 64
 _PLUGIN_FOLDERS = ("skills", "commands", "agents", "hooks")
-
-
-@lru_cache(maxsize=1)
-def _rules() -> dict[str, Any]:
-    blob = files("context_report.data").joinpath("bundle-rules-v0.1.json").read_text("utf-8")
-    return json.loads(blob)
-
-
-def ruleset() -> str:
-    """The name of the recorded rules, which ends in the day they were read."""
-    return _rules()["ruleset"]
 
 
 #: A quarter: vendors change their formats more often than that.
@@ -131,7 +119,7 @@ def _also_read_by(source: str, event: str, target: str) -> str:
     info = layout(target) or {}
     others = [
         t
-        for t, rules in _rules()["targets"].items()
+        for t, rules in facts("rules").items()
         if t != target
         and event in rules["events"]["names"]
         and (layout(t) or {}).get("hooks_file") == source
@@ -399,6 +387,25 @@ def _hook_findings(root: Path, hooks: list[Hook], target: str) -> list[Finding]:
     return out
 
 
+def _windows_findings(root: Path, docs: tuple[HooksDoc, ...], target: str) -> list[Finding]:
+    """Scripts that a hook's own command for Windows names and that are not in the plugin."""
+    fields = (layout(target) or {}).get("windows_command_fields", [])
+    return [
+        problem(
+            doc.source,
+            f"a {event} hook can't start on Windows: its script {name} {why_not(root, name)}",
+            "put the script in the plugin or correct its path",
+        )
+        for doc in docs
+        for event, entry in event_entries(doc)
+        for handler in handlers_in(entry)
+        for field in fields
+        if isinstance(handler.get(field), str)
+        for name in static.windows_scripts(handler[field], target)
+        if not file_inside(root, name)
+    ]
+
+
 def _ignored_findings(docs: tuple[HooksDoc, ...], target: str) -> list[Finding]:
     return [
         problem(
@@ -444,7 +451,7 @@ def _unread_findings(root: Path, bundle: Bundle, target: str) -> list[Finding]:
 
 def never_runs(event: str, target: str) -> bool | None:
     """Whether hooks on this event never run; None when the recorded list may be incomplete."""
-    rules = _rules()["targets"].get(target)
+    rules = facts("rules").get(target)
     if rules is None or event in rules["events"]["names"]:
         return False
     found = _event_finding("", event, rules, target)
@@ -526,7 +533,7 @@ def findings(
     `listed` is a plugin named by a marketplace, whose entry may stand in for a manifest.
     """
     subject = Path(subject)
-    rules = _rules()["targets"].get(target)
+    rules = facts("rules").get(target)
     if rules is None or subject_kind not in CHECKED_KINDS:
         return []
     out: list[Finding] = []
@@ -542,6 +549,7 @@ def findings(
             out.extend(_doc_findings(doc, rules, target))
             out.extend(_module_findings(subject, doc, rules))
         out.extend(_ignored_findings(bundle.ignored, target))
+        out.extend(_windows_findings(subject, bundle.docs, target))
         out.extend(_hook_findings(subject, hooks_in(bundle), target))
         out.extend(_unread_findings(subject, bundle, target))
     else:
@@ -564,10 +572,10 @@ def conformance_row(
     subject: Path, subject_kind: str, target: str, *, binding: tuple[object, ...] = ()
 ) -> Row:
     """The conformance row; `values.schemaVersion` names the recorded rules it was checked by."""
-    rules = _rules()
-    named = rules["ruleset"]
-    if subject_kind not in CHECKED_KINDS or target not in rules["targets"]:
-        what = f"subjectKind {subject_kind}" if target in rules["targets"] else f"target {target}"
+    rules = facts("rules")
+    named = ruleset()
+    if subject_kind not in CHECKED_KINDS or target not in rules:
+        what = f"subjectKind {subject_kind}" if target in rules else f"target {target}"
         return not_measured(
             ATTRIBUTE,
             NOT_AVAILABLE,
@@ -583,7 +591,7 @@ def conformance_row(
         basis=RE_DERIVABLE,
         result=FAILED if broken else unbroken,
         input_hash=input_hash(*binding, ATTRIBUTE, named, subject_kind),
-        conditions={"eventsListComplete": rules["targets"][target]["events"]["complete"]},
+        conditions={"eventsListComplete": rules[target]["events"]["complete"]},
         values={"schemaVersion": named, "findings": [f.to_dict() for f in found]},
         reasoning="; ".join(f"{f.path}: {f.message}" for f in found) or None,
     )

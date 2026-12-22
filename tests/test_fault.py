@@ -127,7 +127,7 @@ def test_unknown_target_says_no_oracle_on_file() -> None:
 @pytest.mark.parametrize(
     ("target", "code", "stdout", "setting", "goes_on"),
     [
-        # Each vendor's own page, 2026-12-22; `on_failure.source` in payloads-v0.1.json names it.
+        # Each vendor's own page, 2026-12-22; `on_failure.source` in data/agents names it.
         ("claude_code", 1, "", {}, True),
         ("claude_code", 2, "", {}, False),
         ("claude_code", 1, "", {"onFailure": "block"}, False),

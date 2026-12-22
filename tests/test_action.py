@@ -76,6 +76,7 @@ def test_a_warning_is_shown_as_one(github: Path, capsys) -> None:
     assert (github / "output").read_text() == "problems=0\nwarnings=1\n"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="no file there can have such a name")
 def test_nothing_a_plugin_names_is_obeyed(github: Path, capsys) -> None:
     """GitHub acts on any line that starts with `::`, whoever wrote it."""
     event = "::set-output name=x::y\n::add-mask::e\r\n::error::fake%0A::stop-commands::z"
@@ -202,7 +203,7 @@ def test_every_input_reaches_the_script_as_a_variable() -> None:
         assert "${{" not in step.get("run", "")
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the action runs on Linux and macOS")
+@pytest.mark.skipif(os.name == "nt", reason="needs the bash of Linux or macOS")
 def test_the_script_passes_the_inputs_on(github: Path) -> None:
     _plugin(github / "a plugin", {"SomethingNew": []})
     assert _run_step(github, path="a plugin")[0] == 0
@@ -215,7 +216,7 @@ def test_the_script_passes_the_inputs_on(github: Path) -> None:
     assert _run_step(github, path="--help")[0] == 2, "a path is never taken for an option"
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the action runs on Linux and macOS")
+@pytest.mark.skipif(os.name == "nt", reason="needs the bash of Linux or macOS")
 def test_a_star_is_not_the_names_of_the_repositorys_files(github: Path) -> None:
     _plugin(github / "p")
     (github / "cursor").write_text("")
@@ -225,7 +226,7 @@ def test_a_star_is_not_the_names_of_the_repositorys_files(github: Path) -> None:
     assert "invalid choice: '*'" in out
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the action runs on Linux and macOS")
+@pytest.mark.skipif(os.name == "nt", reason="needs the bash of Linux or macOS")
 def test_the_repository_cannot_supply_the_tools_own_modules(github: Path) -> None:
     """The step has PYTHONPATH set to the repository, as a workflow for a Python project may."""
     _plugin(github / "p")
@@ -235,7 +236,7 @@ def test_the_repository_cannot_supply_the_tools_own_modules(github: Path) -> Non
     assert not (github / "ran").exists()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the action runs on Linux and macOS")
+@pytest.mark.skipif(os.name == "nt", reason="needs the bash of Linux or macOS")
 @pytest.mark.parametrize(
     "event",
     [
@@ -259,20 +260,7 @@ def test_hooks_are_not_started_where_secrets_may_be(github: Path, event: str) ->
         assert (github / "ran").exists(), allowed
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the action runs on Linux and macOS")
-def test_the_install_step_refuses_windows_and_installs_what_the_package_needs(
-    tmp_path: Path,
-) -> None:
-    proc = subprocess.run(  # noqa: S603 -- the action's own script, test-only
-        ["bash", "-eo", "pipefail", "-c", _step("Install context-report")["run"]],  # noqa: S607
-        env={**os.environ, "RUNNER_OS": "Windows"},
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert proc.returncode == 2
-    assert "not tested on Windows" in proc.stdout
+def test_the_install_step_installs_what_the_package_needs() -> None:
     pinned = (REPO / "requirements" / "install.txt").read_text(encoding="utf-8")
     project = (REPO / "pyproject.toml").read_text(encoding="utf-8")
     needed = re.search(r"^dependencies = \[(.*?)\]", project, re.DOTALL | re.MULTILINE).group(1)

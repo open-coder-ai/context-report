@@ -11,7 +11,7 @@ from context_report.produce.discover import Hook
 from context_report.produce.static import BROKEN, STARTS, UNKNOWN, resolve
 
 ROOT = "${CLAUDE_PLUGIN_ROOT}"
-posix_only = pytest.mark.skipif(os.name == "nt", reason="Windows has no execute bit")
+posix_only = pytest.mark.skipif(os.name == "nt", reason="Windows uses neither the bit nor `#!`")
 
 
 @pytest.fixture
@@ -60,7 +60,7 @@ def test_a_script_in_the_plugin_starts(plugin: Path, command: str) -> None:
         ("bash scripts/good.sh", "relative path"),
         ("./scripts/good.sh", "relative path"),
         pytest.param(f"{ROOT}/scripts/plain.sh", "no execute permission", marks=posix_only),
-        (f"{ROOT}/scripts/crlf.sh", "Windows line endings"),
+        pytest.param(f"{ROOT}/scripts/crlf.sh", "Windows line endings", marks=posix_only),
     ],
 )
 def test_a_hook_that_cannot_start_says_why_and_how_to_fix_it(

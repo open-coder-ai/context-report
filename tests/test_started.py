@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -15,6 +16,8 @@ from context_report.cli import main
 from context_report.produce.run import produce_statement
 from context_report.produce.started import ended_by_a_fault, missing
 
+#: The words and paths of Linux and macOS; on Windows nothing is started, so nothing is read there.
+posix_only = pytest.mark.skipif(os.name == "nt", reason="hooks are not started on Windows")
 ROOT = "${CLAUDE_PLUGIN_ROOT}"
 HERE = Path("/p")
 
@@ -38,6 +41,7 @@ def _plugin(root: Path, files: dict[str, str], event: str = "Stop", **handler: A
     return root
 
 
+@posix_only
 @pytest.mark.parametrize(
     ("code", "said", "command", "lacks"),
     [
@@ -205,6 +209,7 @@ def test_a_missing_program_is_not_said_to_be_a_script(tmp_path: Path) -> None:
     assert found.fix == "install `definitely-not-a-program-xyz`, or bring it with the plugin"
 
 
+@posix_only
 def test_a_file_without_a_first_line_starts_only_through_a_shell(tmp_path: Path) -> None:
     files = {"h.sh": "exit 0\n"}
     direct = _plugin(tmp_path / "direct", files, command=f"{ROOT}/h.sh", args=[])

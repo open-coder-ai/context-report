@@ -11,6 +11,9 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   one that names an MCP server without a tool, one the event ignores, and one that is no valid pattern.
 - Hooks written inside a skill file are read, checked, started with `--run` and part of a report, as Claude Code
   runs them. Hooks in a plugin's agent file are a problem, because Claude Code ignores them.
+- Windows: `check`, the action and `verify` work there. `--run`, `--run-hooks` and `produce` for a plugin with
+  hooks refuse, because each agent starts hooks in its own way on Windows and that is not tested.
+- A script named in Codex's `commandWindows` or Copilot's `powershell` that is not in the plugin is a problem.
 - `verify --hook-command`: confirms a report on a single hook, with the command as you know it.
 - `docs/reading-a-report.md`: what each row of a report asks, how it is answered, and what each result means.
 
@@ -18,6 +21,8 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
 - A plugin's hooks are read up to 5,000 in all. A file that goes over is reported and not read, so no plugin can
   keep the check busy.
+- What is recorded of each agent is one file per agent, in `src/context_report/data/agents`. A weekly job compares
+  the events and tools in it with the vendors' own lists.
 - The rules for each agent are a new version, so `verify` does not accept a `conformance` row of 0.3.0.
 
 ## [0.3.0] - 2026-12-22

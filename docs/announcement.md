@@ -51,8 +51,8 @@ OpenAI-compatible endpoint, hosted or local, with a `baseUrl`; every run is kept
 renders side by side so you can see what a change to the artifact did.
 
 **How to help**: measure your own artifact and open the resulting statement as a PR to
-`spec/attestation/v0.1/examples/`; add a target agent's payload shape to
-`src/context_report/data/payloads-v0.1.json` if your agent isn't one of the four covered today; or
+`spec/attestation/v0.1/examples/`; add a target agent to
+`src/context_report/data/agents` if your agent isn't one of the four covered today; or
 read [`spec/attestation/v0.1/README.md`](../spec/attestation/v0.1/README.md) and tell us where a
 field name or a `basis` case doesn't hold up. The repository is
 [open-coder-ai/context-report](https://github.com/open-coder-ai/context-report); the measurement

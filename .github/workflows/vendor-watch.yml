@@ -1,0 +1,28 @@
+name: Vendor watch
+on:
+  schedule:
+    - cron: "23 4 * * 2"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  # Compares the recorded events and tools of each agent with its vendor's own list. A failure means
+  # that a vendor changed something: read the page, then correct src/context_report/data/agents.
+  # GitHub mails a failed scheduled run to whoever last changed the schedule.
+  watch:
+    name: The vendors' lists are as recorded
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Reads the checkout; writes nothing.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+      # Only the standard library, so nothing is installed.
+      - name: Compare
+        run: python tools/vendor_watch.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

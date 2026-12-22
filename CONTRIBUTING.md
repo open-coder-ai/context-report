@@ -30,8 +30,8 @@ Contributions here get larger in one direction, and you can stop at any rung:
 3. **A policy** — a rule plus the mechanism that enforces it, honestly labelled as enforced or
    advisory.
 4. **An adapter** — support for one more agent, matched to what that agent's hooks can really do.
-   Here that means one more target entry in `src/context_report/data/payloads-v0.1.json` and
-   `bundle-layout-v0.1.json` (a target agent's plugin-bundle layout), or one more `Asker` backend
+   Here that means one more file in `src/context_report/data/agents` (`about.json` there explains the
+   fields), or one more `Asker` backend
    registered in `PROVIDERS` in `src/context_report/run/runner.py` (a model `run` and `judge` can
    actually reach).
 5. **Review** — reading someone else's evidence and saying whether it holds.
@@ -207,11 +207,12 @@ Comment on an issue to claim it — we'll assign it to you so no one double-work
 Concrete, scoped starting points found in the code and the measurement paper — each names the
 file it lives in, so you can go straight there instead of hunting:
 
-1. **Add a fifth target agent's payload shape.** `src/context_report/data/payloads-v0.1.json`
-   covers four target agents (`claude_code`, `codex_cli`, `copilot`, `cursor`). Adding another
-   (Windsurf, Zed, Gemini CLI, Amazon Q Developer CLI, ...) means sourcing its PreToolUse-equivalent
-   payload shape — event key, tool key, deny path — from the vendor's own docs, and grading the
-   entry's `basis` honestly (`vendor-docs` versus `live-run`, per the file's own header comment).
+1. **Add a fifth target agent.** `src/context_report/data/agents` has one file for each of
+   the four target agents (`claude_code`, `codex_cli`, `copilot`, `cursor`). Adding another
+   (Windsurf, Zed, Gemini CLI, Amazon Q Developer CLI, ...) means sourcing where it looks for
+   a plugin's parts, its events, and its PreToolUse-equivalent payload shape — event key, tool key,
+   deny path — from the vendor's own docs, and grading the
+   entry's `basis` honestly (`vendor-docs` versus `live-run`, as `about.json` explains).
 2. **Report where our rules are wrong.** `tests/fixtures/vendor/cases.json` holds small plugins and what
    the vendor's own page says of each. If an agent accepts something `check` calls broken, or the other
    way round, add a case with the page it comes from.

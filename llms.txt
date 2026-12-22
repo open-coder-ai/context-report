@@ -35,7 +35,7 @@ As a plugin for the four agents: `plugins/context-report` in the repository, wit
 - [Report format](https://github.com/open-coder-ai/context-report/blob/main/spec/attestation/v0.1/README.md) and
   its [rows](https://github.com/open-coder-ai/context-report/blob/main/spec/attestation/v0.1/attributes.md): a
   draft, v0.1.
-- [Vendor rules](https://github.com/open-coder-ai/context-report/blob/main/src/context_report/data/bundle-rules-v0.1.json):
+- [Vendor rules](https://github.com/open-coder-ai/context-report/tree/main/src/context_report/data/agents):
   what each agent accepts, with the vendor page each rule comes from.
 - [Changelog](https://github.com/open-coder-ai/context-report/blob/main/CHANGELOG.md),
   [Security](https://github.com/open-coder-ai/context-report/blob/main/SECURITY.md) and

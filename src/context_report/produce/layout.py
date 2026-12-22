@@ -11,9 +11,26 @@ OPEN_FORMAT = "https://agent-plugins.org/schemas/"  #: how an Agent Plugins mani
 
 
 @lru_cache(maxsize=1)
+def _agents() -> dict[str, dict[str, Any]]:
+    """Every agent's file, by target; `about.json` beside them explains their fields."""
+    folder = files("context_report.data").joinpath("agents")
+    found = {f.name.removesuffix(".json"): f for f in folder.iterdir() if f.name.endswith(".json")}
+    return {name: json.loads(found[name].read_text("utf-8")) for name in sorted(found)}
+
+
+@lru_cache(maxsize=3)
+def facts(part: str) -> dict[str, Any]:
+    """One part of what is recorded, `layout`, `rules` or `payloads`, for every target."""
+    return {name: body[part] for name, body in _agents().items() if name != "about"}
+
+
+def ruleset() -> str:
+    """The name of the recorded rules, which ends in the day they were read."""
+    return _agents()["about"]["ruleset"]
+
+
 def table() -> dict[str, Any]:
-    blob = files("context_report.data").joinpath("bundle-layout-v0.1.json").read_text("utf-8")
-    return json.loads(blob)["targets"]
+    return facts("layout")
 
 
 def targets() -> tuple[str, ...]:

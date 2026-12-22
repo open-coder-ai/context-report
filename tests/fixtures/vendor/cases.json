@@ -1312,6 +1312,60 @@
     "problem": "ignores in a plugin's agent file",
     "hooks": []
    }
+  },
+  {
+   "id": "codex-command-for-windows-alone",
+   "agent": "codex_cli",
+   "source": "https://learn.chatgpt.com/docs/hooks",
+   "says": "`commandWindows` is an optional Windows-only command override.",
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "Stop": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true",
+          "commandWindows": "powershell -File \"${PLUGIN_ROOT}\\hooks\\gone.ps1\""
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "problem": "can't start on Windows: its script hooks/gone.ps1 does not exist"
+   }
+  },
+  {
+   "id": "copilot-command-for-windows-alone",
+   "agent": "copilot",
+   "source": "https://docs.github.com/en/copilot/reference/hooks-reference",
+   "says": "`powershell`: Shell command for Windows.",
+   "files": {
+    "plugin.json": {
+     "name": "p"
+    },
+    "hooks.json": {
+     "hooks": {
+      "sessionStart": [
+       {
+        "type": "command",
+        "powershell": "& \"$env:PLUGIN_ROOT\\ok.ps1\" -x"
+       }
+      ]
+     }
+    },
+    "ok.ps1": "exit 0\n"
+   },
+   "expect": {
+    "clean": true
+   }
   }
  ],
  "marketplaces": [

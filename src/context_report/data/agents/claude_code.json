@@ -1,0 +1,381 @@
+{
+  "layout": {
+    "hooks_file": "hooks/hooks.json",
+    "legacy_hooks_files": [],
+    "manifests": [
+      ".claude-plugin/plugin.json"
+    ],
+    "manifest_hooks": "add",
+    "root_var": "CLAUDE_PLUGIN_ROOT",
+    "root_vars": [
+      "CLAUDE_PLUGIN_ROOT"
+    ],
+    "command_fields": [
+      "command"
+    ],
+    "windows_command_fields": [],
+    "hook_folder": "session",
+    "hook_folder_session_events": [],
+    "parts": {
+      "skill": {
+        "folders": [
+          "skills"
+        ],
+        "declared": "add"
+      },
+      "command": {
+        "folders": [
+          "commands"
+        ],
+        "declared": "replace"
+      },
+      "agent": {
+        "folders": [
+          "agents"
+        ],
+        "declared": "replace",
+        "declared_files_only": true
+      }
+    },
+    "basis": "vendor-docs",
+    "source": "https://code.claude.com/docs/en/plugins-reference, https://code.claude.com/docs/en/hooks",
+    "manifest_required": false,
+    "dot_slash": true,
+    "open_format": null,
+    "data_vars": [
+      "CLAUDE_PLUGIN_DATA"
+    ],
+    "project_vars": [
+      "CLAUDE_PROJECT_DIR"
+    ],
+    "mcp_files": [
+      ".mcp.json"
+    ],
+    "marketplaces": [
+      ".claude-plugin/marketplace.json"
+    ],
+    "bare_sources": false,
+    "hook_env": false,
+    "user_settings": "user_config"
+  },
+  "rules": {
+    "events": {
+      "complete": true,
+      "names": [
+        "ConfigChange",
+        "CwdChanged",
+        "DirectoryAdded",
+        "Elicitation",
+        "ElicitationResult",
+        "FileChanged",
+        "InstructionsLoaded",
+        "Interrupt",
+        "MessageDisplay",
+        "Notification",
+        "PermissionDenied",
+        "PermissionRequest",
+        "PostCompact",
+        "PostModelSwitch",
+        "PostToolBatch",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "PreCompact",
+        "PreModelSwitch",
+        "PreSkillShellCommand",
+        "PreToolUse",
+        "SessionEnd",
+        "SessionStart",
+        "Setup",
+        "Stop",
+        "StopFailure",
+        "SubagentStart",
+        "SubagentStop",
+        "TaskCompleted",
+        "TaskCreated",
+        "TeammateIdle",
+        "UserPromptExpansion",
+        "UserPromptSubmit",
+        "WorktreeCreate",
+        "WorktreeRemove"
+      ]
+    },
+    "entry": "nested",
+    "handlers": {
+      "command": [
+        "command"
+      ],
+      "http": [
+        "url"
+      ],
+      "mcp_tool": [
+        "server",
+        "tool"
+      ],
+      "prompt": [
+        "prompt"
+      ],
+      "agent": [
+        "prompt"
+      ]
+    },
+    "skipped_handlers": [],
+    "default_handler": null,
+    "skill_listing_max_chars": 1536,
+    "modules": true,
+    "matchers": {
+      "exact_events": [
+        "PreToolUse",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "PermissionRequest",
+        "PermissionDenied",
+        "SessionStart",
+        "Setup",
+        "SessionEnd",
+        "Notification",
+        "SubagentStart",
+        "PreCompact",
+        "PostCompact",
+        "PreModelSwitch",
+        "PostModelSwitch",
+        "SubagentStop",
+        "ConfigChange",
+        "DirectoryAdded",
+        "Interrupt",
+        "InstructionsLoaded",
+        "UserPromptExpansion",
+        "PreSkillShellCommand",
+        "Elicitation",
+        "ElicitationResult"
+      ],
+      "narrow_exact_events": [
+        "FileChanged",
+        "StopFailure"
+      ],
+      "javascript": true,
+      "whole_name": false,
+      "ignored_events": [
+        "CwdChanged",
+        "UserPromptSubmit",
+        "PostToolBatch",
+        "Stop",
+        "TeammateIdle",
+        "TaskCreated",
+        "TaskCompleted",
+        "WorktreeCreate",
+        "WorktreeRemove",
+        "MessageDisplay"
+      ],
+      "values": {
+        "PreToolUse": "tools",
+        "PostToolUse": "tools",
+        "PostToolUseFailure": "tools",
+        "PermissionRequest": "tools",
+        "PermissionDenied": "tools",
+        "SessionStart": [
+          "startup",
+          "resume",
+          "clear",
+          "compact",
+          "fork"
+        ],
+        "Setup": [
+          "init",
+          "maintenance"
+        ],
+        "SessionEnd": [
+          "clear",
+          "resume",
+          "logout",
+          "prompt_input_exit",
+          "other"
+        ],
+        "Notification": [
+          "permission_prompt",
+          "idle_prompt",
+          "auth_success",
+          "auth_storage_failure",
+          "elicitation_dialog",
+          "elicitation_url_dialog",
+          "elicitation_complete",
+          "elicitation_response",
+          "agent_needs_input",
+          "agent_completed",
+          "quota_auto_resume_fired",
+          "quota_auto_resume_stale",
+          "quota_auto_resume_disabled",
+          "plugin_notification"
+        ],
+        "PreCompact": [
+          "manual",
+          "auto"
+        ],
+        "PostCompact": [
+          "manual",
+          "auto"
+        ],
+        "ConfigChange": [
+          "user_settings",
+          "project_settings",
+          "local_settings",
+          "policy_settings",
+          "skills"
+        ],
+        "DirectoryAdded": [
+          "slash_command",
+          "register_repo_root"
+        ],
+        "StopFailure": [
+          "rate_limit",
+          "authentication_failed",
+          "oauth_org_not_allowed",
+          "account_on_hold",
+          "billing_error",
+          "invalid_request",
+          "model_not_found",
+          "server_error",
+          "max_output_tokens",
+          "cloud_credential_error",
+          "unknown"
+        ],
+        "Interrupt": [
+          "user",
+          "session",
+          "system"
+        ],
+        "InstructionsLoaded": [
+          "session_start",
+          "nested_traversal",
+          "path_glob_match",
+          "include",
+          "compact"
+        ],
+        "PreSkillShellCommand": [
+          "Bash",
+          "PowerShell"
+        ]
+      },
+      "tools": [
+        "Agent",
+        "Artifact",
+        "AskUserQuestion",
+        "Bash",
+        "CodeHost",
+        "CronCreate",
+        "CronDelete",
+        "CronList",
+        "Edit",
+        "EndConversation",
+        "EnterPlanMode",
+        "EnterWorktree",
+        "ExitPlanMode",
+        "ExitWorktree",
+        "Glob",
+        "Grep",
+        "LSP",
+        "ListAgents",
+        "ListConnectors",
+        "ListMcpResourcesTool",
+        "ListPlugins",
+        "ListSkills",
+        "McpEvents",
+        "Monitor",
+        "NotebookEdit",
+        "PowerShell",
+        "PushNotification",
+        "REPL",
+        "Read",
+        "ReadMcpResourceTool",
+        "ReadNotifications",
+        "RemoteTrigger",
+        "ReportFindings",
+        "ScheduleWakeup",
+        "SearchMcpRegistry",
+        "SearchPlugins",
+        "SearchSkills",
+        "SendFeedback",
+        "SendMessage",
+        "SendUserFile",
+        "ShareOnboardingGuide",
+        "Skill",
+        "SubagentHandback",
+        "SuggestConnectors",
+        "SuggestPluginInstall",
+        "SuggestSkills",
+        "Task",
+        "TaskCreate",
+        "TaskGet",
+        "TaskList",
+        "TaskOutput",
+        "TaskStop",
+        "TaskUpdate",
+        "TodoWrite",
+        "ToolSearch",
+        "WaitForMcpServers",
+        "WebFetch",
+        "WebSearch",
+        "Workflow",
+        "Write",
+        "propose_skills"
+      ]
+    },
+    "part_hooks": {
+      "skill": "read",
+      "agent": "ignored"
+    }
+  },
+  "payloads": {
+    "family": "hook_json",
+    "event_key": "hook_event_name",
+    "event_name": "PreToolUse",
+    "tool_key": "tool_name",
+    "tool_value": "Bash",
+    "command_path": [
+      "tool_input",
+      "command"
+    ],
+    "cwd_key": "cwd",
+    "session_key": "session_id",
+    "deny_paths": [
+      [
+        "hookSpecificOutput",
+        "permissionDecision"
+      ],
+      [
+        "decision"
+      ]
+    ],
+    "deny_words": [
+      "deny",
+      "block",
+      "ask"
+    ],
+    "bare_allow": "silent",
+    "basis": "live-run",
+    "on_failure": {
+      "error_exit": "allow",
+      "unreadable_output": "allow",
+      "block_setting": [
+        "onFailure",
+        "block"
+      ],
+      "source": "https://code.claude.com/docs/en/hooks"
+    }
+  },
+  "watch": [
+    {
+      "url": "https://code.claude.com/docs/en/hooks.md",
+      "is": "events",
+      "table": "| Event | When it fires |"
+    },
+    {
+      "url": "https://code.claude.com/docs/en/tools-reference.md",
+      "is": "tools",
+      "table": "| Tool |",
+      "ours_only": [
+        "Task"
+      ],
+      "why": "`Task` is the old name of `Agent` and still accepted"
+    }
+  ]
+}
