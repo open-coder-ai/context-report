@@ -2,8 +2,6 @@
 
 import json
 
-import pytest
-
 from context_report.cli import main
 from context_report.efficacy import cli as efficacy_cli
 from context_report.efficacy import rules
@@ -92,9 +90,8 @@ def test_hand_written_scenarios_skip_generation(tmp_path, capsys, monkeypatch):
     assert json.loads(capsys.readouterr().out)[0]["scenarios"] == 1
 
 
-def test_a_real_run_needs_an_explicit_model(tmp_path, monkeypatch):
+def test_a_real_run_needs_an_explicit_model(tmp_path, monkeypatch, capsys):
     """No model is hardcoded: a run that would call a backend without `--model` stops first."""
     monkeypatch.chdir(_project(tmp_path))
-    with pytest.raises(SystemExit) as exc:
-        main(["efficacy", "--backend", "cli"])
-    assert "--model is required" in str(exc.value)
+    assert main(["efficacy", "--backend", "cli"]) == 2
+    assert "--model is required" in capsys.readouterr().err

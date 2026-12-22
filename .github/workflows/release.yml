@@ -26,8 +26,9 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
         with:
           python-version: "3.11"
-      - run: pip install --require-hashes -r requirements/build.txt
-      - run: python -m build
+      # Without build isolation, so what builds the release is what the hashes name.
+      - run: pip install --require-hashes -r requirements/build.txt -r requirements/install.txt
+      - run: python -m build --no-isolation
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: dist

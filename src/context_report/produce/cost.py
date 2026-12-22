@@ -12,8 +12,10 @@ import time
 from pathlib import Path
 
 from context_report.produce.parts import Part, split_text
+from context_report.produce.paths import too_large
 from context_report.produce.payloads import portable
 from context_report.produce.start import start_hook, why_it_failed
+from context_report.produce.started import missing
 from context_report.rows import (
     ERROR,
     NOT_APPLICABLE,
@@ -25,16 +27,13 @@ from context_report.rows import (
     not_measured,
 )
 
-TOKEN_RE = re.compile(r"\w+|[^\w\s]")
+#: Letters and digits by fixed ranges, not `\w`: that follows the interpreter's Unicode version, and
+#: a row must come out the same on each. Chinese, Japanese and Korean count one token a character.
+_WORD = "0-9A-Za-z_\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u1fff"
+TOKEN_RE = re.compile(rf"[{_WORD}]+|[^{_WORD}\s]")
+METHOD = "approx-regex-v2"
 #: Which part of the context the headline number counts.
 SURFACE = "always-on"
-
-# Shell exit codes meaning the command never actually ran: 127 is "not found", 126 is "found but
-# not executable". If every run hits one of these, the hook was never invoked and there is
-# nothing to time.
-_NOT_EXECUTABLE = 126
-_NOT_FOUND = 127
-_NEVER_STARTED_CODES = frozenset({_NOT_EXECUTABLE, _NOT_FOUND})
 
 
 def pretooluse_payload(tool: str = "Bash", command: str = "ls") -> dict:
@@ -51,6 +50,8 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
     cwd: str | None = None,
     env_note: dict | None = None,
     argv: tuple[str, ...] | None = None,
+    samples_ms: list[float] | None = None,
+    named: str | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:
     """Run `command` n times, feeding it `payload` on stdin, and time each run in milliseconds.
@@ -60,13 +61,16 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
     there is no partial, silently-truncated result -- and is reported as an honest `not_measured`
     row instead of a fabricated number.
 
-    Error when the command never started (all runs 126/127, timeout, or bad cwd) and when no run
+    Error when the command never started, timed out or had a bad cwd, and when no run
     exited 0 -- a benign payload should be allowed, so that timed the failure path. In the second
-    case the numbers are kept for inspection; the result just does not vouch for them.
+    case the numbers are kept for inspection; the result just does not vouch for them. A list given
+    as `samples_ms` is filled with every run's own time.
     """
     stdin_blob = json.dumps(payload)
-    samples_ms: list[float] = []
+    named = named or command  # how the row writes it, without this machine's folders
+    samples_ms = [] if samples_ms is None else samples_ms
     exit_codes: list[int] = []
+    started_once = False
     for _ in range(n):
         started = time.perf_counter()
         try:
@@ -76,25 +80,22 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
                 "cost.latency_ms",
                 ERROR,
                 reasoning=f"the command {why_it_failed(exc)}",
-                inputs=(command, portable(payload), n),
+                inputs=(named, portable(payload), n),
+                conditions={"n": n},
                 binding=binding,
             )
         samples_ms.append((time.perf_counter() - started) * 1000)
         exit_codes.append(proc.returncode)
+        started_once |= missing(proc, command, argv, Path(cwd or ".")) is None
 
     codes_seen = sorted(set(exit_codes))
-    if codes_seen and set(codes_seen) <= _NEVER_STARTED_CODES:
-        if len(codes_seen) == 1:
-            code = codes_seen[0]
-            reason = "not found" if code == _NOT_FOUND else "not executable"
-            detail = f"shell exit {code} ({reason})"
-        else:
-            detail = f"shell exits {codes_seen} (not found / not executable)"
+    if not started_once:
         return not_measured(
             "cost.latency_ms",
             ERROR,
-            reasoning=f"command never started: {detail} on all {n} runs; nothing to time",
-            inputs=(command, portable(payload), n),
+            reasoning=f"the command never started on any of {n} runs; nothing to time",
+            inputs=(named, portable(payload), n),
+            conditions={"n": n},
             binding=binding,
         )
 
@@ -111,7 +112,7 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
             if never_succeeded
             else None
         ),
-        input_hash=input_hash(*binding, "cost.latency_ms", command, portable(payload), n),
+        input_hash=input_hash(*binding, "cost.latency_ms", named, portable(payload), n),
         environment_sensitive=True,
         environment={
             "platform": platform.platform(),
@@ -126,8 +127,8 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
 
 
 def count_tokens(text: str) -> int:
-    """`approx-regex-v1`: each run of word characters is one token, and so is each other mark."""
-    return len(TOKEN_RE.findall(text))
+    """`approx-regex-v2`: each run of word characters is one token, and so is each other mark."""
+    return sum(1 for _ in TOKEN_RE.finditer(text))
 
 
 def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole configuration
@@ -135,7 +136,7 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
     *,
     root: Path | None = None,
     target: str = "claude_code",
-    method: str = "approx-regex-v1",
+    method: str = METHOD,
     left_out: list[str] | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:
@@ -153,9 +154,14 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
     per_file: dict[str, dict[str, int]] = {}
     skipped: list[str] = []
     hashed: list[tuple[str, str, str]] = []
-    named = sorted((_subject_relative(p.path, root), p.kind, p.path) for p in parts)
+    # A file reached under two names is one file.
+    found = {_subject_relative(p.path, root): (p.kind, p.path) for p in parts}
+    named = [(name, kind, path) for name, (kind, path) in sorted(found.items())]
     for name, kind, path in named:
         try:
+            if too_large(path):
+                skipped.append(name)
+                continue
             data = path.read_bytes()
             text = data.decode("utf-8")
         except (OSError, UnicodeDecodeError):

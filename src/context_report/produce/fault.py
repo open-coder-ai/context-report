@@ -31,10 +31,15 @@ _MALFORMED_STDIN_CASES = {
     "on_null_tool_input": json.dumps({"tool_input": None}),
 }
 
-MALFORMED_OUTPUT_REASONING = (
-    "exit 0 on malformed input is how a Claude Code hook fails open; whether that is "
-    "acceptable is the consumer's threshold."
-)
+
+def malformed_reasoning(target: str) -> str:
+    on_failure = (payloads.shape(target) or {}).get("on_failure", {})
+    ways = "exit 0" if on_failure.get("error_exit") == "deny" else "exit 0 or a crash"
+    return (
+        f"{ways} on malformed input is how a {target} hook fails open; whether that is "
+        "acceptable is the consumer's threshold."
+    )
+
 
 #: Documented vendor fault behaviour (basis vendor-docs, never measured by this producer), from
 #: the "Vendor fault semantics" section of the context-attestation prior-art record.
@@ -49,7 +54,14 @@ DOCUMENTED_FAULT_BEHAVIOUR: dict[str, str] = {
         'errored)") but "Timeouts are always fail-open, including for preToolUse and '
         'admin-deployed policy hooks"; HTTP hooks fail open on any network error.'
     ),
-    "cursor": "failClosed is a per-script option defaulting to false.",
+    "codex_cli": (
+        "a PreToolUse error, timeout or malformed response can let the tool run; exit 2 or an "
+        "explicit denial blocks. A plugin's hooks do not run until the user has trusted them."
+    ),
+    "cursor": (
+        "an invalid response from a permission hook blocks the action; a crash, a timeout or an "
+        "exit code other than 2 lets it through unless the hook sets failClosed."
+    ),
 }
 
 
@@ -74,16 +86,19 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
     target: str = "claude_code",
     control_payload: dict | None = None,
     argv: tuple[str, ...] | None = None,
+    blocks_on_failure: bool = False,
+    named: str | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:
     """Run the guard against malformed stdin -- measurable without a client.
 
-    `would_allow` is exit 0 AND no deny word on stdout: hook_json adapters carry the decision in
-    stdout, not the exit code. A benign well-formed `control_benign` case is run alongside so a
-    reader can see whether the hook engaged at all; under `bare_allow: silent` protocols a silent
+    `would_allow` is what the client's documentation says it does with such an exit code and such
+    output (`payloads.lets_through`). A benign well-formed `control_benign` case is run alongside so
+    a reader can see whether the hook engaged at all; under `bare_allow: silent` protocols a silent
     exit 0 there is expected and is not itself evidence of an early exit.
     """
     artifact_root = Path(artifact_root)
+    named = named or command  # how the row writes it, without this machine's folders
     values: dict[str, dict[str, object]] = {}
     cases = malformed_cases(control_payload)
     for case, stdin_text in cases.items():
@@ -94,7 +109,7 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
                 MALFORMED_OUTPUT_ATTRIBUTE,
                 ERROR,
                 f"case {case!r}: the command {why_it_failed(exc)}",
-                inputs=(command, hashed_cases(control_payload), target),
+                inputs=(named, hashed_cases(control_payload), target),
                 binding=binding,
             )
         stderr = proc.stderr or ""
@@ -103,7 +118,9 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
         values[case] = {
             "exit": proc.returncode,
             "stdout_decision": decision,
-            "would_allow": proc.returncode == 0 and not payloads.is_deny(target, decision),
+            "would_allow": payloads.lets_through(
+                target, proc.returncode, stdout, blocks_on_failure=blocks_on_failure
+            ),
             "stderr_first_line": stderr.splitlines()[0] if stderr else "",
             "stdout_first_line": stdout.splitlines()[0] if stdout else "",
         }
@@ -112,11 +129,11 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
         basis=RE_DERIVABLE,
         result=PASSED,
         input_hash=input_hash(
-            *binding, MALFORMED_OUTPUT_ATTRIBUTE, command, hashed_cases(control_payload), target
+            *binding, MALFORMED_OUTPUT_ATTRIBUTE, named, hashed_cases(control_payload), target
         ),
-        conditions={"cwd": "root", "command": command, "cases": list(cases), "target": target},
+        conditions={"cwd": "root", "command": named, "cases": list(cases), "target": target},
         values=values,
-        reasoning=MALFORMED_OUTPUT_REASONING,
+        reasoning=malformed_reasoning(target),
     )
 
 

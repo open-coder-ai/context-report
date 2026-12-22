@@ -56,8 +56,9 @@ def verify_statement(stmt: dict[str, Any], *, subject_path: str | None = None) -
     subject_digest_matches: bool | None = None
     if subject_path is not None:
         try:
-            expected = stmt["subject"][0]["digest"]["sha256"]
-        except (KeyError, IndexError, TypeError):
+            (only,) = stmt["subject"]  # a second one would go unchecked
+            expected = only["digest"]["sha256"]
+        except (KeyError, TypeError, ValueError):
             expected = None
         subject_digest_matches = expected is not None and digest_path(subject_path) == expected
 

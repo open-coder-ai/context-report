@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from context_report import rows
+from context_report.produce import payloads
 from context_report.produce.fault import (
     DOCUMENTED_FAULT_BEHAVIOUR,
     client_dependent_rows,
@@ -119,3 +122,34 @@ def test_unknown_target_says_no_oracle_on_file() -> None:
     for row in result_rows:
         assert row.result == rows.NOT_AVAILABLE
         assert "no documented oracle on file" in row.reasoning.lower()
+
+
+@pytest.mark.parametrize(
+    ("target", "code", "stdout", "setting", "goes_on"),
+    [
+        # Each vendor's own page, 2026-12-22; `on_failure.source` in payloads-v0.1.json names it.
+        ("claude_code", 1, "", {}, True),
+        ("claude_code", 2, "", {}, False),
+        ("claude_code", 1, "", {"onFailure": "block"}, False),
+        ("claude_code", 1, "", {"onFailure": "continue"}, True),
+        ("claude_code", 0, "{ not json", {}, True),
+        ("claude_code", 0, "{ not json", {"onFailure": "block"}, False),
+        ("claude_code", 0, "all fine", {"onFailure": "block"}, True),
+        ("claude_code", 1, '{"decision": "block"}', {}, False),
+        ("codex_cli", 1, "", {}, True),
+        ("codex_cli", 2, "", {}, False),
+        ("copilot", 1, "", {}, False),
+        ("copilot", 127, "", {}, False),
+        ("cursor", 1, "", {}, True),
+        ("cursor", 1, "", {"failClosed": True}, False),
+        ("cursor", 0, "{ not json", {}, False),
+        ("cursor", 0, "", {}, True),
+        ("claude_code", 0, "[" * 100_000, {}, True),
+    ],
+)
+def test_a_crash_lets_the_call_through_where_the_vendor_says_so(
+    target: str, code: int, stdout: str, setting: dict, goes_on: object
+) -> None:
+    """A guard that crashed was reported as one that blocks: only Copilot takes a crash as a no."""
+    blocks = payloads.blocks_on_failure(target, setting)
+    assert payloads.lets_through(target, code, stdout, blocks_on_failure=blocks) is goes_on

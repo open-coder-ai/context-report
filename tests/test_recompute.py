@@ -158,13 +158,16 @@ def test_a_command_named_only_by_the_report_is_never_run(tmp_path: Path) -> None
     _row(stmt, "reachability")["conditions"]["command"] = f"touch {marker}"
     result = recompute(stmt, subject, run_hooks=True)
     assert not marker.exists()
-    assert "only the report names it" in result.not_recomputed["reachability"]
+    assert "only the report names it" in result.refused["reachability"]
+    assert not result.ok, "the caller asked for every row, and this one rests on the report"
+    assert recompute(stmt, subject).ok
 
 
 def test_a_report_cannot_ask_for_endless_samples(report: dict, plugin: Path) -> None:
     _row(report, "cost.latency_ms")["conditions"]["n"] = MAX_SAMPLES + 1
     result = recompute(report, plugin, run_hooks=True)
-    assert "samples" in result.not_recomputed["cost.latency_ms"]
+    assert "more than the 1000 allowed" in result.refused["cost.latency_ms"]
+    assert not result.ok
 
 
 def test_json_output_carries_the_recomputation(

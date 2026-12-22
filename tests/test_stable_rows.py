@@ -77,7 +77,7 @@ def test_no_row_holds_the_words_of_a_parser(tmp_path: Path) -> None:
     plugin = _plugin(tmp_path / "p", '{"hooks": {},}')
     (plugin / ".mcp.json").write_text("{,}")
     (plugin / "skills" / "s").mkdir(parents=True)
-    (plugin / "skills" / "s" / "SKILL.md").write_text("---\na: b: c\n---\n")
+    (plugin / "skills" / "s" / "SKILL.md").write_text("---\n[\n---\n")
     shown = [f.detail for f in check(plugin).findings if f.detail]
     assert len(shown) == 3, "`check` still shows them"
     stmt = json.dumps(_produce(plugin))
@@ -88,7 +88,7 @@ def test_a_broken_plugin_gives_these_exact_rows_on_every_python(tmp_path: Path) 
     """Pinned text, not a comparison: CI runs this on each supported version, and all must agree."""
     plugin = _plugin(tmp_path / "p", '{"hooks": {},}')
     (plugin / "skills" / "s").mkdir(parents=True)
-    (plugin / "skills" / "s" / "SKILL.md").write_text("---\na: b: c\n---\n")
+    (plugin / "skills" / "s" / "SKILL.md").write_text("---\n[\n---\n")
     rows = _rows(_produce(plugin))
     unloadable = "is not valid JSON, so nothing in it is loaded"
     unread = (
@@ -151,7 +151,7 @@ def test_an_argument_no_program_can_be_given_breaks_that_hook_only(
     plugin = _plugin(tmp_path / "p", hooks)
     result = check(plugin, run=True)
     assert result.hooks["PreToolUse:0"]["status"] == "broken"
-    assert result.hooks["Stop:0"]["status"] == "starts"
+    assert result.hooks["Stop:0"]["status"] == "ran"
     assert _rows(_produce(plugin))["reachability"]["result"] == FAILED
 
 

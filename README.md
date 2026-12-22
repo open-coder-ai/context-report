@@ -1,66 +1,136 @@
-<div align="center">
+<img src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/figures/cover.svg" width="100%" alt="context-report cover: the question 'Does your plugin really run?', the labels Ran, Failed, Broken and Can't tell, and an example hook whose script is there but which ends with an error when it is run.">
 
-<p><img src="https://raw.githubusercontent.com/open-coder-ai/chock/main/docs/assets/readme/cover-context-report.png" alt="context-report wordmark and mark on a dusk-blue background." width="100%"></p>
+# context-report
 
-</div>
+**Linters say a plugin looks right. context-report starts its hooks and tells you if they run.**
+It checks plugins for Claude Code, Codex, Copilot and Cursor, and gives you a fix for each problem.
+It uses no AI model and sends nothing anywhere. Free and open source.
 
-# Find out if your AI agent plugin really works
+[![CI](https://github.com/open-coder-ai/context-report/actions/workflows/ci.yml/badge.svg)](https://github.com/open-coder-ai/context-report/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/context-report)](https://pypi.org/project/context-report/) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org) [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/open-coder-ai/context-report/badge)](https://scorecard.dev/viewer/?uri=github.com/open-coder-ai/context-report)
 
-A plugin can install without an error and still do nothing: a script is not executable, an event name is
-misspelled, or a hook written for Claude Code never fires in Cursor. `context-report check` finds that and
-tells you the fix, for Claude Code, Codex, Copilot and Cursor. Free and open source (Apache-2.0).
+A plugin can install without an error and still do nothing: an event name is misspelled, a script cannot be
+executed, or a hook starts and crashes at once. The agent often says nothing about it.
 
-[![CI](https://github.com/open-coder-ai/context-report/actions/workflows/ci.yml/badge.svg)](https://github.com/open-coder-ai/context-report/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/context-report)](https://pypi.org/project/context-report/) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org) [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/open-coder-ai/context-report/badge)](https://scorecard.dev/viewer/?uri=github.com/open-coder-ai/context-report) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+## Check your plugin
+
+You need Python 3.10 or later, on Linux or macOS.
 
 ```bash
 pip install context-report
 ```
 
-```
-$ context-report check ./my-plugin
+```console
+$ context-report check --run ./my-plugin
 my-plugin: plugin for claude_code
 
   PROBLEM  hooks/hooks.json: `PostToolUze` is not a claude_code event, so its hooks never run
            fix: did you mean `PostToolUse`?
   PROBLEM  hooks/hooks.json: PreToolUse hook 1 can't start: scripts/guard.sh has no execute permission
            fix: run `chmod +x scripts/guard.sh` and commit it (`git add --chmod=+x scripts/guard.sh`), or name an interpreter in the command
+  WARNING  hooks/hooks.json: Stop hook 1 failed: it started, then ended with exit code 1: ModuleNotFoundError: No module named 'team_library'
+           fix: run it by hand with the same input; an agent treats this as a hook that failed
 
-  Hooks    2 found: 1 can start, 1 broken
-  Context  about 8 tokens in every session, 1,200 more as its parts are used
-  Result   2 problems, 0 warnings
+  Hooks    4 found: 1 ran, 1 failed, 2 broken
+  Context  about 21 tokens in every session, 23 more as its parts are used
+  Result   2 problems, 1 warning
 ```
 
-Point it at a plugin, a skill, an instruction file or a marketplace repository. `check` is new in 0.2.0 and
-needs Python 3.10 or newer.
+**`--run` runs the plugin's own code, with your permissions.** It works in a copy, so the plugin stays as it
+was, but a copy is not a sandbox: use `--run` only on code you trust. Without it, `check` only reads files.
 
-- **It runs nothing by default.** It reads the plugin's files. `--run` also starts every hook, in a copy
-  of the plugin, to test the commands that reading cannot follow; that runs the plugin's own code with
-  your permissions and is not a sandbox.
-- **It checks every agent the plugin has a manifest for** (Claude Code, Codex, Copilot, Cursor), or the
-  ones you name with `--target`. A hook that works in one agent may never fire in another.
-- **It is made for CI.** It exits 1 on a problem, and on a warning too with `--strict`; `--json` prints the
-  same result for a script.
-- **It says what it does not know.** A hook it cannot judge is listed as such, never counted as working.
-  The vendor facts it checks against, with their sources, are in
-  [`bundle-layout-v0.1.json`](src/context_report/data/bundle-layout-v0.1.json) and
-  [`bundle-rules-v0.1.json`](src/context_report/data/bundle-rules-v0.1.json).
+| Option | What it does |
+| :--- | :--- |
+| `--run` | Also start every hook, with a small test event. |
+| `--target AGENT` | Check for this agent: `claude_code`, `codex_cli`, `copilot` or `cursor`. Repeat it for more. Without it, every agent the plugin has a manifest for. |
+| `--html FILE` | Also write the result as a page to read or share. |
+| `--json` | Print the result for a script. The fields are in [`docs/cli.md`](docs/cli.md#check). |
+| `--strict` | Fail on warnings too. |
 
-**What it does not tell you.** "Can start" means the script is there and can be run. It does not mean the
-agent called it: `context-report` does not drive a live agent, does not check a hook's `matcher`, and is not
-tested on Windows.
+It exits 0 when it found no problem, 1 when it found one, and 2 when it could not check at all.
+Point it at a plugin, a skill, an instruction file, or a marketplace repository to check every plugin in it.
 
-### In CI
+### Ask your agent to do it
 
-```yaml
-- run: pip install context-report
-- run: context-report check .
-```
+This repository is also a plugin. With it, you can say "check my plugin". The work is split, so that the session that
+wrote the plugin never marks its own work:
 
-## Reports: evidence someone else can check
+1. The **tool** decides what is broken.
+2. A separate **checker** agent, which has not seen your session, runs the tool, reads the scripts and explains. It
+   changes nothing. A repository with many plugins gets several, side by side.
+3. **Your session** tells you what was found, asks before any hook is started, and makes the fixes you agree to.
+4. A **new checker** confirms each fix, and says so when an error was only hidden.
+
+| Agent | Install | Then |
+| :--- | :--- | :--- |
+| Claude Code | `/plugin install context-report --marketplace open-coder-ai/context-report` | `/context-report:check-plugin` |
+| Codex | `codex plugin marketplace add open-coder-ai/context-report`, then `codex plugin add context-report@context-report` | Ask it to check your plugin. |
+| Copilot | `copilot plugin marketplace add open-coder-ai/context-report`, then `copilot plugin install context-report@context-report` | `/check-plugin` |
+| Cursor | In Customize, choose **From GitHub Repository** and import `open-coder-ai/context-report`. | `/check-plugin` |
+
+The agent uses the `context-report` command, and offers to install it if it is missing. A second skill,
+`plugin-report`, makes and verifies the [reports](#reports-someone-else-can-check) below. The plugin was installed in
+Claude Code 2.1.355; for the other three its files are checked by this tool, and it has not been run in them yet.
+
+### As a page
+
+`context-report check --run --html report.html ./my-plugin` writes one file that loads nothing from the internet.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/assets/report-dark.png">
+  <img alt="The report page for the same plugin: 2 problems and 1 warning, each with its file and its fix, beside a key that says what each mark means." src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/assets/report-light.png" width="760">
+</picture>
+
+## Check every pull request
+
+The GitHub Action in this repository shows each problem on its file in the pull request, with the fix. The
+[latest release](https://github.com/open-coder-ai/context-report/releases/latest) has the lines to paste into a
+workflow, pinned to that release's commit.
+
+| Input | Default | What it does |
+| :--- | :--- | :--- |
+| `path` | `.` | What to check. |
+| `target` | every agent the plugin has a manifest for | Agents to check for, separated by spaces. |
+| `strict` | `false` | Fail on warnings too. |
+| `run` | `false` | Also start every hook. This runs the plugin's own code on the runner. It is refused for events that can hold secrets while running someone else's code, such as `pull_request_target`. |
+
+The outputs `problems` and `warnings` hold the counts, and are empty when the check could not start. GitHub
+shows the first ten errors and ten warnings on their files; the run's summary has the rest. The action runs on
+Linux and macOS. In any other CI, install the package and run `context-report check .`.
+
+## What it checks
+
+| | |
+| :--- | :--- |
+| **Hooks** | The event exists for that agent. The script is there and can be run. With `--run`: it starts, and how it ends. |
+| **Manifest** | It is where the agent looks for it, it is valid, and every path in it leads to a file inside the plugin. |
+| **Skills, commands, agents** | Each file has the name and description the agent needs to offer it. |
+| **MCP servers** | Each one says how to reach it, and the file that declares it can be read. |
+| **Context** | About how much text the plugin adds to every session, and how much only when it is used. |
+
+The agents differ, so a hook that works in one may never fire in another. The rules for each agent, with the
+vendor page each one comes from, are in
+[`bundle-layout-v0.1.json`](src/context_report/data/bundle-layout-v0.1.json) and
+[`bundle-rules-v0.1.json`](src/context_report/data/bundle-rules-v0.1.json). Vendors change their formats, so
+the output says so when these rules are more than 90 days old.
+
+**What it cannot tell you**
+
+- Whether hooks declared inside a skill or agent file work. It says that they are there.
+- Whether the agent itself calls a hook, or whether a hook's `matcher` picks the tools you mean.
+- What a hook does with a real event: `--run` sends a small test event, so a hook can fail only because of that.
+  A failed hook is therefore a warning, not a problem.
+- Whether a hook it cannot follow works. It is listed as "can't tell", never counted as working.
+- Anything about Windows, which is not tested.
+
+"No problems found" means only that: nothing on this list was broken.
+
+## Reports someone else can check
 
 `check` is for you. `produce` writes the same facts, and measurements such as a hook's delay, as a report that
-someone else can verify: one row per fact, each saying whether anyone can recompute it or only the author
-claims it, and never a single pass or fail.
+someone else can verify. Each row says whether anyone can recompute it or only the author claims it. There is
+never one overall pass or fail.
+
+**`produce`, and `verify` with `--run-hooks`, run the plugin's hooks**: in a copy, with your permissions.
 
 ## 30-second quickstart
 
@@ -90,288 +160,72 @@ cat > my-plugin/hooks/hooks.json <<'JSON'
 }
 JSON
 context-report produce --subject ./my-plugin --kind plugin --target claude_code --n 20 --out report.json
-context-report verify report.json --subject ./my-plugin
+context-report verify report.json --subject ./my-plugin --run-hooks
 ```
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/assets/demo.gif" width="760" alt="Terminal recording: context-report produce measures my-plugin, a two-file Claude Code plugin bundle (a PreToolUse hook that denies a command containing &quot;destructive-pattern&quot;), for reachability, cost and fault, writing report.json; context-report verify then reprints every row's re-derivable or claimed basis and ends with the line 'well-formed and bound: True'.">
-</p>
+`verify` checks that the report is about this exact plugin, then works out every row again and compares:
 
-The recording shows version 0.1.0. `verify` reprints each row's `basis` and `result`, says
-`well-formed and bound: True`, then recomputes the rows from the plugin and says how many match —
-never a "pass" for the artifact as a whole. It exits 1 if a row does not match, was left out, or is called
-claimed when it can be recomputed. Rows that run the
-plugin's hooks are recomputed only with `--run-hooks`, and are listed as not recomputed without it.
-`report.json` is one row per fact; each row's `basis`
-is **re-derivable** (anyone can recompute it from the subject) or **claimed** (the author asserts
-it). Three real rows from the `report.json` this exact block just produced:
-
-```json
-[
-  {
-    "attribute": "conformance",
-    "basis": "re-derivable",
-    "result": "PASSED",
-    "inputHash": "sha256:eea01c27fde1f3173122bfc80164be092db1de1db616432f4a56447ca9037c30",
-    "values": {"schemaVersion": "context-report/bundle-rules@2026-12-22", "findings": []}
-  },
-  {
-    "attribute": "reachability",
-    "basis": "re-derivable",
-    "result": "PASSED",
-    "inputHash": "sha256:e275b14193a3fb15ae8f1c79d921872546b746104894c4b05126d9ff8aef8750",
-    "conditions": {"cwdTested": ["root", "nested", "parent", "outside"]},
-    "values": {"reachable_from": ["root", "nested", "parent", "outside"], "unreachable_from": []}
-  },
-  {
-    "attribute": "fault.malformedOutput",
-    "basis": "re-derivable",
-    "result": "PASSED",
-    "inputHash": "sha256:f6146986d97f31aaa1c07f5ba7fc38d29eb10c6f15bda1a7963c681a040ee9e2",
-    "conditions": {"cases": ["on_malformed_json", "on_empty_stdin", "on_null_tool_input", "control_benign"]},
-    "reasoning": "exit 0 on malformed input is how a Claude Code hook fails open; whether that is acceptable is the consumer's threshold."
-  }
-]
+```text
+conformance  re-derivable  PASSED  matches
+reachability  re-derivable  PASSED  matches
+fault.malformedOutput  re-derivable  PASSED  matches
+cost.latency_ms  re-derivable  PASSED  matches; not compared: its times
+efficacy  claimed  NotAvailable (author-reported)
+...
+well-formed and bound: True
+recomputed 10 row(s) from the artifact: 10 match, 0 do not; 0 not recomputed
 ```
 
-The full statement has 11 rows, not 3 — every row's basis, from this exact quickstart block run
-fresh:
+It exits 1 when a row does not match, was left out, or is called claimed although it can be recomputed. Without
+`--run-hooks` it runs nothing, and lists the rows it could not check.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/figures/fig-row-basis-dark.svg">
-  <img alt="Of 11 rows in the report.json this quickstart block produces, 4 are measured from the artifact, 1 is the author's unverified claim, and 6 have not been measured this run — shown as absence of evidence, not a weak score." src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/figures/fig-row-basis-light.svg" width="760">
+  <img alt="Of the 11 rows in this report, 4 are measured and can be recomputed by anyone, 1 is the author's word, and 6 were not measured and say so." src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/figures/fig-row-basis-light.svg" width="760">
 </picture>
 
-Beyond one statement at a time, `context-report run` drives a whole manifest — subjects × models ×
-tasks — and `context-report compare` puts every run of that manifest side by side; see
-[`docs/cli.md`](docs/cli.md) for the manifest schema, `--dry-run`/`--n`/`--resume`, and which
-model providers a manifest can reach.
+A row that could not be measured says `NotAvailable`, `Error` or `NotApplicable`, and why. The format is an
+in-toto predicate, still a draft (v0.1): see the [spec](spec/attestation/v0.1/README.md), its
+[schema](spec/attestation/v0.1/schema.json) and a
+[worked example](spec/attestation/v0.1/examples/plugin-copilot.json). context-report signs nothing itself; the
+CI that makes a report can, for example with GitHub's `actions/attest`.
 
-## How it works
+To call it from Python instead, see [`docs/library.md`](docs/library.md). To measure whether an instruction file
+changes what a model does, which does use AI models, see [`docs/cli.md`](docs/cli.md#run-and-compare).
 
-| Layer | What it is |
-| :--- | :--- |
-| Evidence | context-report: whether a plugin, hook or skill works, with evidence. chock-threat-intel: a weekly ledger of threats, scored against the catalog. |
-| Your agents | Claude Code, Cursor, Copilot, Codex, Gemini, Windsurf, Devin and the rest of the matrix. |
-| Plugins | One generated repo per client: Claude Code, Cursor, Copilot, Codex, Devin. |
-| chock-catalog | 71 policies, each labelled by what it enforces. Installed with `chock add <id>`. |
-| chock | Governance as code: one policy becomes a git hook, a CI gate, native agent hooks and an AGENTS.md rule. |
-| agentseam | The primitives: one handler API over each agent's hooks, instruction files, plugin packaging and config. |
-| Templates | chock-quickstart is what `chock init` leaves behind. chock-example is a working adoption. |
+## What it found
 
-A producer runs the artifact's own hook command against recorded per-target payloads and writes one row per fact.
-A verifier recomputes each `re-derivable` row from the subject and checks the statement is well-formed and
-bound to the artifact by digest. Signing is left to the CI that produces the statement, for example with
-GitHub's `actions/attest`; `context-report` itself signs nothing. Trimmed from a committed statement over a real public plugin
-(`paper/measurements/catalog-sample/official/ai-plugins.json`):
-
-```json
-{
-  "subjectKind": "plugin",
-  "target": {"name": "claude_code"},
-  "attributes": [
-    {
-      "attribute": "cost.context_tokens",
-      "basis": "re-derivable",
-      "result": "PASSED",
-      "inputHash": "sha256:4e85a09a2014600e...",
-      "conditions": {"tokenizer": "approx-regex-v1", "files": 2},
-      "measurement": {"unit": "tokens", "n": 1, "mean": 2289}
-    }
-  ]
-}
-```
-
-v0.1 rows: `conformance` · `reachability` · `decision` · `fault.scriptMissing` ·
-`fault.interpreterMissing` · `fault.timeout` · `fault.malformedOutput` · `cost.latency_ms` ·
-`cost.context_tokens` · `interference` · `efficacy` (extensions use an `x-` prefix). A row that
-could not be measured says `NotAvailable`, `Error` or `NotApplicable` **and why** — never a silent
-pass. **v0.1 draft**: schema at
-[`spec/attestation/v0.1/schema.json`](spec/attestation/v0.1/schema.json), worked example at
-[`spec/attestation/v0.1/examples/plugin-copilot.json`](spec/attestation/v0.1/examples/plugin-copilot.json),
-predicate type `https://open-coder-ai.github.io/context-report/attestation/v0.1`, hosted at
-https://open-coder-ai.github.io/context-report/attestation/v0.1/.
-
-### Two models, not one
-
-Efficacy needs two roles, never one: the **subject model** runs a task with the rule prepended and
-without it; the **judge model** never performs the task, only reads the transcript and decides
-whether that arm met the rule's criterion, held fixed across every subject model so a comparison
-across models is fair. A machine-checkable criterion is graded by code instead, never guessed at.
-
-Subject models come from the manifest, never from code — one manifest lines up every model you can
-reach, the API-shaped ones answering without tools or a checkout:
-
-| Provider | What it reaches |
-| :--- | :--- |
-| `anthropic` | the Anthropic API |
-| `claude-cli` | the local `claude` CLI — compares `opus`, `sonnet` and `fable` under one account login |
-| `openai-compatible` | any server speaking the chat-completions shape, given a `baseUrl`: hosted (OpenAI, Gemini, Mistral, Groq) or local (Ollama, vLLM, LM Studio) |
-| anything else | an honest `NotAvailable` efficacy row, never a guess |
-
-See [`docs/cli.md`](docs/cli.md#every-model-you-can-reach) for the full picture of what a manifest
-can reach.
-
-### Use as a library
-
-Beyond the CLI, `context_report` exposes a small stable API for a catalog or CI job to import
-directly: `check`, `validate`, `verify`, `recompute`, `produce_statement`, `load_manifest`, `run`, `resolve_run_dir`,
-`history_markdown`, `rule_history_markdown`, `render_table`, `render_history` (see `__all__` in
-[`context_report/__init__.py`](src/context_report/__init__.py)).
-
-```python
-from context_report import validate, verify
-
-errors = validate(stmt)  # schema errors, [] means well-formed
-result = verify(stmt, subject_path="clone/")  # bound + schema check, never a verdict
-```
-
-See [`docs/library.md`](docs/library.md) for a full catalog-verification and CI-production example.
-
-## What it stops
-
-context-report stops nothing by itself; it makes a guard's failure visible before you rely on it. Each row
-below is a measured finding from the [measurement paper](paper/context-report.md), over chock's bundles, a sample of 18 public
-Claude Code plugins and seven third-party instruction files and skills.
-
-| Finding | Reading for a guard |
-| :--- | :--- |
-| 3 of 18 public Claude Code plugins (`carta-cap-table`, `carta-crm`, `carta-investors`) share a dispatch script with no execute bit: `reachability` `FAILED, 0 of 4`, exit 126 | the hook is registered and never runs |
-| Every hook that runs, across both samples, allows on malformed input | hooks fail open on malformed input |
-| `npx` hooks cost 916.8 to 941.5 ms p50; local scripts 7.3 to 53.9 ms; context weight about 1,500 to 147,000 tokens | cost varies by two orders of magnitude, per tool call and per context window |
-| No efficacy row reaches `PASSED`; a prompt-injection rule moved nothing on any model | measure a rule before relying on it |
-
-Source for each row: paper [§5.2](paper/context-report.md#52-top-n-catalog-plugins) (catalog plugins) and
-[§5.3](paper/context-report.md#53-instruction-files-and-skills-three-models) (instruction files, three
-models). Timings: produced 2026-09-06, n = 20 samples per hook, on a four-CPU Linux machine (paper line 226).
-
-### Three measurements
-
-**Reachable is not the same as executable.** Of 18 public plugins, three (`carta-cap-table`,
-`carta-crm`, `carta-investors`) share a dispatch script with no execute bit — `reachability`
-`FAILED, 0 of 4`, exit 126. Every hook that runs, across both samples, allows on malformed input.
-See [§5.2](paper/context-report.md#52-top-n-catalog-plugins).
+We measured 18 public Claude Code plugins with version 0.1.0 in September 2026. Three of them share one script
+without the execute permission, so their guard never runs.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/figures/fig-catalog-status-dark.svg">
-  <img alt="Grid of 18 catalog plugins by 4 measured attributes: three plugins fail reachability outright, every plugin that measures malformed-input handling passes it, and not-applicable cells are shown as a neutral dash, never a low score." src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/figures/fig-catalog-status-light.svg" width="760">
+  <img alt="Grid of 18 public plugins by four measurements. Three plugins fail reachability. Every plugin whose handling of malformed input could be measured passes. Cells marked n/a mean there was nothing to measure." src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/figures/fig-catalog-status-light.svg" width="760">
 </picture>
 
-**Cost spans two orders of magnitude.** Hooks that shell out to `npx` cost 916.8–941.5 ms p50; a
-local script costs 7.3–53.9 ms. Context weight varies about a hundredfold across the sample,
-roughly 1,500 to 147,000 tokens. Those counts are of whole files; from 0.2.0 the row gives what is in every
-session apart from what loads only on use. See [§5.2](paper/context-report.md#52-top-n-catalog-plugins).
+- Every hook that ran allowed the action when its input was malformed. Such a guard fails open.
+- A hook that calls `npx` took about 0.9 seconds per call; a local script took 0.007 to 0.054 seconds.
 
-![Per-hook latency, p50 to p95, log scale](paper/figures/fig-latency.svg)
+The method, the limits and the rest of the results are in the [paper](paper/context-report.md#52-top-n-catalog-plugins).
 
-**No efficacy row reaches `PASSED`.** Three instruction files, ablated on `opus`, `sonnet` and
-`fable` (168 recorded transcripts, one judge model held fixed): with four observations per arm the
-95% interval is about ±0.49 wide, and the row reports the interval instead of rounding it to a
-verdict. A naming-convention rule was the one consistent positive (+0.25 to +0.50 on every model);
-a prompt-injection rule moved nothing on any model. See
-[§5.3](paper/context-report.md#53-instruction-files-and-skills-three-models).
+## Questions
 
-![Pooled efficacy lift per subject and model](paper/figures/fig-efficacy-lift.svg)
+**Does it use an AI model?** `check`, `produce` and `verify` do not. `run`, `efficacy` and `judge` do, with the
+models you name.
 
-### Who it's for
+**Does my code leave my machine?** Not through `check`, `produce` or `verify`. `run` sends prompts to the models
+you name. With `--run`, a hook of the plugin can do whatever that hook does.
 
-| Who | What they want |
-| :--- | :--- |
-| A plugin author | what is broken and how to fix it, on their machine and in CI |
-| A catalog maintainer | a submission format their existing verifier can check without adopting anyone else's test suite, and a `re-derivable`/`claimed` split to build a policy on |
-| A researcher or reviewer | a re-derivable record of what was actually measured, not a vendor's prose description of it |
+**Does it make a plugin safe?** No. It finds hooks that do not run. It does not look for malicious code, and it
+stops nothing by itself.
 
-### Supported agents
+## More
 
-`produce` drives the subject's own hook command through recorded per-target payloads — no live
-agent required. `reachability`, `cost.latency_ms` and `fault.malformedOutput` are re-derivable for
-every target below; the three fault rows that need a live client (`fault.scriptMissing`,
-`fault.interpreterMissing`, `fault.timeout`) are always `NotAvailable` in v0.1 and cite a vendor-docs
-oracle where one is on file (none yet for `codex_cli` — see
-[Good first contributions](CONTRIBUTING.md#good-first-contributions)).
-
-Every other hook a plugin declares is read, not run, and counts toward `reachability`. `conformance` is
-checked for all four.
-
-| Agent | What is measured | Config file |
-| :--- | :--- | :--- |
-| `claude_code` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, oracle on file) | `hooks/hooks.json`, and any named in `.claude-plugin/plugin.json` |
-| `codex_cli` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, no oracle on file) | the ones named in `.codex-plugin/plugin.json`, else `hooks/hooks.json` |
-| `copilot` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, oracle on file) | `com.github.copilot/hooks/hooks.json`, else `hooks.json` or `hooks/hooks.json` |
-| `cursor` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, oracle on file) | the ones named in `.cursor-plugin/plugin.json`, else `hooks/hooks.json` |
-
-## Guardrails, not guarantees
-
-Tiers: `commit` is a git hook or CI gate that exits non-zero. `in-agent` is the agent's pre-tool hook: best-effort, and it fails open. `advisory` is rule text the agent reads. No agent reaches `enforced` today. OWASP mappings are partial. Chock does not stop every attack, and context-report does not stop any: it closes common, known entry points before they ship and makes a guard's failure visible.
-
-## FAQ for people and agents
-
-**Does context-report use an LLM?** The producer for reachability, cost and fault rows does not: it makes no model call. Efficacy rows use the subject and judge models you configure in a manifest; without one the row says `NotAvailable`.
-
-**Does my code leave my machine?** context-report adds no new place your code goes. `produce` and `verify` run locally; `run` sends prompts to the model providers you configure.
-
-**Which agents does it work with?** `claude_code`, `codex_cli`, `copilot` and `cursor` (see Supported agents).
-
-**How do I install it, through the repo or through plugins?** `pip install context-report`. To adopt the guardrails it measures, see [chock](https://github.com/open-coder-ai/chock).
-
-**What does it cost?** Free and open source (Apache-2.0). A `produce` run costs no tokens.
-
-**Does it replace SAST or code review?** No. It reports on agent artifacts (plugins, hooks, skills); it does not scan your code.
-
-**Which OWASP and CWE items does it cover?** None; it maps no standards. The catalog's OWASP mappings are partial and labelled so, in chock-catalog `docs/coverage.md`.
-
-## For tools and agents
-
-- [`llms.txt`](llms.txt): a short machine-readable summary of this repo.
-- [`spec/attestation/v0.1/schema.json`](spec/attestation/v0.1/schema.json): the predicate schema; predicate type `https://open-coder-ai.github.io/context-report/attestation/v0.1`.
-- [`spec/attestation/v0.1/attributes.md`](spec/attestation/v0.1/attributes.md): every row's definition.
-- [`spec/attestation/v0.1/examples/plugin-copilot.json`](spec/attestation/v0.1/examples/plugin-copilot.json): a worked example.
-- [`registry.yaml`](https://github.com/open-coder-ai/chock-catalog/blob/main/registry.yaml) and [`docs/coverage.md`](https://github.com/open-coder-ai/chock-catalog/blob/main/docs/coverage.md): the catalog's policies and coverage.
-- [`.claude-plugin/marketplace.json`](https://github.com/open-coder-ai/chock-claude-plugins/blob/main/.claude-plugin/marketplace.json): the Claude plugin marketplace.
-
-## Part of open-coder-ai
-
-The 13 public repositories:
-
-| Repository | What it is |
-| :--- | :--- |
-| [agentseam](https://github.com/open-coder-ai/agentseam) | Core: One handler API over every coding agent. |
-| [chock](https://github.com/open-coder-ai/chock) | Core: Author a policy once, enforce it on every agent. |
-| [chock-catalog](https://github.com/open-coder-ai/chock-catalog) | Policies: The policies, each labelled by what it enforces, with replayed evals. |
-| [context-report](https://github.com/open-coder-ai/context-report) | Evidence: Whether an agent artifact works, and what to fix. |
-| [chock-threat-intel](https://github.com/open-coder-ai/chock-threat-intel) | Evidence: A weekly threat ledger, each entry scored against the catalog. |
-| [chock-claude-plugins](https://github.com/open-coder-ai/chock-claude-plugins) | Plugins: The catalog as Claude Code plugins (generated). |
-| [chock-copilot-plugins](https://github.com/open-coder-ai/chock-copilot-plugins) | Plugins: The catalog as Copilot CLI and VS Code plugins (generated). |
-| [chock-cursor-plugins](https://github.com/open-coder-ai/chock-cursor-plugins) | Plugins: The catalog as Cursor plugins (generated). |
-| [chock-codex-plugins](https://github.com/open-coder-ai/chock-codex-plugins) | Plugins: The catalog as Codex plugins (generated). |
-| [chock-devin-plugins](https://github.com/open-coder-ai/chock-devin-plugins) | Plugins: The catalog as Devin plugins (generated). |
-| [chock-quickstart](https://github.com/open-coder-ai/chock-quickstart) | Template: What chock init leaves behind. |
-| [chock-example](https://github.com/open-coder-ai/chock-example) | Template: A working adoption, one policy per layer. |
-| [.github](https://github.com/open-coder-ai/.github) | Community: Org profile and community health files. |
-
-## Contributing
-
-Bug reports, spec feedback, and PRs are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the
-development loop and the DCO sign-off every commit needs. Discussion, spec proposals, and reports
-of your own runs happen in
-[GitHub Discussions](https://github.com/open-coder-ai/context-report/discussions). See
-[SECURITY.md](SECURITY.md) to report a vulnerability privately.
-
-```bash
-python -m ruff check . && python -m ruff format --check . && python -m pytest -q
-```
-
-Scoped starting points, each naming the file it lives in, are listed under
-[Good first contributions](CONTRIBUTING.md#good-first-contributions): another target agent's
-payload shape, `codex_cli`'s documented fault behaviour, a producer that drives a live client
-for the fault rows, `decision` replay, `interference` measurement, a real tokenizer behind a
-new `method` value, `leave-one-out` arms, and another instruction-file sample for the paper's
-measurements. Comment on a
-[`good first issue`](https://github.com/open-coder-ai/context-report/labels/good%20first%20issue) to claim it, and
-keep the `Co-Authored-By` trailer if an agent helped — every diff is read in full before
-merge either way.
-
-## License
+- [`docs/cli.md`](docs/cli.md): every command, exit code and JSON field.
+- [`llms.txt`](llms.txt): a short summary for agents.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): how to help, with [first tasks](CONTRIBUTING.md#good-first-contributions).
+  Every commit needs a sign-off. Questions go to [Discussions](https://github.com/open-coder-ai/context-report/discussions).
+- [`SECURITY.md`](SECURITY.md): how to report a vulnerability privately.
+- context-report is part of [open-coder-ai](https://github.com/open-coder-ai).
 
 Apache-2.0. See [LICENSE](LICENSE).
-

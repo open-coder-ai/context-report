@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -61,7 +63,7 @@ def test_exec_form_keeps_each_argument_whole(tmp_path: Path) -> None:
     for run in (False, True):
         result = check(plugin, run=run)
         assert result.ok, result.findings
-        assert result.hooks["PreToolUse:0"]["status"] == "starts"
+        assert result.hooks["PreToolUse:0"]["status"] == ("ran" if run else "starts")
     stmt = produce_statement(subject=plugin, subject_kind="plugin", target="claude_code", n=1)
     rows = {r["attribute"]: r for r in stmt["predicate"]["attributes"]}
     assert rows["reachability"]["result"] == PASSED
@@ -93,7 +95,7 @@ def test_a_program_that_cannot_be_started_directly_gets_the_shells_exit_code(
 
 def test_output_that_is_not_text_does_not_stop_the_check(tmp_path: Path) -> None:
     plugin = _plugin(tmp_path / "p", _hook("printf '\\377\\376' >&2; exit 0"))
-    assert check(plugin, run=True).hooks["PreToolUse:0"]["status"] == "starts"
+    assert check(plugin, run=True).hooks["PreToolUse:0"]["status"] == "ran"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
@@ -218,7 +220,7 @@ def test_a_link_loop_is_reported_not_raised(tmp_path: Path) -> None:
 def test_a_pipe_in_the_plugin_does_not_block_a_run(tmp_path: Path) -> None:
     plugin = _plugin(tmp_path / "p", _hook("true && true"))
     os.mkfifo(plugin / "pipe")
-    assert check(plugin, run=True).hooks["PreToolUse:0"]["status"] == "starts"
+    assert check(plugin, run=True).hooks["PreToolUse:0"]["status"] == "ran"
 
 
 def test_what_a_plugin_names_cannot_fake_a_line(tmp_path: Path, capsys) -> None:
@@ -355,7 +357,8 @@ def test_calling_a_row_claimed_does_not_excuse_it(
         rows[:] = [r for r in rows if r["attribute"] != "reachability"]
     rows.append({"attribute": "reachability", "basis": "claimed", "result": "PASSED"})
     assert _verify(stmt, plugin, "--run-hooks") == 1
-    assert "calls this row claimed, but it can be recomputed" in capsys.readouterr().out
+    said = "more than one `reachability` row" if keep_the_true_row else "but it can be recomputed"
+    assert said in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("flags", [(), ("--run-hooks",)])
@@ -365,9 +368,6 @@ def test_leaving_out_the_rows_that_run_hooks_is_noticed(
     plugin, stmt = made
     rows = stmt["predicate"]["attributes"]
     rows[:] = [r for r in rows if r["attribute"] != "reachability"]
-    for row in rows:
-        if row["attribute"] == "cost.latency_ms":  # asking for too many samples turns the run off
-            row.setdefault("conditions", {})["n"] = 1001
     assert _verify(stmt, plugin, *flags) == 1
     assert "reachability: the report leaves this row out" in capsys.readouterr().out
 
@@ -433,3 +433,70 @@ def test_a_git_folder_inside_the_plugin_is_part_of_its_digest(tmp_path: Path) ->
     assert digest_path(tmp_path) == first
     inner.write_text("b")
     assert digest_path(tmp_path) != first
+
+
+# --- input made to be slow, or to use up the memory
+
+
+def test_a_few_lines_that_stand_for_billions_are_not_written_out(tmp_path: Path) -> None:
+    """Ten levels of ten references each: a 500-byte file took 3 GB."""
+    levels = [f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 10)}]" for i in range(1, 10)]
+    fields = ["name", "description", "disable-model-invocation", "alwaysApply", "when_to_use"]
+    block = "\n".join(["a0: &a0 x", *levels, *(f"{f}: *a9" for f in fields)])
+    plugin = _plugin(tmp_path / "p", {})
+    for name in ("skills/s/SKILL.md", "agents/a.md", "commands/c.md", "rules/r.mdc"):
+        (plugin / name).parent.mkdir(parents=True, exist_ok=True)
+        (plugin / name).write_text(f"---\n{block}\n---\nbody\n")
+    started = time.perf_counter()
+    for target in ("claude_code", "codex_cli", "copilot", "cursor"):
+        check(plugin, target=target)
+        produce_statement(subject=plugin, subject_kind="plugin", target=target, n=1)
+    assert time.perf_counter() - started < 10
+
+
+def test_a_file_full_of_hooks_or_of_yaml_is_read_in_seconds(tmp_path: Path) -> None:
+    hooks = {"Stop": [{"hooks": [{"type": "command", "command": "true"}] * 10_000}]}
+    plugin = _plugin(tmp_path / "p", hooks)
+    (plugin / "skills" / "s").mkdir(parents=True)
+    items = "- x\n" * 1_000_000
+    (plugin / "skills" / "s" / "SKILL.md").write_text(f"---\nname: s\nl:\n{items}---\nbody\n")
+    for i in range(20):  # each just short of the limit
+        (plugin / "skills" / f"s{i}").mkdir()
+        block = f"name: s{i}\ndescription: d\nl:\n" + "- x\n" * 4_900
+        (plugin / "skills" / f"s{i}" / "SKILL.md").write_text(f"---\n{block}---\nbody\n")
+    started = time.perf_counter()
+    check(plugin)
+    assert time.perf_counter() - started < 15
+
+
+@pytest.mark.parametrize("word", ["NaN", "Infinity", "-Infinity"])
+def test_a_number_only_python_reads_is_not_json(tmp_path: Path, word: str) -> None:
+    plugin = _plugin(tmp_path / "p", _hook("true"))
+    hooks = plugin / "hooks" / "hooks.json"
+    hooks.write_text(
+        hooks.read_text().replace('"command": "true"', f'"command": "", "timeout": {word}')
+    )
+    assert "is not valid JSON" in _messages(plugin)
+
+
+def test_folders_too_deep_and_places_that_cannot_be_written_end_with_2(
+    tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = _plugin(tmp_path / "p", _hook("true"))
+    produce = ["produce", "--subject", str(plugin), "--kind", "plugin", "--target", "cursor"]
+    assert main([*produce, "--n", "1", "--out", str(tmp_path)]) == 2
+    assert main(["efficacy", "--dry-run", str(tmp_path / "missing.md")]) == 2
+    monkeypatch.chdir(plugin)
+    for _ in range(1200):
+        os.mkdir("d")
+        os.chdir("d")
+    os.chdir(plugin)
+    assert main(["check", str(plugin)]) in (0, 2), "3.12 and later read it, earlier ones say so"
+    assert "Traceback" not in capsys.readouterr().err
+    subprocess.run(["rm", "-r", "d"], cwd=plugin, check=True)  # noqa: S607 -- pytest cannot
+
+
+def test_a_file_with_the_name_of_our_own_scratch_folder_stops_nothing(tmp_path: Path) -> None:
+    plugin = _plugin(tmp_path / "p", _hook("cat > /dev/null"))
+    (plugin / "_context_report_tmp").write_text("")
+    assert check(plugin, run=True).hooks["PreToolUse:0"]["status"] == "ran"

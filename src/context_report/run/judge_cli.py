@@ -11,7 +11,9 @@ from context_report.run import compare, judge
 
 
 def add_judge_parser(subparsers: Any) -> None:
-    p = subparsers.add_parser("judge", help="grade recorded transcripts with a judge model")
+    p = subparsers.add_parser(
+        "judge", help="with an AI model: grade the transcripts of a `run` again"
+    )
     p.add_argument("out", help="the manifest's `out` directory (or one run directory)")
     p.add_argument("--judge", required=True, help="provider/id of the judge model")
     p.add_argument("--run", default=None, help="run id under out/runs/ (default: the latest)")
@@ -26,7 +28,7 @@ def add_judge_parser(subparsers: Any) -> None:
 
 
 def add_compare_parser(subparsers: Any) -> None:
-    p = subparsers.add_parser("compare", help="table of efficacy across models or subjects")
+    p = subparsers.add_parser("compare", help="table of what the runs of `run` found")
     p.add_argument("out", help="the manifest's `out` directory (or one run directory)")
     p.add_argument("--by", choices=(compare.BY_MODEL, compare.BY_SUBJECT), default=compare.BY_MODEL)
     p.add_argument(

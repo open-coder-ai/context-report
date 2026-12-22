@@ -78,7 +78,7 @@ def test_a_hook_that_cannot_start_says_why_and_how_to_fix_it(
     "command",
     [
         f"[ -f {ROOT}/x ] && {ROOT}/x",
-        f"{ROOT}/scripts/gone.sh || true",
+        f"{ROOT}/scripts/gone.sh || echo failed",
         f"cat $(dirname {ROOT})/x",
         "npx some-package",
         "jq .",

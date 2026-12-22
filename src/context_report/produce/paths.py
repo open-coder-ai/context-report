@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 GIT = ".git"  #: the repository's own data: not installed with a plugin, not covered by its digest
+#: Larger than any text an agent reads. Without a limit one file could fill the memory.
+MAX_BYTES = 10_000_000
+TOO_LARGE = "is larger than 10 MB, so it was not read"
 
 
 def _locate(root: Path, name: str | Path) -> tuple[Path | None, str | None]:
@@ -37,13 +41,33 @@ def why_not(root: Path, name: str | Path) -> str:
     path, why = _locate(root, name)
     if why:
         return why
-    return "does not exist" if path is None or not path.exists() else "is a folder, not a file"
+    gone = path is None or not holds_something(path)
+    return "does not exist" if gone else "is a folder, not a file"
 
 
 def file_inside(root: Path, name: str | Path) -> Path | None:
     """The same as `inside`, for a file that is there."""
     path = inside(root, name)
     return path if path is not None and path.is_file() else None
+
+
+def holds_something(path: Path) -> bool:
+    """Whether this is a file, or a folder with a file somewhere in it.
+
+    An empty folder counts as absent: git does not keep one and the digest does not see it, so the
+    same report would otherwise hold here and not in a clone.
+    """
+    if not path.is_dir():
+        return path.exists()
+    # A link to a folder is listed as a folder, and is something all the same.
+    return any(
+        names or any(Path(folder, f).is_symlink() for f in folders)
+        for folder, folders, names in os.walk(path)
+    )
+
+
+def too_large(path: Path) -> bool:
+    return path.stat().st_size > MAX_BYTES
 
 
 def links_leaving(root: Path) -> list[str]:

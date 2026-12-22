@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from importlib.resources import files
@@ -67,9 +69,10 @@ def _is_git_data(relative: Path) -> bool:
 
 
 def digest_path(path: str | Path) -> str:
-    """sha256 of a file; for a directory, sha256 over sorted `relpath\\0sha256(content)\\n` lines.
+    """sha256 of a file; for a directory, sha256 over `relpath\\0sha256(content)\\n` lines.
 
-    A tree digest defined this simply can be recomputed by anyone with a shell, which is the point.
+    The lines are sorted by the bytes of the path, as `LC_ALL=C sort` does, so that anyone with a
+    shell can compute it. File permissions are not covered: archives and Windows do not keep them.
     """
     p = Path(path)
     if p.is_file():
@@ -79,11 +82,10 @@ def digest_path(path: str | Path) -> str:
     _refuse_links_leaving(p)
     lines = []
     files = (x for x in p.rglob("*") if x.is_file() and not _is_git_data(x.relative_to(p)))
-    for f in sorted(files):
-        lines.append(
-            f"{f.relative_to(p).as_posix()}\0{hashlib.sha256(f.read_bytes()).hexdigest()}\n"
-        )
-    return hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
+    named = {f.relative_to(p).as_posix(): f for f in files}
+    for name in sorted(named, key=os.fsencode):
+        lines.append(f"{name}\0{hashlib.sha256(named[name].read_bytes()).hexdigest()}\n")
+    return hashlib.sha256(os.fsencode("".join(lines))).hexdigest()
 
 
 def now_utc() -> str:
@@ -157,4 +159,19 @@ def validate(stmt: dict[str, Any]) -> list[str]:
     Never raises on a bad instance. See `schema_errors.format_error` for the path convention,
     including the `(root)` marker used for a top-level error.
     """
-    return format_errors(Draft202012Validator(schema()).iter_errors(stmt))
+    return [
+        *format_errors(Draft202012Validator(schema()).iter_errors(stmt)),
+        *(f"predicate/attributes: more than one `{a}` row" for a in _repeated(stmt)),
+    ]
+
+
+def _repeated(stmt: Any) -> list[str]:
+    """Attributes with two rows: a reader would take one and never see that the other disagrees."""
+    predicate = stmt.get("predicate") if isinstance(stmt, dict) else None
+    rows = predicate.get("attributes") if isinstance(predicate, dict) else None
+    names = (
+        [r.get("attribute") for r in rows or () if isinstance(r, dict)]
+        if isinstance(rows, list)
+        else []
+    )
+    return [n for n, times in Counter(n for n in names if isinstance(n, str)).items() if times > 1]
