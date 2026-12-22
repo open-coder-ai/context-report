@@ -20,6 +20,9 @@ Install with `pip install context-report`.
 "No problems found" does not mean that the agent calls the hooks, that the plugin does what it says, or that it
 is safe.
 
+As a plugin for the four agents: `plugins/context-report` in the repository, with the skills `check-plugin` and
+`plugin-report`.
+
 ## Docs
 
 - [README](https://github.com/open-coder-ai/context-report/blob/main/README.md): what it checks, what it cannot

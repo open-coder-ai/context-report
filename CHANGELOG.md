@@ -11,6 +11,10 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   pull request. It installs the tool from its own commit, with every dependency pinned by hash. Linux and
   macOS. It starts hooks only when asked, and only for events that cannot hold secrets while running someone
   else's code.
+- An agent plugin for Claude Code, Codex, Copilot and Cursor, in `plugins/context-report`, with two skills:
+  `check-plugin` finds and fixes what is broken, and asks before it starts a hook; `plugin-report` makes or verifies a
+  report.
+- `context-report --version`.
 - `check --run` says of each hook whether it ran, failed or is broken. A hook that starts and then crashes, for
   example for a missing library, is a warning with its last line of output and what the agent does meanwhile.
 - `check --html FILE`: the result as one page, without scripts and without anything loaded from elsewhere.

@@ -93,7 +93,7 @@ def test_a_plugin_cannot_be_reported_as_something_nobody_can_check(
     for flags in ((), ("--run-hooks",)):
         assert _verify(stmt, plugin, *flags) == 1
         said = capsys.readouterr().out
-        assert f"the artifact is a plugin, but the report calls it a {kind}" in said
+        assert f"the artifact is a plugin; the report names another kind: {kind}" in said
 
 
 def test_a_missing_script_shows_without_running_anything(tmp_path: Path) -> None:

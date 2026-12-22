@@ -1,0 +1,14 @@
+{
+  "name": "context-report",
+  "description": "Finds what is broken in an agent plugin and fixes it, and can start its hooks to see if they really run.",
+  "owner": {
+    "name": "open-coder-ai"
+  },
+  "plugins": [
+    {
+      "name": "context-report",
+      "source": "./plugins/context-report",
+      "description": "Finds what is broken in an agent plugin and fixes it, and can start its hooks to see if they really run."
+    }
+  ]
+}

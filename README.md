@@ -49,6 +49,22 @@ was, but a copy is not a sandbox: use `--run` only on code you trust. Without it
 It exits 0 when it found no problem, 1 when it found one, and 2 when it could not check at all.
 Point it at a plugin, a skill, an instruction file, or a marketplace repository to check every plugin in it.
 
+### Ask your agent to do it
+
+This repository is also a plugin. With it, you can say "check my plugin": your agent runs the tool, explains each
+problem and makes the fixes you agree to. It asks before it starts any hook.
+
+| Agent | Install | Then |
+| :--- | :--- | :--- |
+| Claude Code | `/plugin install context-report --marketplace open-coder-ai/context-report` | `/context-report:check-plugin` |
+| Codex | `codex plugin marketplace add open-coder-ai/context-report`, then `codex plugin add context-report@context-report` | Ask it to check your plugin. |
+| Copilot | `copilot plugin marketplace add open-coder-ai/context-report`, then `copilot plugin install context-report@context-report` | `/check-plugin` |
+| Cursor | In Customize, choose **From GitHub Repository** and import `open-coder-ai/context-report`. | `/check-plugin` |
+
+The agent uses the `context-report` command, and offers to install it if it is missing. A second skill,
+`plugin-report`, makes and verifies the [reports](#reports-someone-else-can-check) below. The plugin was installed in
+Claude Code 2.1.355; for the other three its files are checked by this tool, and it has not been run in them yet.
+
 ### As a page
 
 `context-report check --run --html report.html ./my-plugin` writes one file that loads nothing from the internet.

@@ -105,7 +105,7 @@ def recompute(
         if disguised:
             # Its hooks would go unmentioned: every kind but a plugin has none to report on.
             derived.pop(attribute, None)
-            refused[attribute] = f"the artifact is a plugin, but the report calls it a {kind}"
+            refused[attribute] = f"the artifact is a plugin; the report names another kind: {kind}"
         elif kind in ("hook", "mcp-server") and said.get(attribute) != NOT_APPLICABLE:
             derived.pop(attribute, None)
             why = "the command was given to `produce`, so only the report names it"

@@ -56,6 +56,7 @@ def _add_verify_parser(subparsers: Any) -> None:
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="context-report")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
     add_check_parser(subparsers)
     add_produce_parser(subparsers)
