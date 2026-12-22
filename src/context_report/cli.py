@@ -39,7 +39,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     verify_parser = subparsers.add_parser(
         "verify",
-        help="check a statement is well-formed and, with --subject, that its rows are true of it",
+        help="check a report is well-formed and, with --subject, that its rows are true of it",
     )
     verify_parser.add_argument("statement", help="path to the statement JSON file")
     verify_parser.add_argument(
@@ -50,7 +50,7 @@ def _build_parser() -> argparse.ArgumentParser:
     verify_parser.add_argument(
         "--run-hooks",
         action="store_true",
-        help="also recompute the rows that run the plugin's own hooks, with your permissions",
+        help="also recompute the rows that run hooks: in a copy, with your permissions",
     )
     verify_parser.add_argument(
         "--env",
@@ -72,6 +72,8 @@ def _row_note(attribute: str, basis: str, recomputation: Recomputation | None) -
         return " (author-reported)" + "  CAN BE RECOMPUTED, so it may not be claimed" * relabelled
     if recomputation is None:
         return ""
+    if attribute in recomputation.refused:
+        return f"  CANNOT BE CHECKED: {recomputation.refused[attribute]}"
     if attribute in recomputation.not_recomputed:
         return f"  not recomputed: {recomputation.not_recomputed[attribute]}"
     if any(d.attribute == attribute for d in recomputation.mismatches):
@@ -107,6 +109,7 @@ def _recomputed_lines(recomputation: Recomputation, produced_by: str | None) -> 
         f"  {a}: the report calls this row claimed, but it can be recomputed"
         for a in recomputation.relabelled
     )
+    lines.extend(f"  {a}: {why}" for a, why in recomputation.refused.items())
     if lines and produced_by not in (None, __version__):
         lines.append(
             f"  the report was made by context-report {produced_by} and this is {__version__}, "
@@ -117,7 +120,7 @@ def _recomputed_lines(recomputation: Recomputation, produced_by: str | None) -> 
         0,
         f"recomputed {done} row(s) from the artifact: "
         f"{done - len(recomputation.mismatches)} match, {len(recomputation.mismatches)} do not; "
-        f"{len(recomputation.not_recomputed)} not recomputed",
+        f"{len(recomputation.not_recomputed) + len(recomputation.refused)} not recomputed",
     )
     return lines
 
@@ -163,7 +166,8 @@ def _human_report(
         lines.extend(_recomputed_lines(recomputation, produced_by))
     elif verification.subject_digest_matches is None:
         lines.append("no row was checked against the artifact; pass --subject to recompute them")
-    return "\n".join(lines)
+    # Each line on its own: a name with a line break in it must not make a line of its own.
+    return "\n".join(printable(line) for line in lines)
 
 
 def _load_json(path: str) -> dict[str, Any]:
@@ -198,7 +202,8 @@ def _run_verify(args: argparse.Namespace) -> int:
     try:
         stmt = _load_json(args.statement)
     except (OSError, ValueError, RecursionError) as exc:
-        print(f"error: could not read {args.statement}: {exc}", file=sys.stderr)  # noqa: T201
+        said = printable(f"error: could not read {args.statement}: {exc}")
+        print(said, file=sys.stderr)  # noqa: T201
         return 2
 
     try:
@@ -208,7 +213,7 @@ def _run_verify(args: argparse.Namespace) -> int:
         if args.subject and verification.ok:  # otherwise there is nothing sound to compare
             recomputation = recompute(stmt, args.subject, run_hooks=args.run_hooks, env=env)
     except (OSError, KeyError, TypeError, ValueError) as exc:
-        print(f"error: {exc}", file=sys.stderr)  # noqa: T201
+        print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
         return 2
 
     if args.as_json:
@@ -217,8 +222,7 @@ def _run_verify(args: argparse.Namespace) -> int:
             doc["recomputation"] = {**dataclasses.asdict(recomputation), "ok": recomputation.ok}
         print(json.dumps(doc, indent=2))  # noqa: T201
     else:
-        for line in _human_report(verification, recomputation, stmt).split("\n"):
-            emit(printable(line))
+        emit(_human_report(verification, recomputation, stmt))
 
     return 0 if verification.ok and (recomputation is None or recomputation.ok) else 1
 

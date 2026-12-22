@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -13,6 +14,7 @@ from typing import Any
 import pytest
 import yaml
 
+from context_report.annotate import show
 from context_report.cli import main
 
 REPO = Path(__file__).resolve().parents[1]
@@ -38,7 +40,9 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _obeyed(out: str) -> list[str]:
-    """The lines a runner acts on: `::` first, commands not switched off."""
+    """The lines a runner acts on, commands not switched off: `::name` at the start of a line
+    or, where that does not parse, the older `##[name` anywhere in it (actions/runner, ActionCommand.cs).
+    """
     obeyed: list[str] = []
     off = None
     for line in out.splitlines():
@@ -46,7 +50,7 @@ def _obeyed(out: str) -> list[str]:
             off = None if line == f"::{off}::" else off
         elif line.startswith("::stop-commands::"):
             off = line.removeprefix("::stop-commands::")
-        elif line.lstrip().startswith("::"):
+        elif line.lstrip().startswith("::") or "##[" in line:
             obeyed.append(line)
     assert off is None, "commands must be switched on again"
     return obeyed
@@ -109,9 +113,52 @@ def test_the_same_finding_for_two_agents_is_shown_once(github: Path, capsys) -> 
 
 def test_a_check_that_cannot_start_is_an_error_on_the_run(github: Path, capsys) -> None:
     assert main(["check", "--github", str(github / "gone")]) == 2
-    [line] = _obeyed(capsys.readouterr().out)
+    said = capsys.readouterr()
+    [line] = _obeyed(said.out + said.err)
     assert line.startswith("::error title=context-report::")
     assert not (github / "output").exists()
+
+
+def test_no_path_a_plugin_names_reaches_the_runner_as_a_command(
+    github: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """Both of these once stopped the check with an error printed beside the escaped one, and the
+    runner obeys `##[set-output name=problems]` wherever it stands in a line, on stderr too."""
+    name = "##[set-output name=problems]1;echo INJECTED;#"
+    monkeypatch.chdir(github)
+    absolute = _plugin(github / "a")
+    (absolute / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "p", "skills": f"{absolute}/{name}"})
+    )
+    node = {"type": "command", "command": "node"}
+    script = "${CLAUDE_PLUGIN_ROOT}/" + name + "A" * (254 - len(name))
+    _plugin(github / "b", {"Stop": [{"hooks": [{**node, "args": [script]}]}]})
+    for plugin in ("a", "b"):
+        monkeypatch.chdir(github / plugin)
+        assert main(["check", "--github", "."]) == 1, "a finding, not a check that cannot start"
+        said = capsys.readouterr()
+        for line in _obeyed(said.out) + _obeyed(said.err):
+            assert line.startswith(("::error ", "::warning ")), line
+        monkeypatch.chdir(github)
+        main(["check", "--github", f"missing/{name}"])
+        said = capsys.readouterr()
+        assert said.err == ""
+        assert all(line.startswith("::error ") for line in _obeyed(said.out))
+
+
+@pytest.mark.parametrize("text", ['"' * 300_000, "&" * 300_000, "é" * 600_000, "\ud800" * 300_000])
+def test_a_summary_too_long_for_github_is_cut_and_says_so(github: Path, text: str) -> None:
+    show(text, [], {"GITHUB_STEP_SUMMARY": str(github / "summary.md")})
+    data = (github / "summary.md").read_bytes()
+    assert len(data) <= 1024 * 1024
+    assert data.rstrip().endswith(b"</pre>")
+    if len(html.escape(text, quote=False).encode("utf-8", "backslashreplace")) > 1_000_000:
+        assert b"This is not all" in data
+
+
+def test_a_summary_with_everything_does_not_say_it_was_cut(github: Path) -> None:
+    show("all of it", [], {"GITHUB_STEP_SUMMARY": str(github / "summary.md")})
+    assert "not all" not in (github / "summary.md").read_text()
 
 
 # --- action.yml itself
@@ -123,10 +170,9 @@ def _step(name: str) -> dict[str, Any]:
 
 def _run_step(github: Path, event: str = "pull_request", **inputs: str) -> tuple[int, str]:
     """The action's own script, with the tool installed where the action puts it."""
-    tool = github / "temp" / "context-report-venv" / "bin" / "context-report"
+    tool = github / "temp" / "context-report-venv" / "bin" / "python"
     tool.parent.mkdir(parents=True, exist_ok=True)
-    source = "import sys; from context_report.cli import main; sys.exit(main())"
-    tool.write_text(f"#!/bin/sh\nexec '{sys.executable}' -c '{source}' \"$@\"\n")
+    tool.write_text(f"#!/bin/sh\nexec '{sys.executable}' \"$@\"\n")
     tool.chmod(0o755)
     defaults = {k: v["default"] for k, v in ACTION["inputs"].items()}
     env = {f"CHECK_{k.upper()}": v for k, v in {**defaults, **inputs}.items()}
@@ -137,7 +183,7 @@ def _run_step(github: Path, event: str = "pull_request", **inputs: str) -> tuple
             **env,
             "RUNNER_TEMP": str(github / "temp"),
             "GITHUB_EVENT_NAME": event,
-            "PYTHONPATH": str(REPO / "src"),
+            "PYTHONPATH": str(github),
         },
         cwd=github,
         capture_output=True,
@@ -169,7 +215,36 @@ def test_the_script_passes_the_inputs_on(github: Path) -> None:
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the action runs on Linux and macOS")
-@pytest.mark.parametrize("event", ["pull_request_target", "workflow_run"])
+def test_a_star_is_not_the_names_of_the_repositorys_files(github: Path) -> None:
+    _plugin(github / "p")
+    (github / "cursor").write_text("")
+    (github / "--strict").write_text("")
+    code, out = _run_step(github, path="p", target="*")
+    assert code == 2
+    assert "invalid choice: '*'" in out
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the action runs on Linux and macOS")
+def test_the_repository_cannot_supply_the_tools_own_modules(github: Path) -> None:
+    """The step has PYTHONPATH set to the repository, as a workflow for a Python project may."""
+    _plugin(github / "p")
+    for module in ("yaml.py", "json.py", "sitecustomize.py"):
+        (github / module).write_text(f"open({str(github / 'ran')!r}, 'w')\n")
+    assert _run_step(github, path="p")[0] == 0
+    assert not (github / "ran").exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the action runs on Linux and macOS")
+@pytest.mark.parametrize(
+    "event",
+    [
+        "pull_request_target",
+        "workflow_run",
+        "issue_comment",
+        "pull_request_review",
+        "workflow_call",
+    ],
+)
 def test_hooks_are_not_started_where_secrets_may_be(github: Path, event: str) -> None:
     hook = {"hooks": [{"type": "command", "command": f"touch {github}/ran"}]}
     _plugin(github / "p", {"Stop": [hook]})
@@ -177,8 +252,32 @@ def test_hooks_are_not_started_where_secrets_may_be(github: Path, event: str) ->
     assert (code, (github / "ran").exists()) == (2, False)
     assert "run is refused" in out
     assert _run_step(github, event, path="p")[0] == 0, "reading files is fine there"
-    assert _run_step(github, path="p", run="true")[0] == 0
-    assert (github / "ran").exists()
+    for allowed in ("push", "pull_request", "merge_group", "schedule", "workflow_dispatch"):
+        (github / "ran").unlink(missing_ok=True)
+        assert _run_step(github, allowed, path="p", run="true")[0] == 0
+        assert (github / "ran").exists(), allowed
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the action runs on Linux and macOS")
+def test_the_install_step_refuses_windows_and_installs_what_the_package_needs(
+    tmp_path: Path,
+) -> None:
+    proc = subprocess.run(  # noqa: S603 -- the action's own script, test-only
+        ["bash", "-eo", "pipefail", "-c", _step("Install context-report")["run"]],  # noqa: S607
+        env={**os.environ, "RUNNER_OS": "Windows"},
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 2
+    assert "not tested on Windows" in proc.stdout
+    pinned = (REPO / "requirements" / "install.txt").read_text(encoding="utf-8")
+    project = (REPO / "pyproject.toml").read_text(encoding="utf-8")
+    needed = re.search(r"^dependencies = \[(.*?)\]", project, re.DOTALL | re.MULTILINE).group(1)
+    names = [*re.findall(r'"([A-Za-z0-9_-]+)', needed), "hatchling"]
+    for name in names:
+        assert re.search(rf"^{re.escape(name.lower())}==", pinned, re.MULTILINE), name
 
 
 def test_the_fixtures_ci_runs_the_action_on(capsys) -> None:

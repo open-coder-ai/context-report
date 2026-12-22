@@ -31,6 +31,8 @@ _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*", re.DOTALL)
 #: Syntax that makes a command more than one program with arguments.
 _SHELL_SYNTAX = re.compile(r"[;|&<>()\n]")
 _SUBSTITUTION = re.compile(r"\$\(|`")
+#: An ending that hides how the command went, and changes nothing about whether it starts.
+_ENDING = re.compile(r"\s*(?:\|\|\s*(?:true|:|exit 0)|\d?>>?\s*(?:/dev/null|&\d))\s*;?\s*\Z")
 #: What ends or escapes, by where the reader is: outside quotes, or inside either kind. A backslash
 #: means nothing inside single quotes.
 _QUOTE_MARKS = {
@@ -79,16 +81,28 @@ def _unquoted(command: str) -> str:
     return "".join(out) + ("" if quote else command[start:])
 
 
+def _shown(hook: Hook) -> str:
+    """The command without an ending such as `2>/dev/null || true`."""
+    command = hook.command
+    while hook.argv is None and (ending := _ENDING.search(command[-200:])):
+        command = command[: len(command) - len(ending.group())]
+    return command
+
+
 def _is_compound(hook: Hook) -> bool:
     """More than one program with arguments, so only a shell can say what it does."""
     if hook.argv is not None:
         return False
-    return bool(_SHELL_SYNTAX.search(_unquoted(hook.command)) or _SUBSTITUTION.search(hook.command))
+    command = _shown(hook)
+    return bool(_SHELL_SYNTAX.search(_unquoted(command)) or _SUBSTITUTION.search(command))
 
 
 def _script_argument(args: list[str]) -> str | None:
     """The script an interpreter would run; None when an option such as `-c` decides instead."""
     rest = [a for a in args if a not in _HARMLESS_OPTIONS]
+    if rest[:1] == ["run"]:  # `bun run x.ts` names a file; `bun run build` a script of package.json
+        named = [a for a in rest[1:] if not a.startswith("-")][:1]
+        return named[0] if named and named[0].endswith(_OTHER_SUFFIXES) else None
     if not rest or rest[0].startswith("-") or rest[0] in _SUBCOMMANDS:
         return None
     return rest[0]
@@ -126,7 +140,7 @@ def _with_known_suffix(script: Path, interpreter: str) -> bool:
     if interpreter not in _NODE_LIKE:
         return False
     suffixes = _NODE_SUFFIXES if interpreter in ("node", "nodejs") else _OTHER_SUFFIXES
-    return any(script.with_name(script.name + s).is_file() for s in suffixes)
+    return any(file_inside(script.parent, script.name + s) for s in suffixes)
 
 
 def _in_plugin(hook: Hook, subject: Path, relative: str, interpreter: str | None) -> Resolution:
@@ -180,12 +194,21 @@ def _words(hook: Hook, root_vars: list[str]) -> list[str]:
     if hook.argv is not None:
         return [rooted(w) for w in hook.argv]
     try:
-        words = shlex.split(rooted(hook.command))
+        words = shlex.split(rooted(_shown(hook)))
     except ValueError:  # an unclosed quote
         return []
     while words and _ASSIGNMENT.fullmatch(words[0]):
         words.pop(0)
     return words
+
+
+def splits_on_a_space(hook: Hook, target: str) -> bool:
+    """Whether the shell would cut the plugin's folder in two if its path held a space."""
+    if hook.argv is not None or len(hook.command) > _LONGEST_COMMAND:
+        return False
+    names = "|".join(map(re.escape, (layout(target) or {}).get("root_vars", [])))
+    bare = _unquoted(hook.command) if names else ""
+    return bool(names and re.search(rf"\$(?:\{{(?:{names})\}}|(?:{names})(?![A-Za-z0-9_]))", bare))
 
 
 def resolve(hook: Hook, subject: Path, target: str) -> Resolution:

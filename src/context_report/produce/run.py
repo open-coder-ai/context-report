@@ -20,6 +20,7 @@ from context_report.produce.cost import context_tokens_row, latency_rows
 from context_report.produce.fault import client_dependent_rows, malformed_output_row
 from context_report.produce.parts import parts_of, uncounted
 from context_report.produce.reachability import reachability_row, start_folders
+from context_report.produce.workdir import workdir
 from context_report.rows import (
     ATTRIBUTES,
     CLAIMED,
@@ -39,6 +40,7 @@ from context_report.statement import (
     statement,
     validate,
 )
+from context_report.terminal import printable
 
 DEFAULT_PRODUCER_ID = "https://github.com/open-coder-ai/context-report#local"
 EXECUTABLE_KINDS = frozenset({"plugin", "hook", "mcp-server"})
@@ -58,12 +60,33 @@ _ORDER = {name: i for i, name in enumerate(ATTRIBUTES)}
 # client does not set this, so it is recorded on every row that ran under it.
 NO_BYTECODE = {"PYTHONDONTWRITEBYTECODE": "1"}
 
+#: What a CI runner hands to its own steps: files that change later steps, and its tokens. A hook
+#: does not see them unless they are given with --env. This keeps an honest hook from tripping over
+#: them; it does not hold back one that goes looking.
+RUNNER_VARIABLES = (
+    "GITHUB_ENV",
+    "GITHUB_PATH",
+    "GITHUB_OUTPUT",
+    "GITHUB_STEP_SUMMARY",
+    "GITHUB_STATE",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "ACTIONS_RUNTIME_TOKEN",
+    "ACTIONS_RUNTIME_URL",
+    "ACTIONS_RESULTS_URL",
+    "ACTIONS_CACHE_URL",
+    "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+    "ACTIONS_ID_TOKEN_REQUEST_URL",
+)
+
 
 @contextlib.contextmanager
 def scoped_environ(env: dict[str, str]) -> Iterator[None]:
     """Set variables for the producers' subprocesses, then restore -- never leak between runs."""
     env = {**NO_BYTECODE, **env}
-    saved = {k: os.environ.get(k) for k in env}
+    saved = {k: os.environ.get(k) for k in {*env, *RUNNER_VARIABLES}}
+    for name in RUNNER_VARIABLES:
+        os.environ.pop(name, None)
     os.environ.update(env)
     try:
         yield
@@ -73,6 +96,11 @@ def scoped_environ(env: dict[str, str]) -> Iterator[None]:
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+
+
+def _recorded(given: dict[str, str]) -> dict[str, str]:
+    """The caller's variables by name only: a report is made to be shared, and one may be secret."""
+    return {**NO_BYTECODE, **dict.fromkeys(given, "<given>")}
 
 
 def _with_environment(row: Row, env: dict[str, str]) -> Row:
@@ -152,12 +180,10 @@ def _plugin_exec_rows(  # noqa: PLR0913 -- the plugin's whole measurement config
     if not hooks:
         why = "the plugin declares no hooks that run a command"
         return _exec_rows_without_a_run(NOT_APPLICABLE, why, "plugin", binding)
-    shape = payloads.shape(target)
-    pre_tool_event = shape["event_name"] if shape else None
-    pre_hooks = [h for h in hooks if h.event == pre_tool_event]
+    events = payloads.pre_tool_events(target)
+    pre_hooks = [h for h in hooks if h.event in events]
     others = [h for h in hooks if h not in pre_hooks]
     read = [(h, static.resolve(h, subject, target)) for h in others]
-    payload, provenance = payloads.pre_tool_payload(target, "true", cwd=str(subject))
     if not pre_hooks:
         why = f"the plugin declares hooks, but none on {target}'s pre-tool event"
         rows = [
@@ -165,6 +191,7 @@ def _plugin_exec_rows(  # noqa: PLR0913 -- the plugin's whole measurement config
             for r in _exec_rows_without_a_run(NOT_APPLICABLE, why, "plugin", binding)
             if r.attribute != "reachability"
         ]
+        payload, _ = payloads.pre_tool_payload(target, "true", cwd=str(subject))
         reach = aggregate.aggregate_reachability(
             [], subject, payload=payload, read=read, binding=binding
         )
@@ -173,37 +200,45 @@ def _plugin_exec_rows(  # noqa: PLR0913 -- the plugin's whole measurement config
     if not run_hooks:
         return client_rows
 
-    merged_env = {**NO_BYTECODE, **discover.plugin_root_env(target, subject), **env}
-    with scoped_environ(merged_env):
+    used = list(dict.fromkeys(h.event for h in pre_hooks))
+    with workdir(subject, target) as work, scoped_environ({**work.variables, **env}):
+        shaped = {
+            e: payloads.pre_tool_payload(target, "true", cwd=str(work.plugin), event=e)
+            for e in used
+        }
+        sent = {e: payload for e, (payload, _) in shaped.items()}
         reach = aggregate.aggregate_reachability(
             pre_hooks,
-            subject,
-            payload=payload,
+            work.plugin,
+            payload=sent,
             read=read,
-            folders=start_folders(target, pre_tool_event),
+            folders=start_folders(target, used[0]),
             binding=binding,
         )
         malformed = aggregate.aggregate_malformed_output(
             pre_hooks,
-            subject,
+            work.plugin,
             target=target,
-            control_payload=payload,
+            control_payload=sent,
             skipped=others,
             binding=binding,
         )
+        recorded = {**work.recorded, **_recorded(env)}
         latency = aggregate.aggregate_latency(
             pre_hooks,
-            payload,
+            sent,
             n=n,
-            cwd=str(subject),
-            env_note={"env": merged_env},
+            cwd=str(work.plugin),
+            env_note={"env": recorded},
             skipped=others,
             binding=binding,
         )
+    known = [provenance for _, provenance in shaped.values()]
+    probe = known[0] if len(known) == 1 else {"shapes": known}
     return [
-        _with_environment(_with_payload(reach, provenance), merged_env),
-        _with_environment(_with_payload(malformed, provenance), merged_env),
-        _with_payload(latency, provenance),
+        _with_environment(_with_payload(reach, probe), recorded),
+        _with_environment(_with_payload(malformed, probe), recorded),
+        _with_payload(latency, probe),
         *client_rows,
     ]
 
@@ -219,8 +254,8 @@ def _command_exec_rows(  # noqa: PLR0913 -- the hook's whole measurement configu
 ) -> list[Row]:
     """The six executable rows for one hook command the caller named."""
     payload, provenance = payloads.pre_tool_payload(target, "true", cwd=str(subject))
-    env = {**NO_BYTECODE, **env}
-    with scoped_environ(env):  # subprocesses inherit this; it is recorded on each row
+    recorded = _recorded(env)
+    with scoped_environ(env):  # subprocesses inherit this; its names are recorded on each row
         reach = reachability_row(hook_command, subject, payload=payload, binding=binding)
         malformed = malformed_output_row(
             hook_command, subject, target=target, control_payload=payload, binding=binding
@@ -230,12 +265,12 @@ def _command_exec_rows(  # noqa: PLR0913 -- the hook's whole measurement configu
             payload,
             n=n,
             cwd=str(subject),
-            env_note={"env": env},
+            env_note={"env": recorded},
             binding=binding,
         )
     return [
-        _with_environment(_with_payload(reach, provenance), env),
-        _with_environment(_with_payload(malformed, provenance), env),
+        _with_environment(_with_payload(reach, provenance), recorded),
+        _with_environment(_with_payload(malformed, provenance), recorded),
         _with_payload(latency, provenance),
         *client_dependent_rows(target, binding=binding),
     ]
@@ -356,7 +391,7 @@ def produce_statement(  # noqa: PLR0913 -- keyword-only; these are the CLI's fla
             "subjectKind": subject_kind,
             "target": target,
             "hookCommand": hook_command,
-            "env": env,
+            "env": sorted(env),
             "n": n,
             "clientVersion": client_version,
         },
@@ -415,18 +450,22 @@ def parse_env(pairs: list[str]) -> dict[str, str]:
 
 def add_produce_parser(subparsers: Any) -> None:
     p = subparsers.add_parser(
-        "produce", help="run every v0.1 producer against one artifact for one target agent"
+        "produce",
+        help="write a report others can verify; for a plugin this runs its hooks",
+        description="Measure one artifact for one agent and write a report others can verify. "
+        "For a plugin this runs its hooks, in a copy but with your permissions: use it only on "
+        "code you trust. To look without running anything, use `check`.",
     )
     p.add_argument("--subject", required=True, help="artifact path (file or directory)")
     p.add_argument("--kind", required=True, choices=SUBJECT_KINDS, dest="subject_kind")
-    p.add_argument("--target", required=True, help="agent id, e.g. claude_code, copilot, cursor")
+    p.add_argument("--target", required=True, choices=discover.targets(), help="the agent")
     p.add_argument("--hook-command", default=None, help="the hook command exactly as registered")
     p.add_argument(
         "--env",
         action="append",
         default=[],
         metavar="VAR=VALUE",
-        help="environment the command runs under (e.g. CLAUDE_PLUGIN_ROOT=…); recorded per row",
+        help="a variable for the hooks; the report holds its name, never its value",
     )
     p.add_argument("--producer-id", default=DEFAULT_PRODUCER_ID)
     p.add_argument("--client-version", default=None)
@@ -453,7 +492,7 @@ def run_produce(args: argparse.Namespace) -> int:
             client_version=args.client_version,
         )
     except (OSError, ValueError) as exc:
-        print(f"error: {exc}", file=sys.stderr)  # noqa: T201
+        print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
         return 2
     text = json.dumps(stmt, indent=2) + "\n"
     if args.out:

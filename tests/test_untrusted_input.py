@@ -61,7 +61,7 @@ def test_exec_form_keeps_each_argument_whole(tmp_path: Path) -> None:
     for run in (False, True):
         result = check(plugin, run=run)
         assert result.ok, result.findings
-        assert result.hooks["PreToolUse:0"]["status"] == "starts"
+        assert result.hooks["PreToolUse:0"]["status"] == ("ran" if run else "starts")
     stmt = produce_statement(subject=plugin, subject_kind="plugin", target="claude_code", n=1)
     rows = {r["attribute"]: r for r in stmt["predicate"]["attributes"]}
     assert rows["reachability"]["result"] == PASSED
@@ -93,7 +93,7 @@ def test_a_program_that_cannot_be_started_directly_gets_the_shells_exit_code(
 
 def test_output_that_is_not_text_does_not_stop_the_check(tmp_path: Path) -> None:
     plugin = _plugin(tmp_path / "p", _hook("printf '\\377\\376' >&2; exit 0"))
-    assert check(plugin, run=True).hooks["PreToolUse:0"]["status"] == "starts"
+    assert check(plugin, run=True).hooks["PreToolUse:0"]["status"] == "ran"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
@@ -218,7 +218,7 @@ def test_a_link_loop_is_reported_not_raised(tmp_path: Path) -> None:
 def test_a_pipe_in_the_plugin_does_not_block_a_run(tmp_path: Path) -> None:
     plugin = _plugin(tmp_path / "p", _hook("true && true"))
     os.mkfifo(plugin / "pipe")
-    assert check(plugin, run=True).hooks["PreToolUse:0"]["status"] == "starts"
+    assert check(plugin, run=True).hooks["PreToolUse:0"]["status"] == "ran"
 
 
 def test_what_a_plugin_names_cannot_fake_a_line(tmp_path: Path, capsys) -> None:
@@ -355,7 +355,8 @@ def test_calling_a_row_claimed_does_not_excuse_it(
         rows[:] = [r for r in rows if r["attribute"] != "reachability"]
     rows.append({"attribute": "reachability", "basis": "claimed", "result": "PASSED"})
     assert _verify(stmt, plugin, "--run-hooks") == 1
-    assert "calls this row claimed, but it can be recomputed" in capsys.readouterr().out
+    said = "more than one `reachability` row" if keep_the_true_row else "but it can be recomputed"
+    assert said in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("flags", [(), ("--run-hooks",)])
@@ -365,9 +366,6 @@ def test_leaving_out_the_rows_that_run_hooks_is_noticed(
     plugin, stmt = made
     rows = stmt["predicate"]["attributes"]
     rows[:] = [r for r in rows if r["attribute"] != "reachability"]
-    for row in rows:
-        if row["attribute"] == "cost.latency_ms":  # asking for too many samples turns the run off
-            row.setdefault("conditions", {})["n"] = 1001
     assert _verify(stmt, plugin, *flags) == 1
     assert "reachability: the report leaves this row out" in capsys.readouterr().out
 

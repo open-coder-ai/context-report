@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from context_report.produce.discover import manifests_in
 from context_report.produce.run import EXEC_ATTRIBUTES, derived_rows
 from context_report.rows import ATTRIBUTES, RE_DERIVABLE
 from context_report.statement import digest_path
@@ -26,6 +27,8 @@ class Recomputation:
     missing: list[str] = field(default_factory=list)
     #: rows called `claimed` that can be recomputed: the label would excuse them from this check.
     relabelled: list[str] = field(default_factory=list)
+    #: attribute -> what in the report keeps it from being checked, though the caller asked.
+    refused: dict[str, str] = field(default_factory=dict)
 
     @property
     def mismatches(self) -> list[Diff]:
@@ -33,7 +36,7 @@ class Recomputation:
 
     @property
     def ok(self) -> bool:
-        return not (self.mismatches or self.missing or self.relabelled)
+        return not (self.mismatches or self.missing or self.relabelled or self.refused)
 
 
 @dataclass(frozen=True)
@@ -64,8 +67,8 @@ def recompute(
     """Derive every row again from `subject_path` and compare.
 
     Nothing from the artifact runs unless `run_hooks` is true; the rows that need it are then
-    listed in `not_recomputed`. A command or a variable named only by the report is never used:
-    the report is what is being checked.
+    listed in `not_recomputed`. They run in a copy of the artifact. A command or a variable named
+    only by the report is never used: the report is what is being checked.
     """
     subject = Path(subject_path)
     predicate = stmt["predicate"]
@@ -77,8 +80,10 @@ def recompute(
         (target.get("annotations") or {}).get("clientVersion"),
     )
     n = _samples(reported)
-    if n > MAX_SAMPLES:
-        run_hooks = False
+    refused: dict[str, str] = {}
+    if n > MAX_SAMPLES and run_hooks:
+        why = f"the report asks for {n} runs, more than the {MAX_SAMPLES} allowed"
+        refused["cost.latency_ms"] = why
     derived = {
         r.attribute: r.to_dict()
         for r in derived_rows(
@@ -87,24 +92,27 @@ def recompute(
             target=target["name"],
             binding=binding,
             env=env,
-            n=n,
+            n=1 if refused else n,
             run_hooks=run_hooks,
         )
     }
+    for attribute in refused:
+        derived.pop(attribute, None)
     not_recomputed: dict[str, str] = {}
     if kind in ("hook", "mcp-server"):
         why = "the command was given to `produce`, so only the report names it"
+        if manifests_in(subject):
+            why = f"the artifact is a plugin, but the report calls it a {kind}"
         for attribute in EXEC_ATTRIBUTES:
             derived.pop(attribute, None)
-            not_recomputed[attribute] = why
+            (refused if run_hooks or manifests_in(subject) else not_recomputed)[attribute] = why
     for row in reported:
         attribute = row["attribute"]
-        if row["basis"] != RE_DERIVABLE or attribute in derived or attribute in not_recomputed:
+        known = attribute in derived or attribute in not_recomputed or attribute in refused
+        if row["basis"] != RE_DERIVABLE or known:
             continue
         if attribute in EXEC_ATTRIBUTES:
             why = "it runs the plugin's hooks; pass --run-hooks to allow that"
-            if n > MAX_SAMPLES:
-                why = f"the report asks for {n} samples, more than the {MAX_SAMPLES} allowed"
             not_recomputed[attribute] = why
         else:
             not_recomputed[attribute] = "this version does not know how to derive it"
@@ -115,6 +123,7 @@ def recompute(
     return Recomputation(
         diffs=recompute_rows(stmt, str(subject), [_Derived(derived)]),
         not_recomputed={a: why for a, why in not_recomputed.items() if a in checked},
+        refused={a: why for a, why in refused.items() if a in checked},
         missing=[a for a in ATTRIBUTES if a in must_be_checkable - named],
         relabelled=[a for a in ATTRIBUTES if a in must_be_checkable & claimed],
     )

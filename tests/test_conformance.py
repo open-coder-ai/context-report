@@ -126,7 +126,6 @@ def test_a_hook_type_the_agent_skips_is_a_problem(tmp_path: Path) -> None:
     ("name", "text", "severity", "says"),
     [
         ("skills/s/SKILL.md", "just text", "warning", "no `---` block"),
-        ("skills/s/SKILL.md", "---\ndescription: a: b\n---\n", "warning", "no `---` block"),
         ("skills/s/SKILL.md", "---\nname: s\n---\n", "warning", "no `description`"),
         ("skills/s/SKILL.md", f"---\ndescription: {'x' * 1600}\n---\n", "warning", "cuts it at"),
         ("agents/a.md", "---\nname: a\n---\n", "problem", "agent is skipped"),

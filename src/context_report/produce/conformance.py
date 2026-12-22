@@ -5,22 +5,43 @@ from __future__ import annotations
 import difflib
 import json
 import re
+from datetime import date, datetime, timezone
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
 from context_report.frontmatter import FrontmatterError, split
+from context_report.produce import static
 from context_report.produce.discover import (
     Bundle,
+    Hook,
     HooksDoc,
     event_entries,
+    hooks_in,
+    is_open_format,
     layout,
     load_json,
+    no_dot_slash,
     read_bundle,
 )
 from context_report.produce.findings import PROBLEM, Finding, problem, warning
-from context_report.produce.parts import AGENT, COMMAND, SKILL, Part, field_text, parts_of
-from context_report.produce.paths import file_inside, inside, links_leaving, why_not
+from context_report.produce.parts import (
+    AGENT,
+    COMMAND,
+    SKILL,
+    Part,
+    field_text,
+    parts_of,
+    read_fields,
+)
+from context_report.produce.paths import (
+    TOO_LARGE,
+    file_inside,
+    inside,
+    links_leaving,
+    too_large,
+    why_not,
+)
 from context_report.rows import (
     FAILED,
     NOT_AVAILABLE,
@@ -37,7 +58,6 @@ CHECKED_KINDS = frozenset({"plugin", "skill", "subagent"})
 
 _BAD_NAME = re.compile(r"[\s@:/\\\x00-\x1f\x7f]")
 _LONGEST_NAME = 64
-_OPEN_FORMAT = "https://agent-plugins.org/schemas/"  #: how an Agent Plugins manifest names itself
 _PLUGIN_FOLDERS = ("skills", "commands", "agents", "hooks")
 
 
@@ -46,11 +66,26 @@ def _rules() -> dict[str, Any]:
     return json.loads(blob)
 
 
-def _manifest_findings(root: Path, bundle: Bundle, target: str) -> list[Finding]:
+def ruleset() -> str:
+    """The name of the recorded rules, which ends in the day they were read."""
+    return _rules()["ruleset"]
+
+
+#: A quarter: vendors change their formats more often than that.
+OLD_RULES_DAYS = 90
+
+
+def rules_age(today: date | None = None) -> int:
+    """How many days ago the recorded rules were read from the vendors' documentation."""
+    read_on = date.fromisoformat(ruleset().rsplit("@", 1)[1].split(".")[0])
+    return ((today or datetime.now(timezone.utc).date()) - read_on).days
+
+
+def _manifest_findings(root: Path, bundle: Bundle, target: str, *, listed: bool) -> list[Finding]:
     path = bundle.manifest_path
     if path is None:
         info = layout(target) or {}
-        if not info.get("manifest_required"):
+        if listed or not info.get("manifest_required"):
             return []
         first = info["manifests"][0]
         return [problem(first, f"is missing, and {target} loads no plugin without it", "add it")]
@@ -104,7 +139,7 @@ def _event_finding(source: str, event: str, rules: dict[str, Any], target: str) 
     )
 
 
-def _handler_finding(
+def _handler_finding(  # noqa: PLR0911 -- one return per thing that can be wrong
     source: str, where: str, handler: Any, rules: dict[str, Any], target: str
 ) -> Finding | None:
     required = rules["handlers"]
@@ -131,7 +166,18 @@ def _handler_finding(
         return problem(
             source, f"{where} is a {kind} hook without {fields} as text", f"add {fields} as text"
         )
+    args = handler.get("args", [])
+    if target == "claude_code" and kind == "command" and not _is_text_list(args):
+        return problem(
+            source,
+            f"{where} has `args` that is not a list of texts, so the hook is refused",
+            'write it as "args": ["--flag", "value"]',
+        )
     return None
+
+
+def _is_text_list(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
 
 
 def _missing_fields(handler: dict[str, Any], required: list[str | list[str]]) -> list[str]:
@@ -221,43 +267,146 @@ def _module_findings(root: Path, doc: HooksDoc, rules: dict[str, Any]) -> list[F
     ]
 
 
+def _declared_items(declared: Any) -> list[Any]:
+    """The paths of a manifest field: one, a list, or Claude Code's map of command names."""
+    if isinstance(declared, dict):
+        sources = [v.get("source") for v in declared.values() if isinstance(v, dict)]
+        return [s for s in sources if s is not None]
+    return declared if isinstance(declared, list) else [declared]
+
+
 def _declared_part_findings(root: Path, bundle: Bundle, target: str) -> list[Finding]:
     """The manifest's own `skills`, `commands`, `agents` and `rules` paths must lead somewhere."""
     manifest = bundle.manifest
-    if not isinstance(manifest, dict):
-        return []
-    schema = str(manifest.get("$schema"))
-    if target != "claude_code" and schema.startswith(_OPEN_FORMAT):
+    if not isinstance(manifest, dict) or is_open_format(manifest):
         return []  # the Agent Plugins format has no such fields: they are ignored
+    info = layout(target) or {}
+    source = bundle.manifest_path or ""
     out = []
-    for field in (f"{kind}s" for kind in (layout(target) or {}).get("parts", {})):
-        declared = manifest.get(field)
-        if declared is None or isinstance(declared, dict):
-            continue
-        for item in declared if isinstance(declared, list) else [declared]:
+    for field, where in ((f"{kind}s", w) for kind, w in info.get("parts", {}).items()):
+        for item in _declared_items(manifest.get(field, [])):
             path = inside(root, item) if isinstance(item, str) else None
-            if isinstance(item, dict) or (path is not None and path.exists()):
+            fault = None
+            if isinstance(item, dict):
                 continue
             if not isinstance(item, str):
                 fault = "which is not a path"
-            else:
+            elif (
+                path is not None and info["dot_slash"] and item != "." and not item.startswith("./")
+            ):
+                out.append(no_dot_slash(source, field, item))
+            elif path is None or not path.exists():
                 fault = f"which {why_not(root, item)}"
+            elif where.get("declared_files_only") and path.is_dir():
+                fault = "which is a folder; only files are accepted here"
+            if fault:
+                text = f"`{field}` names {json.dumps(item)[:200]}, {fault}, so it is not loaded"
+                fix = "list the files themselves" if path and path.is_dir() else "correct the path"
+                out.append(problem(source, text, fix))
+    return out
+
+
+def _server_findings(source: str, servers: Any) -> list[Finding]:
+    """Every server in an MCP list needs a program to start or an address to call."""
+    return [
+        problem(
+            source,
+            f"the MCP server `{name[:_LONGEST_NAME]}` has no `command` and no `url`, so it is "
+            "dropped",
+            "add the one it needs",
+        )
+        for name, server in (servers.items() if isinstance(servers, dict) else ())
+        if isinstance(server, dict)
+        and not any(isinstance(server.get(f), str) for f in ("command", "url", "httpUrl"))
+    ]
+
+
+def _mcp_findings(root: Path, bundle: Bundle, target: str) -> list[Finding]:
+    """The plugin's MCP server lists: the default file, and what the manifest declares."""
+    info = layout(target) or {}
+    names = [n for n in info.get("mcp_files", []) if file_inside(root, n)][:1]
+    manifest = bundle.manifest if isinstance(bundle.manifest, dict) else {}
+    out: list[Finding] = []
+    for item in _as_list(manifest.get("mcpServers", []), whole=dict):
+        if isinstance(item, dict):
+            out.extend(_server_findings(bundle.manifest_path or "", item))
+        elif isinstance(item, str) and item.endswith(".json") and "://" not in item:
+            if file_inside(root, item):
+                names.append(Path(item).as_posix())
+            else:
+                text = f"`mcpServers` names {json.dumps(item)[:200]}, which {why_not(root, item)}"
+                fix = "correct the path"
+                out.append(problem(bundle.manifest_path or "", f"{text}, so it is skipped", fix))
+    for name in dict.fromkeys(names):
+        body, bad = load_json(root, name)
+        if bad:
+            out.append(bad)
+        elif isinstance(body, dict):  # some files hold the servers with nothing around them
+            out.extend(_server_findings(name, body.get("mcpServers", body)))
+    return out
+
+
+def _as_list(value: Any, *, whole: type) -> list[Any]:
+    return [value] if isinstance(value, (str, whole)) else value if isinstance(value, list) else []
+
+
+def _hook_findings(root: Path, hooks: list[Hook], target: str) -> list[Finding]:
+    """What can be told of each hook's command by reading it."""
+    out = [r.finding for h in hooks if (r := static.resolve(h, root, target)).finding]
+    for source in dict.fromkeys(h.source for h in hooks):
+        loose = [h for h in hooks if h.source == source and static.splits_on_a_space(h, target)]
+        if loose:
+            named = f"{loose[0].event} hook {loose[0].index + 1}"
+            more = f" and {len(loose) - 1} more" if len(loose) > 1 else ""
             out.append(
-                problem(
-                    bundle.manifest_path or "",
-                    f"`{field}` names {json.dumps(item)[:200]}, {fault}, so it is not loaded",
-                    "correct the path",
+                warning(
+                    source,
+                    f"{named}{more} names the plugin's folder without quotes, so it breaks when "
+                    "that folder's path has a space",
+                    "put the whole path in double quotes",
                 )
             )
     return out
 
 
-def _mcp_findings(root: Path, target: str) -> list[Finding]:
-    name = (layout(target) or {}).get("mcp_file")
-    if not name or not file_inside(root, name):
-        return []
-    _, bad = load_json(root, name)
-    return [bad] if bad else []
+def _unread_findings(root: Path, bundle: Bundle, target: str) -> list[Finding]:
+    """Files that look like part of the plugin and that this client never reads."""
+    out = []
+    how = (layout(target) or {}).get("open_format") or {}
+    default = (layout(target) or {}).get("hooks_file", "")
+    if bundle.open_format and not how.get("hooks") and file_inside(root, default):
+        out.append(
+            warning(
+                default,
+                f"is not loaded: {target} reads only skills and MCP servers from a plugin with a "
+                "root plugin.json",
+                f"add {layout(target)['manifests'][0]} if the hooks are meant for {target} too",
+            )
+        )
+    skills = root / "skills"
+    folders = sorted(skills.iterdir()) if skills.is_dir() else []
+    for folder in (f for f in folders if f.is_dir() and inside(root, f.relative_to(root))):
+        names = {p.name for p in folder.iterdir()}
+        wrong = next((n for n in sorted(names) if n.lower() == "skill.md"), None)
+        if wrong and "SKILL.md" not in names:
+            out.append(
+                warning(
+                    f"skills/{folder.name}/{wrong}",
+                    "is not found where file names are case-sensitive, as on Linux: the skill's "
+                    "file is called SKILL.md",
+                    "rename it to SKILL.md",
+                )
+            )
+    return out
+
+
+def never_runs(event: str, target: str) -> bool | None:
+    """Whether hooks on this event never run; None when the recorded list may be incomplete."""
+    rules = _rules()["targets"].get(target)
+    if rules is None or event in rules["events"]["names"]:
+        return False
+    found = _event_finding("", event, rules, target)
+    return True if found and found.severity == PROBLEM else None
 
 
 def _link_findings(root: Path) -> list[Finding]:
@@ -302,6 +451,8 @@ def _description_findings(
 def _part_findings(part: Part, name: str, target: str, listing_max: int | None) -> list[Finding]:
     """What a skill, command or agent file's frontmatter gets wrong."""
     try:
+        if too_large(part.path):
+            return [problem(name, TOO_LARGE, "shorten it")]
         text = part.path.read_text("utf-8")
     except (OSError, UnicodeDecodeError):
         return [problem(name, "is missing or is not UTF-8 text", "add it as a UTF-8 file")]
@@ -310,6 +461,9 @@ def _part_findings(part: Part, name: str, target: str, listing_max: int | None) 
     try:
         meta, _ = split(text)
     except FrontmatterError as exc:
+        meta, _ = read_fields(text, target)
+        if field_text(meta, "description"):  # this client reads it all the same
+            return _description_findings(part, name, meta, target, listing_max)
         return [
             warning(
                 name,
@@ -322,8 +476,13 @@ def _part_findings(part: Part, name: str, target: str, listing_max: int | None) 
     return _description_findings(part, name, meta, target, listing_max)
 
 
-def findings(subject: Path, subject_kind: str, target: str) -> list[Finding]:
-    """Everything the target's recorded rules say is wrong with a plugin or a skill."""
+def findings(
+    subject: Path, subject_kind: str, target: str, *, listed: bool = False
+) -> list[Finding]:
+    """Everything the target's recorded rules say is wrong with a plugin or a skill.
+
+    `listed` is a plugin named by a marketplace, whose entry may stand in for a manifest.
+    """
     subject = Path(subject)
     rules = _rules()["targets"].get(target)
     if rules is None or subject_kind not in CHECKED_KINDS:
@@ -334,12 +493,14 @@ def findings(subject: Path, subject_kind: str, target: str) -> list[Finding]:
         bundle = read_bundle(subject, target)
         manifest = bundle.manifest
         out.extend(bundle.unreadable)
-        out.extend(_manifest_findings(subject, bundle, target))
+        out.extend(_manifest_findings(subject, bundle, target, listed=listed))
         out.extend(_declared_part_findings(subject, bundle, target))
-        out.extend(_mcp_findings(subject, target))
+        out.extend(_mcp_findings(subject, bundle, target))
         for doc in bundle.docs:
             out.extend(_doc_findings(doc, rules, target))
             out.extend(_module_findings(subject, doc, rules))
+        out.extend(_hook_findings(subject, hooks_in(bundle), target))
+        out.extend(_unread_findings(subject, bundle, target))
     for part in parts_of(subject, subject_kind, target, manifest):
         if part.kind in (SKILL, COMMAND, AGENT):
             name = part.path.relative_to(subject).as_posix() if subject.is_dir() else subject.name
@@ -357,14 +518,14 @@ def conformance_row(
 ) -> Row:
     """The conformance row; `values.schemaVersion` names the recorded rules it was checked by."""
     rules = _rules()
-    ruleset = rules["ruleset"]
+    named = rules["ruleset"]
     if subject_kind not in CHECKED_KINDS or target not in rules["targets"]:
         what = f"subjectKind {subject_kind}" if target in rules["targets"] else f"target {target}"
         return not_measured(
             ATTRIBUTE,
             NOT_AVAILABLE,
             f"no structure rules are recorded for {what}",
-            inputs=(ruleset, subject_kind),
+            inputs=(named, subject_kind),
             binding=binding,
         )
     found = findings(subject, subject_kind, target)
@@ -374,8 +535,8 @@ def conformance_row(
         attribute=ATTRIBUTE,
         basis=RE_DERIVABLE,
         result=FAILED if broken else unbroken,
-        input_hash=input_hash(*binding, ATTRIBUTE, ruleset, subject_kind),
+        input_hash=input_hash(*binding, ATTRIBUTE, named, subject_kind),
         conditions={"eventsListComplete": rules["targets"][target]["events"]["complete"]},
-        values={"schemaVersion": ruleset, "findings": [f.to_dict() for f in found]},
+        values={"schemaVersion": named, "findings": [f.to_dict() for f in found]},
         reasoning="; ".join(f"{f.path}: {f.message}" for f in found) or None,
     )

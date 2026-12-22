@@ -31,10 +31,13 @@ _MALFORMED_STDIN_CASES = {
     "on_null_tool_input": json.dumps({"tool_input": None}),
 }
 
-MALFORMED_OUTPUT_REASONING = (
-    "exit 0 on malformed input is how a Claude Code hook fails open; whether that is "
-    "acceptable is the consumer's threshold."
-)
+
+def malformed_reasoning(target: str) -> str:
+    return (
+        f"exit 0 on malformed input is how a {target} hook fails open; whether that is "
+        "acceptable is the consumer's threshold."
+    )
+
 
 #: Documented vendor fault behaviour (basis vendor-docs, never measured by this producer), from
 #: the "Vendor fault semantics" section of the context-attestation prior-art record.
@@ -49,7 +52,14 @@ DOCUMENTED_FAULT_BEHAVIOUR: dict[str, str] = {
         'errored)") but "Timeouts are always fail-open, including for preToolUse and '
         'admin-deployed policy hooks"; HTTP hooks fail open on any network error.'
     ),
-    "cursor": "failClosed is a per-script option defaulting to false.",
+    "codex_cli": (
+        "a PreToolUse error, timeout or malformed response can let the tool run; exit 2 or an "
+        "explicit denial blocks. A plugin's hooks do not run until the user has trusted them."
+    ),
+    "cursor": (
+        "an invalid response from a permission hook blocks the action; a crash, a timeout or an "
+        "exit code other than 2 lets it through unless the hook sets failClosed."
+    ),
 }
 
 
@@ -116,7 +126,7 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
         ),
         conditions={"cwd": "root", "command": command, "cases": list(cases), "target": target},
         values=values,
-        reasoning=MALFORMED_OUTPUT_REASONING,
+        reasoning=malformed_reasoning(target),
     )
 
 

@@ -1,5 +1,5 @@
 {
-  "_comment": "Per-target plugin bundle layout: which files the client reads from a plugin, and how it starts the plugin's hooks. Facts, not behaviour, each from the vendor's own documentation in `source`, read 2026-12-22; `basis` is that kind of evidence, not a live measurement. `hooks_file` is the default hooks file; `legacy_hooks_files` are tried in order when it is absent. `manifests` are looked for in order and the first present is read; `manifest_required` is true where the vendor says a plugin must have one. Its `hooks` field may name files or hold hooks inline, and `manifest_hooks` says whether that adds to the default file or replaces it. `root_vars` are the variables naming the plugin's folder, `root_var` first. `command_fields` are where a handler keeps its shell command. `hook_folder` is the folder a hook starts in: `session` (wherever the session is) or `plugin` (the plugin's own), except for the events in `hook_folder_session_events`; it is null where the vendor does not say. `parts` lists the folders whose Markdown reaches the model's context, and whether a path declared in the manifest adds to them or replaces them. `mcp_file` is the default MCP server list, null where that was not read.",
+  "_comment": "Per-target plugin bundle layout: which files the client reads from a plugin, and how it starts the plugin's hooks. Facts, not behaviour, each from the vendor's own documentation in `source`, read 2026-12-22; `basis` is that kind of evidence, not a live measurement. `hooks_file` is the default hooks file; `legacy_hooks_files` are tried in order when it is absent. `manifests` are looked for in order and the first present is read; `manifest_required` is true where the vendor says a plugin must have one. Its `hooks` field may name files or hold hooks inline, and `manifest_hooks` says whether that adds to the default file or replaces it. `dot_slash` is true where a path in the manifest must start with `./`. `open_format` is how the client reads a root `plugin.json` in the Agent Plugins format, null where it does not: `first` when it goes before the client's own manifests, `extension` the key under `extensions` that holds this client's settings, `hooks` whether hooks are loaded at all, `parts` the only parts it may hold (null: no limit is documented). `root_vars` are the variables naming the plugin's folder, `root_var` first; `data_vars` name its writable data folder and `project_vars` the user's project. `command_fields` are where a handler keeps its shell command. `hook_folder` is the folder a hook starts in: `session` (wherever the session is) or `plugin` (the plugin's own), except for the events in `hook_folder_session_events`; it is null where the vendor does not say. `parts` lists the folders whose Markdown reaches the model's context, whether a path declared in the manifest adds to them or replaces them, and with `declared_files_only` that such a path may not be a folder. `mcp_files` are the default MCP server lists. `marketplaces` are the files that list a repository's plugins, and `bare_sources` is true where an entry may name its folder without `./`.",
   "targets": {
     "claude_code": {
       "hooks_file": "hooks/hooks.json",
@@ -34,13 +34,28 @@
           "folders": [
             "agents"
           ],
-          "declared": "replace"
+          "declared": "replace",
+          "declared_files_only": true
         }
       },
       "basis": "vendor-docs",
       "source": "https://code.claude.com/docs/en/plugins-reference, https://code.claude.com/docs/en/hooks",
       "manifest_required": false,
-      "mcp_file": ".mcp.json"
+      "dot_slash": true,
+      "open_format": null,
+      "data_vars": [
+        "CLAUDE_PLUGIN_DATA"
+      ],
+      "project_vars": [
+        "CLAUDE_PROJECT_DIR"
+      ],
+      "mcp_files": [
+        ".mcp.json"
+      ],
+      "marketplaces": [
+        ".claude-plugin/marketplace.json"
+      ],
+      "bare_sources": false
     },
     "codex_cli": {
       "hooks_file": "hooks/hooks.json",
@@ -69,9 +84,30 @@
         }
       },
       "basis": "vendor-docs",
-      "source": "https://developers.openai.com/codex/hooks; the .claude-plugin fallback is agentseam 0.5.0's reading of codex-rs/core-plugins/src/loader.rs",
+      "source": "https://developers.openai.com/codex/hooks, https://developers.openai.com/plugins/build/plugins; the .claude-plugin fallback is agentseam 0.5.0's reading of codex-rs/core-plugins/src/loader.rs",
       "manifest_required": false,
-      "mcp_file": null
+      "dot_slash": true,
+      "open_format": {
+        "first": true,
+        "extension": "com.openai",
+        "hooks": true,
+        "parts": [
+          "skill"
+        ]
+      },
+      "data_vars": [
+        "PLUGIN_DATA",
+        "CLAUDE_PLUGIN_DATA"
+      ],
+      "project_vars": [],
+      "mcp_files": [
+        "mcp.json",
+        ".mcp.json"
+      ],
+      "marketplaces": [
+        ".agents/plugins/marketplace.json"
+      ],
+      "bare_sources": false
     },
     "copilot": {
       "hooks_file": "com.github.copilot/hooks/hooks.json",
@@ -80,8 +116,8 @@
         "hooks/hooks.json"
       ],
       "manifests": [
-        "plugin.json",
         ".plugin/plugin.json",
+        "plugin.json",
         ".github/plugin/plugin.json",
         ".claude-plugin/plugin.json"
       ],
@@ -129,7 +165,30 @@
       "basis": "vendor-docs",
       "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference, https://docs.github.com/en/copilot/reference/hooks-reference",
       "manifest_required": true,
-      "mcp_file": "mcp.json"
+      "dot_slash": false,
+      "open_format": {
+        "first": true,
+        "extension": null,
+        "hooks": true,
+        "parts": null
+      },
+      "data_vars": [
+        "PLUGIN_DATA",
+        "COPILOT_PLUGIN_DATA",
+        "CLAUDE_PLUGIN_DATA"
+      ],
+      "project_vars": [],
+      "mcp_files": [
+        "mcp.json",
+        ".mcp.json",
+        ".github/mcp.json"
+      ],
+      "marketplaces": [
+        "marketplace.json",
+        ".plugin/marketplace.json",
+        ".github/plugin/marketplace.json"
+      ],
+      "bare_sources": true
     },
     "cursor": {
       "hooks_file": "hooks/hooks.json",
@@ -179,7 +238,27 @@
       "basis": "vendor-docs",
       "source": "https://cursor.com/docs/hooks, https://cursor.com/docs/reference/plugins",
       "manifest_required": true,
-      "mcp_file": "mcp.json"
+      "dot_slash": false,
+      "open_format": {
+        "first": false,
+        "extension": null,
+        "hooks": false,
+        "parts": [
+          "skill"
+        ]
+      },
+      "data_vars": [],
+      "project_vars": [
+        "CURSOR_PROJECT_DIR",
+        "CLAUDE_PROJECT_DIR"
+      ],
+      "mcp_files": [
+        "mcp.json"
+      ],
+      "marketplaces": [
+        ".cursor-plugin/marketplace.json"
+      ],
+      "bare_sources": true
     }
   }
 }

@@ -153,8 +153,8 @@ def test_env_is_recorded_on_the_rows_that_ran_under_it(hook_dir: Path) -> None:
     )
     rows = _rows(stmt)
     assert rows["reachability"]["result"] == PASSED, "the variable made the script reachable"
-    assert rows["reachability"]["environment"]["env"]["MY_ROOT"] == str(hook_dir)
-    assert rows["cost.latency_ms"]["environment"]["env"]["MY_ROOT"] == str(hook_dir)
+    assert rows["reachability"]["environment"]["env"]["MY_ROOT"] == "<given>"
+    assert rows["cost.latency_ms"]["environment"]["env"]["MY_ROOT"] == "<given>"
     assert rows["reachability"]["environment"]["env"]["PYTHONDONTWRITEBYTECODE"] == "1"
 
 
@@ -300,7 +300,7 @@ def test_plugin_discovers_hooks_and_derives_plugin_root(plugin_dir: Path) -> Non
     assert reach["result"] == PASSED
     per_hook = reach["values"]["perHook"]
     assert set(per_hook) == {"PreToolUse:0", "PreToolUse:1", "SessionStart:0"}
-    assert reach["environment"]["env"]["CLAUDE_PLUGIN_ROOT"] == str(plugin_dir)
+    assert reach["environment"]["env"]["CLAUDE_PLUGIN_ROOT"] == "<subject>"
     for hook_id in ("PreToolUse:0", "PreToolUse:1"):
         hook_values = per_hook[hook_id]
         assert hook_values["method"] == "run"
@@ -325,7 +325,7 @@ def test_plugin_discovers_hooks_and_derives_plugin_root(plugin_dir: Path) -> Non
     per_hook_means = [h["mean"] for h in latency["values"]["perHook"].values()]
     assert latency["measurement"]["mean"] == pytest.approx(sum(per_hook_means))
     assert latency["measurement"]["n"] == 2
-    assert latency["conditions"]["aggregation"] == "sum-across-hooks"
+    assert latency["conditions"]["aggregation"] == "sum-per-run"
     assert [s["hook_id"] for s in latency["values"]["skippedHooks"]] == ["SessionStart:0"]
 
 
@@ -363,7 +363,7 @@ def test_plugin_caller_env_overrides_discovered_root(plugin_dir: Path) -> None:
         n=2,
     )
     rows = _rows(stmt)
-    assert rows["reachability"]["environment"]["env"]["CLAUDE_PLUGIN_ROOT"] == str(other_root)
+    assert rows["reachability"]["environment"]["env"]["CLAUDE_PLUGIN_ROOT"] == "<given>"
     assert rows["reachability"]["result"] == PASSED
 
 
@@ -418,7 +418,7 @@ def test_plugin_flat_hook_entry_is_discovered(tmp_path: Path) -> None:
     stmt = produce_statement(subject=plugin, subject_kind="plugin", target="cursor", n=2)
     rows = _rows(stmt)
     assert rows["reachability"]["result"] == PASSED
-    assert rows["reachability"]["environment"]["env"]["CURSOR_PLUGIN_ROOT"] == str(plugin)
+    assert rows["reachability"]["environment"]["env"]["CURSOR_PLUGIN_ROOT"] == "<subject>"
 
 
 @pytest.mark.parametrize(

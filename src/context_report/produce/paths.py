@@ -5,6 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 GIT = ".git"  #: the repository's own data: not installed with a plugin, not covered by its digest
+#: Larger than any text an agent reads. Without a limit one file could fill the memory.
+MAX_BYTES = 10_000_000
+TOO_LARGE = "is larger than 10 MB, so it was not read"
 
 
 def _locate(root: Path, name: str | Path) -> tuple[Path | None, str | None]:
@@ -44,6 +47,10 @@ def file_inside(root: Path, name: str | Path) -> Path | None:
     """The same as `inside`, for a file that is there."""
     path = inside(root, name)
     return path if path is not None and path.is_file() else None
+
+
+def too_large(path: Path) -> bool:
+    return path.stat().st_size > MAX_BYTES
 
 
 def links_leaving(root: Path) -> list[str]:

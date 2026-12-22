@@ -22,17 +22,19 @@ inputs:
     default: 'false'
   run:
     description: >-
-      Also start every hook, in a copy of the plugin. This runs the plugin's own code on the runner, so it is refused
-      for the pull_request_target and workflow_run events, which can hold secrets.
+      Also start every hook, in a copy of the plugin, to see whether it really runs. This runs the plugin's own code on
+      the runner, with that job's permissions: use it only where you trust the code. It is allowed for push, pull_request,
+      merge_group, schedule and workflow_dispatch, and refused for every other event, because those can hold secrets
+      while running someone else's code.
     required: false
     default: 'false'
 
 outputs:
   problems:
-    description: How many problems were found, over every agent checked.
+    description: How many problems were found, over every agent checked. Empty when the check could not start.
     value: ${{ steps.check.outputs.problems }}
   warnings:
-    description: How many warnings were found, over every agent checked.
+    description: How many warnings were found, over every agent checked. Empty when the check could not start.
     value: ${{ steps.check.outputs.warnings }}
 
 runs:
@@ -58,7 +60,7 @@ runs:
           echo "::error title=context-report::This action runs on Linux and macOS; it is not tested on Windows."
           exit 2
         fi
-        "$PYTHON" -I -m venv context-report-venv
+        "$PYTHON" -I -m venv --clear context-report-venv
         pip=context-report-venv/bin/pip
         "$pip" install --quiet --disable-pip-version-check --require-hashes -r "$SOURCE/requirements/install.txt"
         "$pip" install --quiet --disable-pip-version-check --no-deps --no-build-isolation "$SOURCE"
@@ -73,7 +75,9 @@ runs:
         CHECK_RUN: ${{ inputs.run }}
       run: |
         args=(--github)
-        for target in $CHECK_TARGET; do args+=(--target "$target"); done
+        set -f  # a `*` in the input is a wrong agent, not the names of this repository's files
+        for target in $CHECK_TARGET; do args+=("--target=$target"); done
+        set +f
         for flag in strict:"$CHECK_STRICT" run:"$CHECK_RUN"; do
           case "$flag" in
             *:true) args+=("--${flag%%:*}") ;;
@@ -82,8 +86,11 @@ runs:
           esac
         done
         case "$CHECK_RUN:$GITHUB_EVENT_NAME" in
-          true:pull_request_target | true:workflow_run)
-            echo "::error title=context-report::run is refused for $GITHUB_EVENT_NAME: it would start someone else's code where secrets may be."
+          false:*) ;;
+          true:push | true:pull_request | true:merge_group | true:schedule | true:workflow_dispatch) ;;
+          *)
+            echo "::error title=context-report::run is refused for $GITHUB_EVENT_NAME: it could start someone else's code where secrets may be."
             exit 2 ;;
         esac
-        "$RUNNER_TEMP/context-report-venv/bin/context-report" check "${args[@]}" -- "$CHECK_PATH"
+        # -I: a PYTHONPATH set by the workflow must not let the repository being checked supply this tool's modules.
+        "$RUNNER_TEMP/context-report-venv/bin/python" -I -m context_report.cli check "${args[@]}" -- "$CHECK_PATH"

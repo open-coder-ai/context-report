@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from context_report.produce.parts import Part, split_text
+from context_report.produce.paths import too_large
 from context_report.produce.payloads import portable
 from context_report.produce.start import start_hook, why_it_failed
 from context_report.rows import (
@@ -51,6 +52,7 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
     cwd: str | None = None,
     env_note: dict | None = None,
     argv: tuple[str, ...] | None = None,
+    samples_ms: list[float] | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:
     """Run `command` n times, feeding it `payload` on stdin, and time each run in milliseconds.
@@ -62,10 +64,11 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
 
     Error when the command never started (all runs 126/127, timeout, or bad cwd) and when no run
     exited 0 -- a benign payload should be allowed, so that timed the failure path. In the second
-    case the numbers are kept for inspection; the result just does not vouch for them.
+    case the numbers are kept for inspection; the result just does not vouch for them. A list given
+    as `samples_ms` is filled with every run's own time.
     """
     stdin_blob = json.dumps(payload)
-    samples_ms: list[float] = []
+    samples_ms = [] if samples_ms is None else samples_ms
     exit_codes: list[int] = []
     for _ in range(n):
         started = time.perf_counter()
@@ -127,7 +130,7 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
 
 def count_tokens(text: str) -> int:
     """`approx-regex-v1`: each run of word characters is one token, and so is each other mark."""
-    return len(TOKEN_RE.findall(text))
+    return sum(1 for _ in TOKEN_RE.finditer(text))
 
 
 def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole configuration
@@ -153,9 +156,14 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
     per_file: dict[str, dict[str, int]] = {}
     skipped: list[str] = []
     hashed: list[tuple[str, str, str]] = []
-    named = sorted((_subject_relative(p.path, root), p.kind, p.path) for p in parts)
+    # A file reached under two names is one file.
+    found = {_subject_relative(p.path, root): (p.kind, p.path) for p in parts}
+    named = [(name, kind, path) for name, (kind, path) in sorted(found.items())]
     for name, kind, path in named:
         try:
+            if too_large(path):
+                skipped.append(name)
+                continue
             data = path.read_bytes()
             text = data.decode("utf-8")
         except (OSError, UnicodeDecodeError):

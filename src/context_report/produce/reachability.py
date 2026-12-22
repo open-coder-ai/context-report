@@ -8,6 +8,8 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -54,11 +56,15 @@ def start_folders(target: str, event: str) -> tuple[str, ...]:
     return ("root",) if starts_in_plugin(target, event) else CWD_LABELS
 
 
-def _is_unreachable(proc: subprocess.CompletedProcess[str]) -> bool:
+def _is_unreachable(proc: subprocess.CompletedProcess[str], command: str = "") -> bool:
     """True when the exit reflects the interpreter never finding the script, not the script."""
     if proc.returncode in (_EXIT_COMMAND_NOT_FOUND, _EXIT_NOT_EXECUTABLE):
         return True  # 127: not found; 126: found but no exec bit -- the hook never started
     stderr = proc.stderr or ""
+    if proc.returncode == 0 and "||" in command and not proc.stdout:
+        # `sh gone.sh || true` exits 0; only what the shell said tells that nothing ran.
+        said = _first_stderr_line(proc)
+        return any(frag in said for frag in _NOT_FOUND_STDERR_FRAGMENTS)
     if proc.returncode == _EXIT_FAILURE:
         return any(all(f in stderr for f in said) for said in _NOT_FOUND_ON_EXIT_1)
     return proc.returncode == _EXIT_ERROR and any(
@@ -98,6 +104,84 @@ def _find_or_make_nested_dir(artifact_root: Path) -> tuple[Path, str]:
     return created, "created"
 
 
+@dataclass(frozen=True)
+class Attempt:
+    """One run of a hook: from which folder, how it ended, and whether it started at all."""
+
+    folder: str
+    exit_code: int
+    stderr: str
+    started: bool
+
+
+@contextlib.contextmanager
+def _folders_around(artifact_root: Path) -> Iterator[tuple[dict[str, Path], str]]:
+    """The folders a hook may be started in, and where the nested one came from.
+
+    A measurement must not alter the artifact it measures: what this makes, it removes, and the
+    folder above it only if that was not there before.
+    """
+    scratch_parent = artifact_root / "_context_report_tmp"
+    parent_existed = scratch_parent.exists()
+    nested, source = _find_or_make_nested_dir(artifact_root)
+    try:
+        with tempfile.TemporaryDirectory(prefix="context-report-outside-") as outside:
+            yield (
+                {
+                    "root": artifact_root,
+                    "nested": nested,
+                    "parent": artifact_root.parent,
+                    "outside": Path(outside),
+                },
+                source,
+            )
+    finally:
+        if source == "created":
+            shutil.rmtree(nested, ignore_errors=True)
+            if not parent_existed:
+                with contextlib.suppress(OSError):
+                    scratch_parent.rmdir()
+
+
+class HookError(Exception):
+    """A run that gave no answer: it did not finish, or could not be run at all."""
+
+
+def attempts(  # noqa: PLR0913 -- keyword-only; how a hook is started
+    command: str,
+    where: dict[str, Path],
+    *,
+    payload: dict[str, Any],
+    folders: tuple[str, ...],
+    argv: tuple[str, ...] | None = None,
+    timeout_s: float = 10.0,
+) -> list[Attempt]:
+    """Run the hook once from each folder. Raises HookError when one run gives no answer."""
+    out = []
+    for label in folders:
+        try:
+            proc = start_hook(
+                command, argv, stdin=json.dumps(payload), timeout=timeout_s, cwd=where[label]
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise HookError(f"from cwd {label!r} the command {why_it_failed(exc)}") from exc
+        started = not _is_unreachable(proc, command)
+        out.append(Attempt(label, proc.returncode, proc.stderr or "", started))
+    return out
+
+
+def run_attempts(
+    command: str,
+    artifact_root: Path,
+    *,
+    payload: dict[str, Any],
+    folders: tuple[str, ...],
+    argv: tuple[str, ...] | None = None,
+) -> list[Attempt]:
+    with _folders_around(Path(artifact_root)) as (where, _):
+        return attempts(command, where, payload=payload, folders=folders, argv=argv)
+
+
 def reachability_row(  # noqa: PLR0913 -- keyword-only; the probe's whole configuration
     command: str,
     artifact_root: Path,
@@ -112,91 +196,30 @@ def reachability_row(  # noqa: PLR0913 -- keyword-only; the probe's whole config
 
     `folders` is all four unless the client is known to start this hook in one of them.
     """
-    artifact_root = Path(artifact_root)
-    resolved_payload = payload if payload is not None else DEFAULT_PAYLOAD
-    payload_json = json.dumps(resolved_payload)
-    scratch_parent = artifact_root / "_context_report_tmp"
-    parent_existed = scratch_parent.exists()
-    nested_dir, nested_dir_source = _find_or_make_nested_dir(artifact_root)
+    sent = payload if payload is not None else DEFAULT_PAYLOAD
+    inputs = (command, portable(sent), list(folders))
     try:
-        return _measure(
-            command=command,
-            artifact_root=artifact_root,
-            nested_dir=nested_dir,
-            nested_dir_source=nested_dir_source,
-            payload_json=payload_json,
-            resolved_payload=resolved_payload,
-            timeout_s=timeout_s,
-            folders=folders,
-            argv=argv,
-            binding=binding,
-        )
-    finally:
-        # A measurement must not alter the artifact it measures: remove what we created.
-        # Only what this call made: the nested dir, and its parent if it did not exist before.
-        if nested_dir_source == "created":
-            shutil.rmtree(nested_dir, ignore_errors=True)
-            if not parent_existed:
-                with contextlib.suppress(OSError):
-                    scratch_parent.rmdir()
-
-
-def _measure(  # noqa: PLR0913 -- the run loop, split out so cleanup is a single finally
-    *,
-    command: str,
-    artifact_root: Path,
-    nested_dir: Path,
-    nested_dir_source: str,
-    payload_json: str,
-    resolved_payload: dict[str, Any],
-    timeout_s: float,
-    folders: tuple[str, ...],
-    argv: tuple[str, ...] | None,
-    binding: tuple[object, ...] = (),
-) -> Row:
-    with tempfile.TemporaryDirectory(prefix="context-report-reachability-") as outside_dir:
-        cwds = {
-            "root": artifact_root,
-            "nested": nested_dir,
-            "parent": artifact_root.parent,
-            "outside": Path(outside_dir),
-        }
-        reachable_from: list[str] = []
-        unreachable_from: list[str] = []
-        stderr_first_line: dict[str, str] = {}
-        for label in folders:
-            try:
-                proc = start_hook(
-                    command, argv, stdin=payload_json, timeout=timeout_s, cwd=cwds[label]
-                )
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                return not_measured(
-                    ATTRIBUTE,
-                    ERROR,
-                    f"from cwd {label!r} the command {why_it_failed(exc)}",
-                    inputs=(command, portable(resolved_payload), list(folders)),
-                    binding=binding,
-                )
-            stderr_first_line[label] = _first_stderr_line(proc)
-            (unreachable_from if _is_unreachable(proc) else reachable_from).append(label)
-
-    result = PASSED if not unreachable_from else FAILED
+        with _folders_around(Path(artifact_root)) as (where, nested_dir_source):
+            runs = attempts(
+                command, where, payload=sent, folders=folders, argv=argv, timeout_s=timeout_s
+            )
+    except HookError as exc:
+        return not_measured(ATTRIBUTE, ERROR, str(exc), inputs=inputs, binding=binding)
+    unreachable_from = [r.folder for r in runs if not r.started]
     return Row(
         attribute=ATTRIBUTE,
         basis=RE_DERIVABLE,
-        result=result,
-        input_hash=input_hash(
-            *binding, ATTRIBUTE, command, portable(resolved_payload), list(folders)
-        ),
+        result=FAILED if unreachable_from else PASSED,
+        input_hash=input_hash(*binding, ATTRIBUTE, *inputs),
         conditions={
             "cwdTested": list(folders),
             "command": command,
             "nested_dir_source": nested_dir_source,
         },
         values={
-            "reachable_from": reachable_from,
+            "reachable_from": [r.folder for r in runs if r.started],
             "unreachable_from": unreachable_from,
-            "stderr_first_line": stderr_first_line,
+            "stderr_first_line": {r.folder: next(iter(r.stderr.splitlines()), "") for r in runs},
             "relative_script_path": _has_relative_script_path(command),
         },
         evidence=(),
