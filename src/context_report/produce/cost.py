@@ -13,7 +13,7 @@ from pathlib import Path
 
 from context_report.produce.parts import Part, split_text
 from context_report.produce.payloads import portable
-from context_report.produce.start import start_hook
+from context_report.produce.start import start_hook, why_it_failed
 from context_report.rows import (
     ERROR,
     NOT_APPLICABLE,
@@ -75,7 +75,7 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
             return not_measured(
                 "cost.latency_ms",
                 ERROR,
-                reasoning=str(exc),
+                reasoning=f"the command {why_it_failed(exc)}",
                 inputs=(command, portable(payload), n),
                 binding=binding,
             )

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from context_report.produce.findings import Finding, problem
-from context_report.produce.paths import file_inside, inside
+from context_report.produce.paths import file_inside, inside, why_not
 
 
 def _table() -> dict[str, Any]:
@@ -106,30 +106,55 @@ class Bundle:
     command_fields: tuple[str, ...] = ("command",)
 
 
+#: Deeper nesting than any real file has. A fixed limit, because the interpreter's own differs
+#: between versions, and with it what a row would say.
+MAX_DEPTH = 100
+_JSON_MARK = re.compile(r'\\.|["\[\]{}]', re.DOTALL)
+
+
+def _depth(text: str) -> int:
+    """How deep the brackets go, those inside strings apart. One pass, whatever the text."""
+    depth = deepest = 0
+    in_string = False
+    for mark in _JSON_MARK.finditer(text):
+        c = mark.group()
+        if c == '"':
+            in_string = not in_string
+        elif not in_string and c in "[{":
+            depth += 1
+            deepest = max(deepest, depth)
+        elif not in_string and c in "]}":
+            depth -= 1
+    return deepest
+
+
 def load_json(root: Path, name: str) -> tuple[Any, Finding | None]:
     path = file_inside(root, name)
     if path is None:
-        return None, problem(
-            name, "is a link to a file outside the plugin, so it is not read", "put the file here"
-        )
+        why = why_not(root, name)
+        return None, problem(name, f"can't be read: it {why}", "put the file itself here")
+    too_deep = problem(
+        name,
+        "holds a number too long or lists too deep to read, so nothing in it is loaded",
+        "simplify it",
+    )
     try:
-        return json.loads(path.read_text("utf-8")), None
+        text = path.read_text("utf-8")
+        if _depth(text) > MAX_DEPTH:
+            return None, too_deep
+        return json.loads(text), None
     except (OSError, UnicodeDecodeError) as exc:
         reason = exc.strerror if isinstance(exc, OSError) and exc.strerror else "not UTF-8 text"
         return None, problem(name, f"can't be read: {reason}", "make it a readable UTF-8 file")
     except json.JSONDecodeError as exc:
-        where = f"line {exc.lineno} column {exc.colno}"
         return None, problem(
             name,
-            f"is not valid JSON ({exc.msg} at {where}), so nothing in it is loaded",
-            f"correct the JSON at {where}",
+            "is not valid JSON, so nothing in it is loaded",
+            "correct the JSON",
+            f"line {exc.lineno} column {exc.colno}: {exc.msg}",
         )
-    except (ValueError, RecursionError):  # a number of thousands of digits, or endless nesting
-        return None, problem(
-            name,
-            "holds a number too long or lists too deep to read, so nothing in it is loaded",
-            "simplify it",
-        )
+    except ValueError:  # a number of thousands of digits
+        return None, too_deep
 
 
 def _declared_docs(
@@ -158,8 +183,8 @@ def _declared_docs(
             problems.append(
                 problem(
                     manifest_path,
-                    f"names a hooks file outside the plugin ({item}), which is not loaded",
-                    "move the file into the plugin and point `hooks` at it",
+                    f"names a hooks file that {why_not(root, item)} ({item}), so it is not loaded",
+                    "put the file in the plugin and point `hooks` at it",
                 )
             )
         elif not resolved.is_file():

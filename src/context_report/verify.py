@@ -5,10 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from context_report.rows import CLAIMED, ERROR, NOT_MEASURED, RE_DERIVABLE, STATEMENT_TYPE
+from context_report.rows import CLAIMED, NOT_MEASURED, RE_DERIVABLE, STATEMENT_TYPE
 from context_report.statement import digest_path, now_utc, validate
 
 _OUTPUT_TEXT = frozenset({"stderr_first_line", "stdout_first_line"})
+#: The rows that hold what a hook printed.
+_PRINTS = frozenset({"reachability", "fault.malformedOutput"})
 
 SVR_PREDICATE_TYPE = "https://in-toto.io/attestation/svr/v0.2"
 
@@ -106,6 +108,8 @@ class Diff:
     reported_row: dict[str, Any]
     recomputed_row: dict[str, Any]
     matches: bool
+    #: What the row holds that differs or cannot be derived, and so was not judged.
+    not_compared: tuple[str, ...] = ()
 
 
 def _measurements_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
@@ -122,40 +126,47 @@ def _measurements_match(reported: dict[str, Any], recomputed: dict[str, Any]) ->
     return same_unit and reported_m.get("n", 0) >= 1 and recomputed_m.get("n", 0) >= 1
 
 
-def _without_output_text(value: Any) -> Any:
-    """`value` without the first lines a hook printed: they may hold a path, a time or a pid."""
+def _masked(value: Any) -> Any:
+    """`value` with the first lines a hook printed blanked: they may hold a path, time or pid."""
     if isinstance(value, dict):
-        return {k: _without_output_text(v) for k, v in value.items() if k not in _OUTPUT_TEXT}
+        return {k: "" if k in _OUTPUT_TEXT else _masked(v) for k, v in value.items()}
     if isinstance(value, list):
-        return [_without_output_text(v) for v in value]
+        return [_masked(v) for v in value]
     return value
 
 
-def _values_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
-    mine, theirs = recomputed.get("values"), reported.get("values")
-    if recomputed.get("environmentSensitive") is True:  # per-hook timings: same hooks, new numbers
-        return _per_hook_ids(mine) == _per_hook_ids(theirs)
-    return _without_output_text(mine) == _without_output_text(theirs)
-
-
-def _per_hook_ids(values: Any) -> list[str]:
-    return sorted((values or {}).get("perHook", {}))
+def _comparable_values(row: dict[str, Any], recomputed: dict[str, Any]) -> Any:
+    """A row's `values` as far as they must be equal: no printed text, and no timings."""
+    values = row.get("values")
+    if recomputed.get("environmentSensitive") is True and isinstance(values, dict):
+        return {**values, "perHook": sorted(values.get("perHook") or {})}
+    return _masked(values) if recomputed.get("attribute") in _PRINTS else values
 
 
 def _account_matches(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
     """What the row says about itself: how it was measured, why it came out so, and how often."""
-    if reported.get("conditions") != recomputed.get("conditions"):
+    same = ("conditions", "reasoning", "environmentSensitive")
+    if any(reported.get(k) != recomputed.get(k) for k in same):
         return False
-    if "estimate" in reported and "estimate" not in recomputed:
-        return False
-    # The words for an Error hold what the system said, which another machine puts differently.
-    if recomputed.get("result") != ERROR and reported.get("reasoning") != recomputed.get(
-        "reasoning"
-    ):
+    if any(k in reported and k not in recomputed for k in ("estimate", "environment")):
         return False
     samples = (reported.get("measurement") or {}).get("n")
     promised = (reported.get("conditions") or {}).get("n", samples)
     return samples is None or samples == promised
+
+
+def _not_compared(reported: dict[str, Any], recomputed: dict[str, Any]) -> tuple[str, ...]:
+    """What still rests on the author's word in a row that matches, so a reader can be told."""
+    out = []
+    if reported.get("evidence"):
+        out.append("its evidence links")
+    if reported.get("environment") != recomputed.get("environment"):
+        out.append("its environment")
+    if recomputed.get("environmentSensitive") is True:
+        out.append("its times")
+    elif reported.get("values") != recomputed.get("values"):
+        out.append("the text the hook printed")
+    return tuple(out)
 
 
 def _rows_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
@@ -169,7 +180,7 @@ def _rows_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
         return False
     if "inputHash" in recomputed and reported.get("inputHash") != recomputed["inputHash"]:
         return False
-    if not _values_match(reported, recomputed):
+    if _comparable_values(reported, recomputed) != _comparable_values(recomputed, recomputed):
         return False
     if "inputHash" in recomputed and not _account_matches(reported, recomputed):
         return False
@@ -199,6 +210,7 @@ def recompute_rows(
                         reported_row=row,
                         recomputed_row=recomputed,
                         matches=_rows_match(row, recomputed),
+                        not_compared=_not_compared(row, recomputed),
                     )
                 )
                 break

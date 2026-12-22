@@ -10,7 +10,9 @@ import yaml
 _FRONTMATTER = re.compile(
     r"\A\ufeff?---[ \t]*\r?\n(?:(.*?)\r?\n)??---[ \t]*(?:\r?\n(.*))?\Z", re.DOTALL
 )
-_SIMPLE_FIELD = re.compile(r"^([A-Za-z_][\w-]*):[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+_SIMPLE_FIELD = re.compile(r"^([A-Za-z_][\w-]*):(.*)$", re.MULTILINE)
+#: Deeper brackets than any real block has; a fixed limit, so every Python version agrees.
+_MAX_DEPTH = 100
 #: What PyYAML lets through on hostile input: a bad date or number, an unknown tag's constructor,
 #: nesting deeper than the interpreter's stack.
 _YAML_FAILURES = (
@@ -53,13 +55,24 @@ _Loader.add_implicit_resolver(
 )
 
 
+def _depth(block: str) -> int:
+    depth = deepest = 0
+    for mark in re.finditer(r"[\[\]{}]", block):
+        depth = depth + 1 if mark.group() in "[{" else max(0, depth - 1)
+        deepest = max(deepest, depth)
+    return deepest
+
+
 def split(text: str) -> tuple[dict[str, Any], str]:
     """The block between the first two `---` lines as a mapping, and the text after it."""
     match = _FRONTMATTER.match(text)
     if not match:
         raise FrontmatterError("missing '---' frontmatter block")
+    block = match.group(1) or ""
+    if _depth(block) > _MAX_DEPTH:
+        raise FrontmatterError("malformed frontmatter: brackets too deep to read")
     try:
-        meta = yaml.load(match.group(1) or "", Loader=_Loader)  # noqa: S506 (SafeLoader subclass)
+        meta = yaml.load(block, Loader=_Loader)  # noqa: S506 (SafeLoader subclass)
     except _YAML_FAILURES as exc:
         mark = getattr(exc, "problem_mark", None)
         # +2: the mark counts from 0, and the block starts under its `---` line.
@@ -84,8 +97,7 @@ def split_loosely(text: str) -> tuple[dict[str, Any], str]:
         match = _FRONTMATTER.match(text)
         if not match or not match.group(1):
             return {}, text
-        meta = {
-            k: {"true": True, "false": False}.get(v, v)
-            for k, v in _SIMPLE_FIELD.findall(match.group(1))
-        }
+        words = {"true": True, "false": False}
+        fields = ((k, v.strip()) for k, v in _SIMPLE_FIELD.findall(match.group(1)))
+        meta = {k: words.get(v, v) for k, v in fields}
         return meta, match.group(2) or ""

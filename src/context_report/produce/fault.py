@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from context_report.produce import payloads
-from context_report.produce.start import start_hook
+from context_report.produce.start import start_hook, why_it_failed
 from context_report.rows import (
     ERROR,
     NOT_AVAILABLE,
@@ -93,7 +93,7 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
             return not_measured(
                 MALFORMED_OUTPUT_ATTRIBUTE,
                 ERROR,
-                f"case {case!r} raised {exc!r}",
+                f"case {case!r}: the command {why_it_failed(exc)}",
                 inputs=(command, hashed_cases(control_payload), target),
                 binding=binding,
             )

@@ -4,32 +4,49 @@ from __future__ import annotations
 
 from pathlib import Path
 
+GIT = ".git"  #: the repository's own data: not installed with a plugin, not covered by its digest
 
-def inside(root: Path, name: str | Path) -> Path | None:
-    """`name` under `root` with every link followed, or None if that is not a place inside it.
 
-    None covers a path that leaves `root`, a link loop, a NUL and a name too long for the system.
-    """
+def _locate(root: Path, name: str | Path) -> tuple[Path | None, str | None]:
+    """Where `name` leads with every link followed, or why nothing may be read there."""
     try:
         base = Path(root).resolve()
         path = (Path(root) / name).resolve()
         path.exists()  # raises for a name the system cannot hold
-    except (OSError, ValueError, RuntimeError):
-        return None
-    looping = path.is_symlink()  # following every link still ended at one
-    return path if path.is_relative_to(base) and not looping else None
+        loop = path.is_symlink()  # following every link still ended at one
+    except RuntimeError:  # how Python before 3.13 reports a loop
+        return None, "is a link that leads back to itself"
+    except (OSError, ValueError):
+        return None, "is not a path the system can use"
+    if loop:
+        return None, "is a link that leads back to itself"
+    if not path.is_relative_to(base):
+        return None, "is outside the plugin"
+    if path.relative_to(base).parts[:1] == (GIT,):
+        return None, "is in .git, which is not part of the plugin"
+    return path, None
+
+
+def inside(root: Path, name: str | Path) -> Path | None:
+    """`name` under `root` with every link followed, or None if nothing may be read there."""
+    return _locate(root, name)[0]
+
+
+def why_not(root: Path, name: str | Path) -> str:
+    """What is wrong with a name `file_inside` refused, as the end of a sentence about it."""
+    path, why = _locate(root, name)
+    if why:
+        return why
+    return "does not exist" if path is None or not path.exists() else "is a folder, not a file"
 
 
 def file_inside(root: Path, name: str | Path) -> Path | None:
-    """The same, for a file that is there."""
+    """The same as `inside`, for a file that is there."""
     path = inside(root, name)
     return path if path is not None and path.is_file() else None
 
 
 def links_leaving(root: Path) -> list[str]:
-    """Every link in the tree that points outside it or nowhere the system can follow."""
-    return sorted(
-        entry.relative_to(root).as_posix()
-        for entry in Path(root).rglob("*")
-        if entry.is_symlink() and inside(root, entry.relative_to(root)) is None
-    )
+    """Every link in the tree, `.git` apart, that leads to somewhere nothing may be read."""
+    names = (e.relative_to(root) for e in Path(root).rglob("*") if e.is_symlink())
+    return sorted(n.as_posix() for n in names if n.parts[:1] != (GIT,) and inside(root, n) is None)

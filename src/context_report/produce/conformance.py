@@ -20,7 +20,7 @@ from context_report.produce.discover import (
 )
 from context_report.produce.findings import PROBLEM, Finding, problem, warning
 from context_report.produce.parts import AGENT, COMMAND, SKILL, Part, field_text, parts_of
-from context_report.produce.paths import file_inside, inside, links_leaving
+from context_report.produce.paths import file_inside, inside, links_leaving, why_not
 from context_report.rows import (
     FAILED,
     NOT_AVAILABLE,
@@ -36,6 +36,7 @@ ATTRIBUTE = "conformance"
 CHECKED_KINDS = frozenset({"plugin", "skill", "subagent"})
 
 _BAD_NAME = re.compile(r"[\s@:/\\\x00-\x1f\x7f]")
+_LONGEST_NAME = 64
 _PLUGIN_FOLDERS = ("skills", "commands", "agents", "hooks")
 
 
@@ -87,7 +88,8 @@ def _event_finding(source: str, event: str, rules: dict[str, Any], target: str) 
     if event in names:
         return None
     by_lower = {n.lower(): n for n in names}
-    close = difflib.get_close_matches(event.lower(), by_lower, n=1, cutoff=0.8)
+    likely = event[:_LONGEST_NAME].lower()  # comparing takes time squared in the length
+    close = difflib.get_close_matches(likely, by_lower, n=1, cutoff=0.8)
     if rules["events"]["complete"] and close:
         return problem(
             source,
@@ -221,8 +223,10 @@ def _module_findings(root: Path, doc: HooksDoc, rules: dict[str, Any]) -> list[F
 def _declared_part_findings(root: Path, bundle: Bundle, target: str) -> list[Finding]:
     """The manifest's own `skills`, `commands`, `agents` and `rules` paths must lead somewhere."""
     manifest = bundle.manifest
-    if not isinstance(manifest, dict) or "$schema" in manifest:
-        return []  # an Agent Plugins manifest has no such fields: they are ignored
+    if not isinstance(manifest, dict):
+        return []
+    if target != "claude_code" and "agent-plugins.org" in str(manifest.get("$schema")):
+        return []  # the Agent Plugins format has no such fields: they are ignored
     out = []
     for field in (f"{kind}s" for kind in (layout(target) or {}).get("parts", {})):
         declared = manifest.get(field)
@@ -235,7 +239,7 @@ def _declared_part_findings(root: Path, bundle: Bundle, target: str) -> list[Fin
             if not isinstance(item, str):
                 fault = "which is not a path"
             else:
-                fault = "which is outside the plugin" if path is None else "which does not exist"
+                fault = f"which {why_not(root, item)}"
             out.append(
                 problem(
                     bundle.manifest_path or "",
@@ -258,11 +262,10 @@ def _link_findings(root: Path) -> list[Finding]:
     return [
         warning(
             name,
-            "is a link to somewhere outside the plugin, so it was not read",
-            "replace it with the file itself",
+            f"was not read: it {why_not(root, name)}",
+            "replace the link with the file itself",
         )
         for name in links_leaving(root)
-        if ".git" not in Path(name).parts
     ]
 
 
@@ -305,12 +308,13 @@ def _part_findings(part: Part, name: str, target: str, listing_max: int | None) 
     try:
         meta, _ = split(text)
     except FrontmatterError as exc:
-        reason = str(exc).splitlines()[0]
         return [
             warning(
                 name,
-                f"{reason}, so its name and description may not be read",
-                "start the file with a `---` block of valid YAML; quote text that contains `: `",
+                "has no `---` block of valid YAML at the top, so its name and description may not "
+                "be read",
+                "start the file with one; quote text that contains `: `",
+                str(exc).splitlines()[0],
             )
         ]
     return _description_findings(part, name, meta, target, listing_max)
@@ -338,8 +342,11 @@ def findings(subject: Path, subject_kind: str, target: str) -> list[Finding]:
         if part.kind in (SKILL, COMMAND, AGENT):
             name = part.path.relative_to(subject).as_posix() if subject.is_dir() else subject.name
             out.extend(_part_findings(part, name, target, rules["skill_listing_max_chars"]))
+    if subject_kind == "skill" and not file_inside(subject, "SKILL.md"):
+        out.append(problem("SKILL.md", why_not(subject, "SKILL.md"), "add it"))
     if subject.is_dir():
-        out.extend(_link_findings(subject))
+        said = {f.path for f in out}
+        out.extend(f for f in _link_findings(subject) if f.path not in said)
     return out
 
 

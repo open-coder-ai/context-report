@@ -165,7 +165,7 @@ def test_frontmatter_no_parser_accepts_is_one_warning_on_that_file(
     (plugin / "skills" / "s").mkdir(parents=True)
     (plugin / "skills" / "s" / "SKILL.md").write_text(f"---\n{block}\n---\nbody\n")
     found = _messages(plugin)
-    assert "skills/s/SKILL.md: malformed frontmatter" in found
+    assert "skills/s/SKILL.md: has no `---` block of valid YAML" in found
     assert "gone.sh does not exist" in found, "the rest is still checked"
 
 
@@ -201,8 +201,8 @@ def test_links_out_of_the_plugin_are_reported_and_not_read(tmp_path: Path) -> No
     result = check(plugin)
     assert result.tokens is None
     found = _messages(plugin)
-    assert "skills/s/SKILL.md: is a link to somewhere outside the plugin" in found
-    assert "hooks/hooks.json: is a link to a file outside the plugin" in found
+    assert "skills/s/SKILL.md: was not read: it is outside the plugin" in found
+    assert found.count("hooks/hooks.json: can't be read: it is outside the plugin") == 1
     assert not result.ok
 
 
@@ -210,7 +210,7 @@ def test_a_link_loop_is_reported_not_raised(tmp_path: Path) -> None:
     plugin = _plugin(tmp_path / "p", _hook(f"{ROOT}/loop"), {"name": "p", "hooks": "./loop"})
     (plugin / "loop").symlink_to("loop")
     assert not check(plugin).ok
-    with pytest.raises(ValueError, match="loop is a link"):
+    with pytest.raises(ValueError, match="leads back to itself"):
         digest_path(plugin)
 
 

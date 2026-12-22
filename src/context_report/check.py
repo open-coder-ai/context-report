@@ -264,6 +264,8 @@ def _render(c: Checked, *, ran: bool) -> str:
     lines = [f"{printable(c.name)}: {c.kind} for {c.target}", ""]
     for f in c.findings:
         lines.append(f"  {f.severity.upper():8} {printable(f.path)}: {printable(f.message)}")
+        if f.detail:
+            lines.append(f"  {'':8} {printable(f.detail)}")
         lines.append(f"  {'':8} fix: {printable(f.fix)}")
     if c.findings:
         lines.append("")

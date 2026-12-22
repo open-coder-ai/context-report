@@ -13,7 +13,7 @@ from typing import Any
 
 from context_report.produce.discover import starts_in_plugin
 from context_report.produce.payloads import portable
-from context_report.produce.start import start_hook
+from context_report.produce.start import start_hook, why_it_failed
 from context_report.rows import ERROR, FAILED, PASSED, RE_DERIVABLE, Row, input_hash, not_measured
 
 ATTRIBUTE = "reachability"
@@ -173,7 +173,7 @@ def _measure(  # noqa: PLR0913 -- the run loop, split out so cleanup is a single
                 return not_measured(
                     ATTRIBUTE,
                     ERROR,
-                    f"running from cwd {label!r} raised {exc!r}",
+                    f"from cwd {label!r} the command {why_it_failed(exc)}",
                     inputs=(command, portable(resolved_payload), list(folders)),
                     binding=binding,
                 )

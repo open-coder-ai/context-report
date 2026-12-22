@@ -65,7 +65,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _row_note(attribute: str, basis: str, result: str, recomputation: Recomputation | None) -> str:
+def _row_note(attribute: str, basis: str, recomputation: Recomputation | None) -> str:
     """What recomputing said about one row; empty when nothing was recomputed."""
     if basis == "claimed":
         relabelled = recomputation is not None and attribute in recomputation.relabelled
@@ -76,9 +76,9 @@ def _row_note(attribute: str, basis: str, result: str, recomputation: Recomputat
         return f"  not recomputed: {recomputation.not_recomputed[attribute]}"
     if any(d.attribute == attribute for d in recomputation.mismatches):
         return "  DOES NOT MATCH the artifact"
-    if attribute == "cost.latency_ms" and result == "PASSED":
-        return "  matches (the times themselves are not compared)"
-    return "  matches"
+    diffs = [d for d in recomputation.diffs if d.attribute == attribute]
+    left = ", ".join(dict.fromkeys(what for d in diffs for what in d.not_compared))
+    return "  matches" + (f"; not compared: {left}" if left else "")
 
 
 def _difference(reported: dict[str, Any], recomputed: dict[str, Any]) -> str:
@@ -143,7 +143,7 @@ def _human_report(
     lines = list(about)
     lines.extend(
         f"{row.attribute}  {row.basis}  {row.result}"
-        f"{_row_note(row.attribute, row.basis, row.result, recomputation)}"
+        f"{_row_note(row.attribute, row.basis, recomputation)}"
         for row in verification.rows
     )
     lines.append("")

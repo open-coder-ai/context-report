@@ -126,7 +126,9 @@ def test_discover_hooks_malformed_json_is_empty(tmp_path: Path) -> None:
     assert discover_hooks(tmp_path, "claude_code") == []
     [finding] = read_bundle(tmp_path, "claude_code").unreadable
     assert finding.path == "hooks/hooks.json"
-    assert "line 1 column 1" in finding.message, "an empty list alone would read as 'no hooks'"
+    assert "not valid JSON" in finding.message, "an empty list alone would read as 'no hooks'"
+    assert "line 1 column 1" in finding.detail
+    assert "detail" not in finding.to_dict(), "Python versions word it differently"
 
 
 def test_discover_hooks_empty_hooks_object_is_empty(tmp_path: Path) -> None:

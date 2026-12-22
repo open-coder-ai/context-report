@@ -12,7 +12,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-from context_report.produce.paths import links_leaving
+from context_report.produce.paths import GIT, links_leaving, why_not
 from context_report.rows import PREDICATE_TYPE, STATEMENT_TYPE, Row
 from context_report.schema_errors import format_errors
 
@@ -55,16 +55,15 @@ def _refuse_links_leaving(root: Path) -> None:
     not cover. Links that stay inside the tree point at bytes the digest already counts.
     """
     for name in links_leaving(root):
-        if not _is_git_data(Path(name)):
-            raise ValueError(
-                f"{name} is a link to a path outside {root.name!r}, or to itself; the digest "
-                "would not cover what it points at. Replace it with the files themselves"
-            )
+        raise ValueError(
+            f"{name} cannot be covered by the digest: it {why_not(root, name)}. Replace the link "
+            "with the file itself"
+        )
 
 
 def _is_git_data(relative: Path) -> bool:
     """The repository's own `.git`. One deeper in the tree is ordinary files, and is counted."""
-    return relative.parts[:1] == (".git",)
+    return relative.parts[:1] == (GIT,)
 
 
 def digest_path(path: str | Path) -> str:

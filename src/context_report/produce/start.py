@@ -11,21 +11,34 @@ import subprocess
 from pathlib import Path
 
 NOT_FOUND, NOT_EXECUTABLE = 127, 126
-_PLUGIN_ROOT = re.compile(r"\$\{(\w*PLUGIN_ROOT)\}")
+_CLIENT_VARIABLE = re.compile(r"\$\{(\w*PLUGIN_ROOT|\w*PLUGIN_DATA|CLAUDE_PROJECT_DIR)\}")
+_GRACE_S = 5.0
+
+
+def why_it_failed(exc: Exception) -> str:
+    """A hook that could not be measured, in words that are the same on every machine."""
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return f"did not finish in {exc.timeout:g} seconds"
+    return "could not be run"
 
 
 def _expand(word: str) -> str:
-    """The client replaces its plugin-root variable in each word; nothing else is expanded."""
-    return _PLUGIN_ROOT.sub(lambda m: os.environ.get(m.group(1), m.group(0)), word)
+    """The client replaces its own variables in each word; nothing else is expanded."""
+    return _CLIENT_VARIABLE.sub(lambda m: os.environ.get(m.group(1), m.group(0)), word)
 
 
 def _stop(proc: subprocess.Popen[bytes]) -> None:
-    """End the hook and whatever it started."""
+    """End the hook and its process group, without waiting for one that left the group."""
     if hasattr(os, "killpg"):
         with contextlib.suppress(ProcessLookupError):
             os.killpg(proc.pid, signal.SIGKILL)
     proc.kill()
-    proc.communicate()
+    for pipe in (proc.stdin, proc.stdout, proc.stderr):
+        if pipe:
+            with contextlib.suppress(OSError):  # unsent input to a hook that is gone
+                pipe.close()
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        proc.wait(_GRACE_S)
 
 
 def start_hook(
@@ -56,6 +69,8 @@ def start_hook(
         )
     except FileNotFoundError as exc:
         return subprocess.CompletedProcess(target, NOT_FOUND, "", f"{exc.filename}: not found")
+    except ValueError:  # a NUL, or half a character: no program can be given either
+        return subprocess.CompletedProcess(target, NOT_EXECUTABLE, "", "not a usable command")
     except OSError as exc:  # no execute bit, or a file the system does not know how to run
         return subprocess.CompletedProcess(target, NOT_EXECUTABLE, "", str(exc.strerror))
     try:

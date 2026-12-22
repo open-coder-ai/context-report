@@ -70,20 +70,25 @@ def _folders(target: str) -> dict[str, Any]:
     return info["parts"] if info else {SKILL: {"folders": ["skills"], "declared": "add"}}
 
 
+def _files(folder: Path, pattern: str) -> list[Path]:
+    return sorted(p for p in folder.glob(pattern) if file_inside(folder, p.name))
+
+
 def parts_of(subject: Path, subject_kind: str, target: str, manifest: Any = None) -> list[Part]:
     """Every file of the subject that reaches the agent's context, for a subject of this kind."""
     subject = Path(subject)
     if subject_kind == "plugin":
         return _plugin_parts(subject, target, manifest)
     if subject_kind == "skill":
-        others = sorted(p for p in subject.glob("*.md") if p.name != "SKILL.md")
-        return [Part(SKILL, subject / "SKILL.md"), *(Part(REFERENCE, p) for p in others)]
+        others = [p for p in _files(subject, "*.md") if p.name != "SKILL.md"]
+        main = [Part(SKILL, p) for p in _files(subject, "SKILL.md")]
+        return [*main, *(Part(REFERENCE, p) for p in others)]
     if subject_kind == "subagent":
         return [Part(AGENT, subject)]
     if subject_kind == "instruction-file":
         return [Part(TEXT, subject)]
     if subject_kind == "mcp-server":
-        return [Part(TEXT, p) for p in sorted(subject.glob("*.json"))]
+        return [Part(TEXT, p) for p in _files(subject, "*.json")]
     if subject_kind == "hook":
         return []
     raise ValueError(f"unknown subject kind {subject_kind!r}")

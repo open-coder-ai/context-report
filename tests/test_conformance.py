@@ -125,12 +125,12 @@ def test_a_hook_type_the_agent_skips_is_a_problem(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("name", "text", "severity", "says"),
     [
-        ("skills/s/SKILL.md", "just text", "warning", "missing '---'"),
-        ("skills/s/SKILL.md", "---\ndescription: a: b\n---\n", "warning", "line 2"),
+        ("skills/s/SKILL.md", "just text", "warning", "no `---` block"),
+        ("skills/s/SKILL.md", "---\ndescription: a: b\n---\n", "warning", "no `---` block"),
         ("skills/s/SKILL.md", "---\nname: s\n---\n", "warning", "no `description`"),
         ("skills/s/SKILL.md", f"---\ndescription: {'x' * 1600}\n---\n", "warning", "cuts it at"),
         ("agents/a.md", "---\nname: a\n---\n", "problem", "agent is skipped"),
-        ("commands/c.md", "---\n[\n---\n", "warning", "malformed frontmatter"),
+        ("commands/c.md", "---\n[\n---\n", "warning", "no `---` block"),
     ],
 )
 def test_frontmatter_the_model_will_not_see(
