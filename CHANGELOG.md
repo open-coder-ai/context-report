@@ -3,7 +3,7 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
-## Unreleased
+## [0.2.0] - 2026-12-22
 
 ### Added
 
@@ -38,6 +38,7 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   written with `bash`, and the older hooks file locations, are read.
 - `values.wouldAllowAny` no longer counts the well-formed control case.
 - The README quickstart's example hook uses the fields Claude Code reads.
+- The project no longer describes its reports as signed: signing is left to the CI that makes them.
 
 ### Security
 
@@ -135,5 +136,5 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
-[Unreleased]: https://github.com/open-coder-ai/context-report/compare/v0.1.0...HEAD
+[0.2.0]: https://github.com/open-coder-ai/context-report/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/open-coder-ai/context-report/releases/tag/v0.1.0

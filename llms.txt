@@ -1,6 +1,6 @@
 # context-report
 
-> The evidence layer for AI coding agent guardrails: an open, signed report format for whether
+> The evidence layer for AI coding agent guardrails: an open report format for whether
 > an agent context artifact — a plugin, an `AGENTS.md`, a skill, a hook, an MCP server —
 > actually works.
 

@@ -4,55 +4,17 @@
 
 </div>
 
-# Teach your AI agent what not to do.
+# Find out if your AI agent plugin really works
 
-Open-source guardrails for AI coding agents: rules the agent reads, checks that run as it writes, and gates at commit and in CI. context-report is the evidence arm: an open, signed report of whether an agent plugin, hook, skill or `AGENTS.md` actually works.
-
-[chock](https://github.com/open-coder-ai/chock) · [chock-catalog](https://github.com/open-coder-ai/chock-catalog) · chock.sh (launching soon)
+A plugin can install without an error and still do nothing: a script is not executable, an event name is
+misspelled, or a hook written for Claude Code never fires in Cursor. `context-report check` finds that and
+tells you the fix, for Claude Code, Codex, Copilot and Cursor. Free and open source (Apache-2.0).
 
 [![CI](https://github.com/open-coder-ai/context-report/actions/workflows/ci.yml/badge.svg)](https://github.com/open-coder-ai/context-report/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/context-report)](https://pypi.org/project/context-report/) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org) [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/open-coder-ai/context-report/badge)](https://scorecard.dev/viewer/?uri=github.com/open-coder-ai/context-report) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-`context-report` is an open, signed report format for one question: **does this agent context artifact actually work?** A plugin, hook, skill, `AGENTS.md` or MCP server gets one row per measured fact, each row declaring whether it is recomputable by anyone or only claimed by the author, and never a single pass or fail for the artifact as a whole: the consumer sets its own thresholds. Free and open source (Apache-2.0).
-
-## Application security for the code your agents write
-
-A guard is only a guard if it starts. Chock's checks refuse known classes of flaw as the agent writes, at commit and in CI; many of them ship as agent plugins and hooks, and nobody records whether such an artifact reaches the agent at all, how it fails when it cannot run, or what it costs. context-report is the evidence for that: a predicate an author's CI produces and a catalog verifies at submission. A rule an agent reads is advice; a hook that exits non-zero is a control; context-report measures which one you actually have. The findings are under What it stops, below.
-
-| Area | What gets refused | Policy | Tier |
-| :--- | :--- | :--- | :--- |
-| Java & Kotlin | injection, XXE, SSRF, unsafe deserialization, weak crypto, dependencies below a known fix | `java-security` | commit |
-| Unsafe code, IAM | `eval`, `shell=True`, `os.system`, `pickle`; IAM `Action: *` | `block-unsafe-code-execution`, `block-wildcard-iam` | commit |
-| Supply chain | dependencies off an allowlist, Actions on a mutable tag, MCP servers and images at `@latest` | `verify-dependency-exists`, `pin-github-actions`, `block-unpinned-agent-components` | commit |
-| Agent code | host execution, approvals switched off, credential leaks | `agentic-code-security` | commit |
-| OWASP Agentic Top 10 | a policy for each of ASI01 to ASI10; 7 have a slice refused at commit; 0 are fully covered | `owasp-asi01…10` | advisory |
-| Accessibility | a stripped `alt`, `aria-label`, label or `lang` | `no-a11y-regression` | commit |
-| Prompt injection, memory | bidi and tag characters; secrets written into agent memory | `block-invisible-unicode`, `guard-memory-writes` | commit |
-| Test integrity | deleted tests, lost assertions, new skips | `protect-test-integrity` | commit |
-| Also included | secrets, destructive commands, agent self-protection | `scan-secrets`, `block-destructive-commands`, `protect-agent-config` | commit, in-agent |
-
-**No LLM, no tokens in the producer.** `context-report produce` (reachability, cost and fault rows) runs the subject's own hook command on recorded payloads; nothing under `src/context_report/produce` imports a networking or model module (`grep -rln "urllib\|anthropic\|http.client\|socket\|requests" src/context_report/produce`, empty at `5fbef7b`). Only the efficacy path, `context-report run`, calls the subject and judge models you configure. Chock adds no new place your code goes, and a report is a set of hashes and measurements.
-
-## Install
-
-chock is on PyPI, but the release there (0.15.2, 30 Sep 2026) is older than the engine this page describes. Install the frozen engine from its commit (Python 3.11 or newer):
-
 ```bash
-pip install "chock @ git+https://github.com/open-coder-ai/chock@992711af4cf8d4fd9c4c861f10ef6e53374d75d7"
+pip install context-report
 ```
-
-### Two ways to adopt it
-
-1. **In your repository, for teams.** Run `chock init .`, then `chock add <id> --ref <catalog commit> --verify-sha <sha256> --skip-compile` for each policy, then `chock sync --repo . --ci`. Commit the result. Every clone runs `chock sync --repo .` once, because git never clones hooks. The commit gates are enforced at commit and in CI.
-2. **In your coding agent, as plugins.** Best-effort, and they fail open. One repo per client: [Claude Code](https://github.com/open-coder-ai/chock-claude-plugins), [Cursor](https://github.com/open-coder-ai/chock-cursor-plugins), [Copilot](https://github.com/open-coder-ai/chock-copilot-plugins), [Codex](https://github.com/open-coder-ai/chock-codex-plugins), [Devin](https://github.com/open-coder-ai/chock-devin-plugins). Each README has the install line for its client.
-3. **One Claude Code plugin from a selection.** The chock.sh builder (launching soon) gives a `chock install --selection '…' --apply` command.
-
-### Install context-report
-
-`pip install context-report` (Python 3.10 or newer; the quickstart below runs end to end).
-
-## Check a plugin
-
-New in 0.2.0. Point it at a plugin, a skill, an instruction file or a marketplace repository:
 
 ```
 $ context-report check ./my-plugin
@@ -68,6 +30,9 @@ my-plugin: plugin for claude_code
   Result   2 problems, 0 warnings
 ```
 
+Point it at a plugin, a skill, an instruction file or a marketplace repository. `check` is new in 0.2.0 and
+needs Python 3.10 or newer.
+
 - **It runs nothing by default.** It reads the plugin's files. `--run` also starts every hook, in a copy
   of the plugin, to test the commands that reading cannot follow; that runs the plugin's own code with
   your permissions and is not a sandbox.
@@ -79,6 +44,23 @@ my-plugin: plugin for claude_code
   The vendor facts it checks against, with their sources, are in
   [`bundle-layout-v0.1.json`](src/context_report/data/bundle-layout-v0.1.json) and
   [`bundle-rules-v0.1.json`](src/context_report/data/bundle-rules-v0.1.json).
+
+**What it does not tell you.** "Can start" means the script is there and can be run. It does not mean the
+agent called it: `context-report` does not drive a live agent, does not check a hook's `matcher`, and is not
+tested on Windows.
+
+### In CI
+
+```yaml
+- run: pip install context-report
+- run: context-report check .
+```
+
+## Reports: evidence someone else can check
+
+`check` is for you. `produce` writes the same facts, and measurements such as a hook's delay, as a report that
+someone else can verify: one row per fact, each saying whether anyone can recompute it or only the author
+claims it, and never a single pass or fail.
 
 ## 30-second quickstart
 
@@ -168,7 +150,7 @@ model providers a manifest can reach.
 
 | Layer | What it is |
 | :--- | :--- |
-| Evidence | context-report: a signed report of whether a plugin, hook or skill works. chock-threat-intel: a weekly ledger of threats, scored against the catalog. |
+| Evidence | context-report: whether a plugin, hook or skill works, with evidence. chock-threat-intel: a weekly ledger of threats, scored against the catalog. |
 | Your agents | Claude Code, Cursor, Copilot, Codex, Gemini, Windsurf, Devin and the rest of the matrix. |
 | Plugins | One generated repo per client: Claude Code, Cursor, Copilot, Codex, Devin. |
 | chock-catalog | 71 policies, each labelled by what it enforces. Installed with `chock add <id>`. |
@@ -294,7 +276,7 @@ a prompt-injection rule moved nothing on any model. See
 
 | Who | What they want |
 | :--- | :--- |
-| An artifact author | a report their own CI can produce before anyone else asks for one |
+| A plugin author | what is broken and how to fix it, on their machine and in CI |
 | A catalog maintainer | a submission format their existing verifier can check without adopting anyone else's test suite, and a `re-derivable`/`claimed` split to build a policy on |
 | A researcher or reviewer | a re-derivable record of what was actually measured, not a vendor's prose description of it |
 
@@ -319,7 +301,7 @@ checked for all four.
 
 ## Guardrails, not guarantees
 
-Tiers: `commit` is a git hook or CI gate that exits non-zero. `in-agent` is the agent's pre-tool hook: best-effort, and it fails open. `advisory` is rule text the agent reads. No agent reaches `enforced` today. OWASP mappings are partial and the engine is frozen at the commit above. Chock does not stop every attack, and context-report does not stop any: it closes common, known entry points before they ship and makes a guard's failure visible.
+Tiers: `commit` is a git hook or CI gate that exits non-zero. `in-agent` is the agent's pre-tool hook: best-effort, and it fails open. `advisory` is rule text the agent reads. No agent reaches `enforced` today. OWASP mappings are partial. Chock does not stop every attack, and context-report does not stop any: it closes common, known entry points before they ship and makes a guard's failure visible.
 
 ## FAQ for people and agents
 
@@ -329,7 +311,7 @@ Tiers: `commit` is a git hook or CI gate that exits non-zero. `in-agent` is the 
 
 **Which agents does it work with?** `claude_code`, `codex_cli`, `copilot` and `cursor` (see Supported agents).
 
-**How do I install it, through the repo or through plugins?** `pip install context-report` for the tool. To adopt the guardrails it measures, see Install above.
+**How do I install it, through the repo or through plugins?** `pip install context-report`. To adopt the guardrails it measures, see [chock](https://github.com/open-coder-ai/chock).
 
 **What does it cost?** Free and open source (Apache-2.0). A `produce` run costs no tokens.
 
@@ -355,7 +337,7 @@ The 13 public repositories:
 | [agentseam](https://github.com/open-coder-ai/agentseam) | Core: One handler API over every coding agent. |
 | [chock](https://github.com/open-coder-ai/chock) | Core: Author a policy once, enforce it on every agent. |
 | [chock-catalog](https://github.com/open-coder-ai/chock-catalog) | Policies: The policies, each labelled by what it enforces, with replayed evals. |
-| [context-report](https://github.com/open-coder-ai/context-report) | Evidence: A signed report of whether an agent artifact works. |
+| [context-report](https://github.com/open-coder-ai/context-report) | Evidence: Whether an agent artifact works, and what to fix. |
 | [chock-threat-intel](https://github.com/open-coder-ai/chock-threat-intel) | Evidence: A weekly threat ledger, each entry scored against the catalog. |
 | [chock-claude-plugins](https://github.com/open-coder-ai/chock-claude-plugins) | Plugins: The catalog as Claude Code plugins (generated). |
 | [chock-copilot-plugins](https://github.com/open-coder-ai/chock-copilot-plugins) | Plugins: The catalog as Copilot CLI and VS Code plugins (generated). |

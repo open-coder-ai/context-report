@@ -1,6 +1,6 @@
 # context-report
 
-An open, signed report format for one question: **does this agent context artifact actually
+An open report format for one question: **does this agent context artifact actually
 work?** `context-report` is an [in-toto](https://github.com/in-toto/attestation) predicate an
 author produces in their own CI and a catalog verifies at submission.
 
