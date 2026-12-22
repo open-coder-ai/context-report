@@ -126,9 +126,8 @@ Linux, macOS and Windows runners, on Windows without `run`. In any other CI, ins
 | **Context** | About how much text the plugin adds to every session, and how much only when it is used. |
 
 The agents differ, so a hook that works in one may never fire in another. The rules for each agent, with the
-vendor page each one comes from, are in
-[`bundle-layout-v0.1.json`](src/context_report/data/bundle-layout-v0.1.json) and
-[`bundle-rules-v0.1.json`](src/context_report/data/bundle-rules-v0.1.json). Vendors change their formats, so
+vendor page each one comes from, are one file per agent in
+[`data/agents`](src/context_report/data/agents). Vendors change their formats, so
 the output says so when these rules are more than 90 days old.
 
 **What it cannot tell you**

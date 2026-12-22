@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 
 from context_report.check import check
-from context_report.produce.conformance import _rules
 from context_report.produce.discover import MAX_HOOKS, targets
+from context_report.produce.layout import facts
 from context_report.produce.matcher import judge
 
-TARGETS = _rules()["targets"]
+TARGETS = facts("rules")
 
 
 def _said(pattern: object, event: str = "PreToolUse", target: str = "claude_code") -> str:

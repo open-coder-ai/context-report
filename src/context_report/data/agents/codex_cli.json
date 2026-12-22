@@ -1,0 +1,184 @@
+{
+  "layout": {
+    "hooks_file": "hooks/hooks.json",
+    "legacy_hooks_files": [],
+    "manifests": [
+      ".codex-plugin/plugin.json",
+      ".claude-plugin/plugin.json"
+    ],
+    "manifest_hooks": "replace",
+    "root_var": "PLUGIN_ROOT",
+    "root_vars": [
+      "PLUGIN_ROOT",
+      "CLAUDE_PLUGIN_ROOT"
+    ],
+    "command_fields": [
+      "command"
+    ],
+    "windows_command_fields": [
+      "commandWindows"
+    ],
+    "hook_folder": "session",
+    "hook_folder_session_events": [],
+    "parts": {
+      "skill": {
+        "folders": [
+          "skills"
+        ],
+        "declared": "add"
+      }
+    },
+    "basis": "vendor-docs",
+    "source": "https://developers.openai.com/codex/hooks, https://developers.openai.com/plugins/build/plugins; the .claude-plugin fallback is agentseam 0.5.0's reading of codex-rs/core-plugins/src/loader.rs",
+    "manifest_required": false,
+    "dot_slash": true,
+    "open_format": {
+      "first": true,
+      "extension": "com.openai",
+      "hooks": true,
+      "parts": [
+        "skill"
+      ]
+    },
+    "data_vars": [
+      "PLUGIN_DATA",
+      "CLAUDE_PLUGIN_DATA"
+    ],
+    "project_vars": [],
+    "mcp_files": [
+      "mcp.json",
+      ".mcp.json"
+    ],
+    "marketplaces": [
+      ".agents/plugins/marketplace.json"
+    ],
+    "bare_sources": false,
+    "hook_env": false,
+    "user_settings": null
+  },
+  "rules": {
+    "events": {
+      "complete": true,
+      "names": [
+        "Interrupt",
+        "PermissionRequest",
+        "PostCompact",
+        "PostModelRequest",
+        "PostToolUse",
+        "PreCompact",
+        "PreModelRequest",
+        "PreToolUse",
+        "SessionEnd",
+        "SessionStart",
+        "Stop",
+        "SubagentStart",
+        "SubagentStop",
+        "UserPromptSubmit"
+      ]
+    },
+    "entry": "nested",
+    "handlers": {
+      "command": [
+        "command"
+      ],
+      "mcp_tool": [
+        "server",
+        "tool"
+      ]
+    },
+    "skipped_handlers": [
+      "prompt",
+      "agent"
+    ],
+    "default_handler": "command",
+    "skill_listing_max_chars": null,
+    "modules": false,
+    "matchers": {
+      "exact_events": [],
+      "narrow_exact_events": [],
+      "javascript": false,
+      "whole_name": false,
+      "ignored_events": [
+        "Interrupt",
+        "PostModelRequest",
+        "PreModelRequest",
+        "Stop",
+        "UserPromptSubmit"
+      ],
+      "values": {
+        "PermissionRequest": "tools",
+        "PostToolUse": "tools",
+        "PreToolUse": "tools",
+        "PreCompact": [
+          "manual",
+          "auto"
+        ],
+        "PostCompact": [
+          "manual",
+          "auto"
+        ],
+        "SessionEnd": [
+          "other"
+        ],
+        "SessionStart": [
+          "startup",
+          "resume",
+          "clear",
+          "compact",
+          "fork"
+        ]
+      },
+      "tools": [
+        "Agent",
+        "Bash",
+        "Edit",
+        "Write",
+        "apply_patch",
+        "spawn_agent",
+        "update_plan"
+      ]
+    },
+    "part_hooks": {}
+  },
+  "payloads": {
+    "family": "hook_json",
+    "event_key": "hook_event_name",
+    "event_name": "PreToolUse",
+    "tool_key": "tool_name",
+    "tool_value": "Bash",
+    "command_path": [
+      "tool_input",
+      "command"
+    ],
+    "cwd_key": "cwd",
+    "session_key": "session_id",
+    "deny_paths": [
+      [
+        "hookSpecificOutput",
+        "permissionDecision"
+      ],
+      [
+        "decision"
+      ]
+    ],
+    "deny_words": [
+      "deny",
+      "block"
+    ],
+    "bare_allow": "silent",
+    "basis": "live-run-partial",
+    "on_failure": {
+      "error_exit": "allow",
+      "unreadable_output": "allow",
+      "block_setting": null,
+      "source": "https://developers.openai.com/codex/hooks"
+    }
+  },
+  "watch": [
+    {
+      "url": "https://learn.chatgpt.com/docs/hooks.md",
+      "is": "events",
+      "table": "| Event "
+    }
+  ]
+}

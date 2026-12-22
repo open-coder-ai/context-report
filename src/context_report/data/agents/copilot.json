@@ -1,0 +1,308 @@
+{
+  "layout": {
+    "hooks_file": "com.github.copilot/hooks/hooks.json",
+    "legacy_hooks_files": [
+      "hooks.json",
+      "hooks/hooks.json"
+    ],
+    "manifests": [
+      ".plugin/plugin.json",
+      "plugin.json",
+      ".github/plugin/plugin.json",
+      ".claude-plugin/plugin.json"
+    ],
+    "manifest_hooks": "add",
+    "root_var": "PLUGIN_ROOT",
+    "root_vars": [
+      "PLUGIN_ROOT",
+      "CLAUDE_PLUGIN_ROOT",
+      "COPILOT_PLUGIN_ROOT"
+    ],
+    "command_fields": [
+      "bash",
+      "command",
+      "exec"
+    ],
+    "windows_command_fields": [
+      "powershell"
+    ],
+    "hook_folder": null,
+    "hook_folder_session_events": [],
+    "parts": {
+      "skill": {
+        "folders": [
+          "skills"
+        ],
+        "declared": "replace"
+      },
+      "command": {
+        "folders": [
+          "com.github.copilot/commands"
+        ],
+        "declared": "add"
+      },
+      "agent": {
+        "folders": [
+          "agents",
+          "com.github.copilot/agents"
+        ],
+        "declared": "add"
+      },
+      "rule": {
+        "folders": [
+          "com.github.copilot/rules"
+        ],
+        "declared": "add"
+      }
+    },
+    "basis": "vendor-docs",
+    "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference, https://docs.github.com/en/copilot/reference/hooks-reference",
+    "manifest_required": true,
+    "dot_slash": false,
+    "open_format": {
+      "first": true,
+      "extension": null,
+      "hooks": true,
+      "parts": null
+    },
+    "data_vars": [
+      "PLUGIN_DATA",
+      "COPILOT_PLUGIN_DATA",
+      "CLAUDE_PLUGIN_DATA"
+    ],
+    "project_vars": [],
+    "mcp_files": [
+      "mcp.json",
+      ".mcp.json",
+      ".github/mcp.json"
+    ],
+    "marketplaces": [
+      "marketplace.json",
+      ".plugin/marketplace.json",
+      ".github/plugin/marketplace.json"
+    ],
+    "bare_sources": true,
+    "hook_env": true,
+    "user_settings": null
+  },
+  "rules": {
+    "events": {
+      "complete": false,
+      "names": [
+        "ErrorOccurred",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "PreCompact",
+        "PreToolUse",
+        "SessionEnd",
+        "SessionStart",
+        "Stop",
+        "SubagentStart",
+        "SubagentStop",
+        "UserPromptSubmit",
+        "agentStop",
+        "errorOccurred",
+        "notification",
+        "permissionRequest",
+        "postToolUse",
+        "postToolUseFailure",
+        "preCompact",
+        "preToolUse",
+        "sessionEnd",
+        "sessionStart",
+        "subagentStart",
+        "subagentStop",
+        "userPromptSubmitted",
+        "userPromptTransformed"
+      ]
+    },
+    "entry": null,
+    "handlers": {
+      "command": [
+        [
+          "bash",
+          "powershell",
+          "command",
+          "exec"
+        ]
+      ],
+      "http": [
+        "url"
+      ],
+      "prompt": [
+        "prompt"
+      ]
+    },
+    "skipped_handlers": [],
+    "default_handler": "command",
+    "skill_listing_max_chars": null,
+    "modules": false,
+    "matchers": {
+      "exact_events": [
+        "PreToolUse"
+      ],
+      "narrow_exact_events": [],
+      "javascript": false,
+      "whole_name": true,
+      "ignored_events": [],
+      "values": {
+        "PreToolUse": "tools",
+        "permissionRequest": "runtime",
+        "postToolUse": "runtime",
+        "preCompact": [
+          "manual",
+          "auto"
+        ],
+        "preToolUse": "runtime"
+      },
+      "tools": [
+        "Agent",
+        "AskUserQuestion",
+        "Bash",
+        "Edit",
+        "Glob",
+        "Grep",
+        "Read",
+        "Task",
+        "TodoWrite",
+        "WebFetch",
+        "WebSearch",
+        "Write",
+        "apply_patch",
+        "ask_user",
+        "bash",
+        "create",
+        "edit",
+        "glob",
+        "grep",
+        "powershell",
+        "rg",
+        "run_program",
+        "str_replace_editor",
+        "task",
+        "update_todo",
+        "view",
+        "web_fetch",
+        "web_search"
+      ],
+      "runtime": [
+        "apply_patch",
+        "ask_user",
+        "bash",
+        "create",
+        "edit",
+        "glob",
+        "grep",
+        "powershell",
+        "rg",
+        "run_program",
+        "str_replace_editor",
+        "task",
+        "update_todo",
+        "view",
+        "web_fetch",
+        "web_search"
+      ]
+    },
+    "part_hooks": {}
+  },
+  "payloads": {
+    "family": "hook_json",
+    "event_key": "hook_event_name",
+    "event_name": "PreToolUse",
+    "tool_key": "tool_name",
+    "tool_value": "Bash",
+    "command_path": [
+      "tool_input",
+      "command"
+    ],
+    "cwd_key": "cwd",
+    "session_key": "session_id",
+    "deny_paths": [
+      [
+        "hookSpecificOutput",
+        "permissionDecision"
+      ],
+      [
+        "permissionDecision"
+      ],
+      [
+        "decision"
+      ]
+    ],
+    "deny_words": [
+      "deny",
+      "block",
+      "ask"
+    ],
+    "bare_allow": "silent",
+    "basis": "live-run-partial",
+    "also": [
+      {
+        "event_name": "preToolUse",
+        "event_key": null,
+        "tool_key": "toolName",
+        "tool_value": "bash",
+        "command_path": [
+          "toolArgs",
+          "command"
+        ],
+        "session_key": "sessionId",
+        "fixed": {
+          "timestamp": 0
+        },
+        "basis": "vendor-docs"
+      }
+    ],
+    "on_failure": {
+      "error_exit": "deny",
+      "unreadable_output": "allow",
+      "block_setting": null,
+      "source": "https://docs.github.com/en/copilot/reference/hooks-reference"
+    }
+  },
+  "watch": [
+    {
+      "url": "https://raw.githubusercontent.com/github/docs/main/content/copilot/reference/hooks-reference.md",
+      "is": "events",
+      "table": "| Event | Fires when |",
+      "ours_only": [
+        "ErrorOccurred",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "PreCompact",
+        "PreToolUse",
+        "SessionEnd",
+        "SessionStart",
+        "Stop",
+        "SubagentStart",
+        "SubagentStop",
+        "UserPromptSubmit"
+      ],
+      "why": "the spellings of Claude Code, which the same page accepts as aliases but lists nowhere in full"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/github/docs/main/content/copilot/reference/hooks-reference.md",
+      "is": "runtime",
+      "table": "| Tool name | Description |",
+      "ours_only": [
+        "apply_patch",
+        "rg",
+        "str_replace_editor",
+        "update_todo",
+        "web_search"
+      ],
+      "why": "named only in the page's table of runtime and Claude names"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/github/docs/main/content/copilot/reference/hooks-reference.md",
+      "is": "tools",
+      "table": "| Runtime tool | Claude tool name |",
+      "columns": 2,
+      "ours_only": [
+        "run_program"
+      ],
+      "why": "it has no Claude name, so it is in the other table"
+    }
+  ]
+}

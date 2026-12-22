@@ -1,0 +1,212 @@
+{
+  "layout": {
+    "hooks_file": "hooks/hooks.json",
+    "legacy_hooks_files": [],
+    "manifests": [
+      ".cursor-plugin/plugin.json"
+    ],
+    "manifest_hooks": "replace",
+    "root_var": "CURSOR_PLUGIN_ROOT",
+    "root_vars": [
+      "CURSOR_PLUGIN_ROOT"
+    ],
+    "command_fields": [
+      "command"
+    ],
+    "windows_command_fields": [],
+    "hook_folder": "plugin",
+    "hook_folder_session_events": [
+      "stop",
+      "subagentStop"
+    ],
+    "parts": {
+      "skill": {
+        "folders": [
+          "skills"
+        ],
+        "declared": "replace"
+      },
+      "command": {
+        "folders": [
+          "commands"
+        ],
+        "declared": "replace"
+      },
+      "agent": {
+        "folders": [
+          "agents"
+        ],
+        "declared": "replace"
+      },
+      "rule": {
+        "folders": [
+          "rules"
+        ],
+        "declared": "replace"
+      }
+    },
+    "basis": "vendor-docs",
+    "source": "https://cursor.com/docs/hooks, https://cursor.com/docs/reference/plugins",
+    "manifest_required": true,
+    "dot_slash": false,
+    "open_format": {
+      "first": false,
+      "extension": null,
+      "hooks": false,
+      "parts": [
+        "skill"
+      ]
+    },
+    "data_vars": [],
+    "project_vars": [
+      "CURSOR_PROJECT_DIR",
+      "CLAUDE_PROJECT_DIR"
+    ],
+    "mcp_files": [
+      "mcp.json"
+    ],
+    "marketplaces": [
+      ".cursor-plugin/marketplace.json"
+    ],
+    "bare_sources": true,
+    "hook_env": false,
+    "user_settings": null
+  },
+  "rules": {
+    "events": {
+      "complete": true,
+      "names": [
+        "afterAgentResponse",
+        "afterAgentThought",
+        "afterFileEdit",
+        "afterMCPExecution",
+        "afterShellExecution",
+        "afterTabFileEdit",
+        "beforeMCPExecution",
+        "beforeReadFile",
+        "beforeShellExecution",
+        "beforeSubmitPrompt",
+        "beforeTabFileRead",
+        "postToolUse",
+        "postToolUseFailure",
+        "preCompact",
+        "preToolUse",
+        "sessionEnd",
+        "sessionStart",
+        "stop",
+        "subagentStart",
+        "subagentStop",
+        "workspaceOpen"
+      ]
+    },
+    "entry": "flat",
+    "handlers": {
+      "command": [
+        "command"
+      ]
+    },
+    "skipped_handlers": [
+      "prompt"
+    ],
+    "default_handler": "command",
+    "skill_listing_max_chars": null,
+    "modules": false,
+    "matchers": {
+      "exact_events": [],
+      "narrow_exact_events": [],
+      "javascript": false,
+      "whole_name": false,
+      "ignored_events": [],
+      "values": {
+        "preToolUse": "tools",
+        "postToolUse": "tools",
+        "postToolUseFailure": "tools",
+        "beforeReadFile": [
+          "Read"
+        ],
+        "afterFileEdit": [
+          "Write"
+        ],
+        "beforeTabFileRead": [
+          "TabRead"
+        ],
+        "afterTabFileEdit": [
+          "TabWrite"
+        ],
+        "beforeSubmitPrompt": [
+          "UserPromptSubmit"
+        ],
+        "stop": [
+          "Stop"
+        ],
+        "afterAgentResponse": [
+          "AgentResponse"
+        ],
+        "afterAgentThought": [
+          "AgentThought"
+        ]
+      },
+      "tools": [
+        "Delete",
+        "Grep",
+        "Read",
+        "Shell",
+        "Task",
+        "Write"
+      ]
+    },
+    "part_hooks": {}
+  },
+  "payloads": {
+    "family": "cursor",
+    "event_key": "hook_event_name",
+    "event_name": "beforeShellExecution",
+    "tool_key": null,
+    "tool_value": null,
+    "command_path": [
+      "command"
+    ],
+    "cwd_key": "cwd",
+    "session_key": "conversation_id",
+    "deny_paths": [
+      [
+        "permission"
+      ]
+    ],
+    "deny_words": [
+      "deny",
+      "ask"
+    ],
+    "bare_allow": "required",
+    "basis": "live-run-partial",
+    "also": [
+      {
+        "event_name": "preToolUse",
+        "tool_key": "tool_name",
+        "tool_value": "Shell",
+        "command_path": [
+          "tool_input",
+          "command"
+        ],
+        "basis": "vendor-docs"
+      }
+    ],
+    "on_failure": {
+      "error_exit": "allow",
+      "unreadable_output": "deny",
+      "block_setting": [
+        "failClosed",
+        true
+      ],
+      "source": "https://cursor.com/docs/hooks"
+    }
+  },
+  "watch": [
+    {
+      "url": "https://cursor.com/docs/hooks.md",
+      "is": "events",
+      "line": "* `",
+      "under": "## Hook categories"
+    }
+  ]
+}

@@ -15,3 +15,8 @@ def _no_hooks_on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(
             start, "NotOnWindowsError", lambda: pytest.skip("starts a hook, not supported here")
         )
+
+
+def pytest_make_parametrize_id(val: object, argname: str) -> str | None:
+    """A short name for a long value: Windows has no room for the whole one in a variable."""
+    return f"{argname} of {len(val)}" if isinstance(val, str) and len(val) > 200 else None

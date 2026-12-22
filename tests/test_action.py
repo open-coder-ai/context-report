@@ -76,6 +76,7 @@ def test_a_warning_is_shown_as_one(github: Path, capsys) -> None:
     assert (github / "output").read_text() == "problems=0\nwarnings=1\n"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="no file there can have such a name")
 def test_nothing_a_plugin_names_is_obeyed(github: Path, capsys) -> None:
     """GitHub acts on any line that starts with `::`, whoever wrote it."""
     event = "::set-output name=x::y\n::add-mask::e\r\n::error::fake%0A::stop-commands::z"

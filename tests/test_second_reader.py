@@ -12,12 +12,12 @@ from pathlib import Path
 import pytest
 
 from context_report.produce import discover, payloads
+from context_report.produce.layout import facts
 
 SEAM = json.loads(
     (Path(__file__).parent / "fixtures" / "agentseam.json").read_text(encoding="utf-8")
 )["agents"]
-DATA = Path(discover.__file__).resolve().parents[1] / "data"
-RULES = json.loads((DATA / "bundle-rules-v0.1.json").read_text(encoding="utf-8"))["targets"]
+RULES = facts("rules")
 #: (agent, fact, value) -> why we do not follow agentseam there.
 KNOWN = {
     ("cursor", "shell tool", "Shell"): (

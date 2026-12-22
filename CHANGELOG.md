@@ -20,6 +20,8 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
 - A plugin's hooks are read up to 5,000 in all. A file that goes over is reported and not read, so no plugin can
   keep the check busy.
+- What is recorded of each agent is one file per agent, in `src/context_report/data/agents`. A weekly job compares
+  the events and tools in it with the vendors' own lists.
 - The rules for each agent are a new version, so `verify` does not accept a `conformance` row of 0.3.0.
 
 ## [0.3.0] - 2026-12-22
