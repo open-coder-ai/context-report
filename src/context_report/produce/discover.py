@@ -168,10 +168,13 @@ def load_json(root: Path, name: str) -> tuple[Any, Finding | None]:
 
 def no_dot_slash(manifest_path: str, field: str, item: str) -> Finding:
     """A path its client refuses for how it is written, wherever it leads."""
+    fix = "write the path from the plugin's own folder, starting with ./"
+    if not item.startswith("/"):
+        fix = f'write it as "./{item[:200]}"'
     return problem(
         manifest_path,
         f"`{field}` names {json.dumps(item)[:200]}, which does not start with ./, so it is refused",
-        f'write it as "./{item.lstrip("/")[:200]}"',
+        fix,
     )
 
 
