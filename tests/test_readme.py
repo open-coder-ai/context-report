@@ -69,3 +69,9 @@ def test_the_librarys_catalog_example_runs(
     else:
         with pytest.raises(SystemExit, match="rejected"):
             exec(compile(code, "library.md", "exec"), {})  # noqa: S102
+
+
+def test_the_action_to_paste_is_a_released_version_named_by_its_commit() -> None:
+    [(commit, version)] = re.findall(r"open-coder-ai/context-report@(\S+)  # v(\S+)", README)
+    assert re.fullmatch(r"[0-9a-f]{40}", commit)
+    assert f"## [{version}]" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

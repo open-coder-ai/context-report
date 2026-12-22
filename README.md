@@ -82,9 +82,26 @@ Claude Code 2.1.355; for the other three its files are checked by this tool, and
 
 ## Check every pull request
 
-The GitHub Action in this repository shows each problem on its file in the pull request, with the fix. The
-[latest release](https://github.com/open-coder-ai/context-report/releases/latest) has the lines to paste into a
-workflow, pinned to that release's commit.
+The GitHub Action in this repository shows each problem on its file in the pull request, with the fix. Save this as
+`.github/workflows/check-plugin.yml`:
+
+```yaml
+name: Check the plugin
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - uses: open-coder-ai/context-report@1af66b3385e4638c3a3d4799f47bc9f349e73374  # v0.3.0
+```
+
+Each version is named by its commit, so nobody can change what you run. For a newer one, see the
+[latest release](https://github.com/open-coder-ai/context-report/releases/latest).
 
 | Input | Default | What it does |
 | :--- | :--- | :--- |
