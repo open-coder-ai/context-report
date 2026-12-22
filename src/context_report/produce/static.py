@@ -31,7 +31,14 @@ _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*", re.DOTALL)
 #: Syntax that makes a command more than one program with arguments.
 _SHELL_SYNTAX = re.compile(r"[;|&<>()\n]")
 _SUBSTITUTION = re.compile(r"\$\(|`")
-_QUOTE_MARK = re.compile(r"\\.|['\"]", re.DOTALL)
+#: What ends or escapes, by where the reader is: outside quotes, or inside either kind. A backslash
+#: means nothing inside single quotes.
+_QUOTE_MARKS = {
+    "": re.compile(r"\\.|['\"]", re.DOTALL),
+    "'": re.compile(r"'"),
+    '"': re.compile(r'\\.|"', re.DOTALL),
+}
+_LONGEST_COMMAND = 10_000  #: splitting one into words takes time squared in its length
 _EXEC_BITS = 0o111
 _NODE_LIKE = frozenset({"node", "nodejs", "bun", "deno", "tsx"})
 _NODE_SUFFIXES = (".js", ".json", ".node")
@@ -60,14 +67,15 @@ def _broken(hook: Hook, detail: str, fix: str) -> Resolution:
 
 def _unquoted(command: str) -> str:
     """The command without its quoted parts. One pass, whatever the text."""
-    out, quote, start = [], "", 0
-    for mark in _QUOTE_MARK.finditer(command):
+    out, quote, start, at = [], "", 0, 0
+    while mark := _QUOTE_MARKS[quote].search(command, at):
+        at = mark.end()
         c = mark.group()
-        if not quote and c in "'\"":
+        if quote and c == quote:
+            quote, start = "", at
+        elif not quote and c in "'\"":
             out.append(command[start : mark.start()])
             quote = c
-        elif c == quote:
-            quote, start = "", mark.end()
     return "".join(out) + ("" if quote else command[start:])
 
 
@@ -183,6 +191,8 @@ def _words(hook: Hook, root_vars: list[str]) -> list[str]:
 def resolve(hook: Hook, subject: Path, target: str) -> Resolution:
     """Whether `hook` can start from any folder, as far as the plugin's own files can tell."""
     info = layout(target) or {}
+    if len(hook.command) > _LONGEST_COMMAND:
+        return _unknown("its command is too long to judge by reading")
     if _is_compound(hook):
         return _unknown("its command is a shell script of its own, which only a run can test")
     words = _words(hook, info.get("root_vars", []))

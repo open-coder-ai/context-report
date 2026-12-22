@@ -115,3 +115,14 @@ def test_a_target_whose_start_folder_is_not_known_gets_no_verdict_on_relative_pa
 ) -> None:
     assert _resolve(plugin, "./scripts/good.sh", "copilot", "sessionStart").status == UNKNOWN
     assert _resolve(plugin, "./scripts/good.sh", "some_future_agent").status == UNKNOWN
+
+
+@pytest.mark.parametrize("last", ["scripts/good.sh", "scripts/gone.sh"])
+def test_a_backslash_does_not_escape_the_end_of_single_quotes(plugin: Path, last: str) -> None:
+    command = f'"{ROOT}/scripts/good.sh" \'a\\\' && "{ROOT}/{last}"'
+    assert _resolve(plugin, command).status == UNKNOWN, "there is a second command after the quote"
+    assert _resolve(plugin, f'"{ROOT}/scripts/good.sh" "a\\" && b"').status == STARTS
+
+
+def test_a_command_too_long_to_split_is_not_judged(plugin: Path) -> None:
+    assert _resolve(plugin, f"{ROOT}/scripts/good.sh " + "x" * 20_000).status == UNKNOWN

@@ -117,3 +117,9 @@ def test_a_skill_hidden_from_the_model_costs_nothing_until_used(value: str) -> N
     text = f"---\ndescription: d\ndisable-model-invocation: {value}\n---\nbody"
     assert split_text(SKILL, text, "claude_code") == ("", "body")
     assert split_text(SKILL, text, "codex_cli") == ("d", "body"), "the field is Claude Code's own"
+
+
+def test_a_folder_named_many_times_is_read_once(plugin: Path) -> None:
+    names = ["./commands", "commands/", "commands/../commands"] * 500
+    found = _names(plugin, "claude_code", {"commands": names})
+    assert len([n for k, n in found if k == COMMAND]) == 1

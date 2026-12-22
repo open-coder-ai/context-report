@@ -35,7 +35,8 @@ def _inside(root: Path, declared: Any) -> list[Path]:
     items = [declared] if isinstance(declared, str) else declared
     if not isinstance(items, list):
         return []
-    return [root / i for i in items if isinstance(i, str) and inside(root, i)]
+    found = {inside(root, i): root / i for i in items if isinstance(i, str)}
+    return [path for resolved, path in found.items() if resolved]  # one each, however often named
 
 
 def _markdown(root: Path, folder: Path, kind: str) -> list[Path]:

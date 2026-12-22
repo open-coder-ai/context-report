@@ -348,7 +348,9 @@ opened (name, description, `when_to_use`). `conditions.surface` is `"always-on"`
 the total of the bodies loaded only on use, never added to `measurement`, since no session loads them
 all. `values.perFile` gives both numbers per file; `values.notCounted` names anything known to be
 missing, such as the tool descriptions of a plugin's MCP servers. Only folders the target is
-documented to load are counted. No `estimate`.
+documented to load are counted. No `estimate`. `approx-regex-v1` decides what a word is by the Unicode
+tables of the Python that runs it, so text in characters added to Unicode very recently can count
+differently on an older version.
 
 **result semantics**: `PASSED` means "measured; see `measurement.mean`" — there is no per-artifact
 budget in this format; a catalog sets its own.
