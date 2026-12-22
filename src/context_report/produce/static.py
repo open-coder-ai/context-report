@@ -1,0 +1,168 @@
+"""Would this hook start? Answered by reading its command, without running anything.
+
+The answer is a fact of the plugin alone: it never looks at which programs this machine has, so it
+is the same wherever it is recomputed. A command this module cannot follow is `UNKNOWN`, never a
+guess.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shlex
+from dataclasses import dataclass
+from pathlib import Path
+
+from context_report.produce.discover import Hook, layout, starts_in_plugin
+from context_report.produce.findings import Finding, problem
+
+STARTS, BROKEN, UNKNOWN = "starts", "broken", "unknown"
+
+#: Programs whose first plain argument is the script they run.
+_INTERPRETERS = re.compile(
+    r"(?:python[\d.]*|node|nodejs|bun|deno|bash|sh|zsh|dash|ksh|fish|ruby|perl|php|pwsh|tsx)"
+    r"(?:\.exe)?"
+)
+#: Interpreter switches that take no value and leave the script as the next word.
+_HARMLESS_OPTIONS = frozenset({"-u", "-I", "-E", "-B", "-S", "-s", "--"})
+_SUBCOMMANDS = frozenset({"run", "test", "task", "x"})
+_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*", re.DOTALL)
+#: Syntax that makes a command more than one program with arguments.
+_SHELL_SYNTAX = re.compile(r"[;|&<>()\n]")
+_SUBSTITUTION = re.compile(r"\$\(|`")
+_QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
+_EXEC_BITS = 0o111
+#: Stands for the plugin's root while a command is split: no spaces, whatever the checkout's path.
+_PLACEHOLDER = "/@plugin@"
+
+
+@dataclass(frozen=True)
+class Resolution:
+    """`status` for one hook; `detail` says why; `finding` is set only when it is broken."""
+
+    status: str
+    detail: str
+    finding: Finding | None = None
+
+
+def _unknown(detail: str) -> Resolution:
+    return Resolution(UNKNOWN, detail)
+
+
+def _broken(hook: Hook, detail: str, fix: str) -> Resolution:
+    message = f"{hook.event} hook {hook.index + 1} can't start: {detail}"
+    return Resolution(BROKEN, detail, problem(hook.source, message, fix))
+
+
+def _is_compound(hook: Hook) -> bool:
+    """More than one program with arguments, so only a shell can say what it does."""
+    if hook.exec_form:
+        return False
+    unquoted = _QUOTED.sub("", hook.command)
+    return bool(_SHELL_SYNTAX.search(unquoted) or _SUBSTITUTION.search(hook.command))
+
+
+def _script_argument(args: list[str]) -> str | None:
+    """The script an interpreter would run; None when an option such as `-c` decides instead."""
+    rest = [a for a in args if a not in _HARMLESS_OPTIONS]
+    if not rest or rest[0].startswith("-") or rest[0] in _SUBCOMMANDS:
+        return None
+    return rest[0]
+
+
+def _not_runnable(script: Path, name: str) -> tuple[str, str] | None:
+    """Why the system would refuse to start this file directly, and the fix; None if it starts."""
+    if os.name != "nt" and not script.stat().st_mode & _EXEC_BITS:
+        return (
+            f"{name} has no execute permission",
+            f"run `chmod +x {name}` and commit it (`git add --chmod=+x {name}`), "
+            "or name an interpreter in the command",
+        )
+    with script.open("rb") as f:
+        first = f.readline(256)
+    if first.startswith(b"#!") and first.endswith(b"\r\n"):
+        return (
+            f"{name} has Windows line endings, so its `#!` line names no program",
+            "save the script with LF line endings",
+        )
+    return None
+
+
+def _in_plugin(hook: Hook, subject: Path, relative: str, *, must_execute: bool) -> Resolution:
+    """A script named through the plugin's own root variable."""
+    base = subject.resolve()
+    script = (base / relative).resolve()
+    inside = script.is_relative_to(base)
+    name = script.relative_to(base).as_posix() if inside else relative
+    if not inside:
+        fault = (
+            "its script is outside the plugin, and only the plugin's own folder is installed",
+            "move the script into the plugin",
+        )
+    elif not script.exists():
+        fault = (f"{name} does not exist", "add the script or correct its path")
+    elif script.is_dir():
+        fault = (f"{name} is a folder, not a script", "name the script itself")
+    else:
+        fault = _not_runnable(script, name) if must_execute else None
+    return _broken(hook, *fault) if fault else Resolution(STARTS, f"{name} is in the plugin")
+
+
+def _elsewhere(hook: Hook, subject: Path, script: str, target: str) -> Resolution:
+    """A script that is not named through the plugin's own root variable."""
+    if "$" in script or script.startswith("~"):
+        return _unknown(f"`{script}` depends on a variable this check does not know")
+    if script.startswith("/"):
+        return _unknown(f"`{script}` is on the user's machine, not in the plugin")
+    info = layout(target) or {}
+    in_plugin = subject.joinpath(script).is_file()
+    if "/" not in script and not in_plugin:
+        return _unknown(f"it needs `{script}` to be installed on the user's machine")
+    known_folder = info.get("hook_folder") is not None
+    if in_plugin and known_folder and not starts_in_plugin(target, hook.event):
+        fixed = f'"${{{info["root_var"]}}}/{script.removeprefix("./")}"'
+        return _broken(
+            hook,
+            f"`{script}` is a relative path, looked up in whatever folder the session is in",
+            f"write it as {fixed}",
+        )
+    return _unknown(f"`{script}` is looked up in the folder the hook starts in")
+
+
+def _words(hook: Hook, root_vars: list[str]) -> list[str]:
+    """The command's words: the plugin root as a placeholder, leading assignments dropped."""
+    command = hook.command
+    for var in root_vars:
+        braced = "${" + var + "}"
+        command = command.replace(braced, _PLACEHOLDER)
+        command = re.sub(rf"\${var}(?![A-Za-z0-9_])", _PLACEHOLDER, command)
+    try:
+        words = shlex.split(command)
+    except ValueError:  # an unclosed quote
+        return []
+    while words and _ASSIGNMENT.fullmatch(words[0]):
+        words.pop(0)
+    return words
+
+
+def resolve(hook: Hook, subject: Path, target: str) -> Resolution:
+    """Whether `hook` can start from any folder, as far as the plugin's own files can tell."""
+    info = layout(target) or {}
+    if _is_compound(hook):
+        return _unknown("its command is a shell script of its own, which only a run can test")
+    words = _words(hook, info.get("root_vars", []))
+    if not words:
+        return _unknown("its command could not be read")
+    program = words[0]
+    interpreter = _INTERPRETERS.fullmatch(program.rsplit("/", 1)[-1]) is not None
+    script = _script_argument(words[1:]) if interpreter else program
+    if script is None:
+        return _unknown(f"what `{program}` runs is decided by its options")
+    relative = None
+    if script.startswith(_PLACEHOLDER + "/"):
+        relative = script.removeprefix(_PLACEHOLDER).lstrip("/")
+    elif script.startswith(("./", "../")) and starts_in_plugin(target, hook.event):
+        relative = script
+    if relative is not None:
+        return _in_plugin(hook, Path(subject), relative, must_execute=not interpreter)
+    return _elsewhere(hook, Path(subject), script, target)

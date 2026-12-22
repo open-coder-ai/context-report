@@ -1,0 +1,191 @@
+{
+  "_comment": "How a plugin's hooks must be written for each target, as checked by the conformance row. Facts, not behaviour, from the vendor documentation named in bundle-layout-v0.1.json, read 2026-12-22. `ruleset` names this version and is hashed into the row. `events.complete` is true where the vendor publishes the full list; elsewhere an unlisted name is a warning, never a failure (Copilot documents its camelCase names in full and its PascalCase aliases only in part). `entry` is `nested` when an event's entries hold a `hooks` list, `flat` when each entry is itself a handler, null when both are read. `handlers` maps each handler `type` that runs to its required fields. `skipped_handlers` are read but never run. `default_handler` is the type of a handler that names none; null means a type is required. A default is also assumed for Codex, whose documentation does not say. `modules` is true where a hooks file may name code modules in a `modules` list (https://code.claude.com/docs/en/plugins/mods/reference).",
+  "ruleset": "context-report/bundle-rules@2026-12-22",
+  "targets": {
+    "claude_code": {
+      "events": {
+        "complete": true,
+        "names": [
+          "ConfigChange",
+          "CwdChanged",
+          "DirectoryAdded",
+          "Elicitation",
+          "ElicitationResult",
+          "FileChanged",
+          "InstructionsLoaded",
+          "Interrupt",
+          "MessageDisplay",
+          "Notification",
+          "PermissionDenied",
+          "PermissionRequest",
+          "PostCompact",
+          "PostModelSwitch",
+          "PostToolBatch",
+          "PostToolUse",
+          "PostToolUseFailure",
+          "PreCompact",
+          "PreModelSwitch",
+          "PreSkillShellCommand",
+          "PreToolUse",
+          "SessionEnd",
+          "SessionStart",
+          "Setup",
+          "Stop",
+          "StopFailure",
+          "SubagentStart",
+          "SubagentStop",
+          "TaskCompleted",
+          "TaskCreated",
+          "TeammateIdle",
+          "UserPromptExpansion",
+          "UserPromptSubmit",
+          "WorktreeCreate",
+          "WorktreeRemove"
+        ]
+      },
+      "entry": "nested",
+      "handlers": {
+        "command": [
+          "command"
+        ],
+        "http": [
+          "url"
+        ],
+        "mcp_tool": [
+          "server",
+          "tool"
+        ],
+        "prompt": [
+          "prompt"
+        ],
+        "agent": [
+          "prompt"
+        ]
+      },
+      "skipped_handlers": [],
+      "default_handler": null,
+      "skill_listing_max_chars": 1536,
+      "modules": true
+    },
+    "codex_cli": {
+      "events": {
+        "complete": true,
+        "names": [
+          "Interrupt",
+          "PermissionRequest",
+          "PostCompact",
+          "PostModelRequest",
+          "PostToolUse",
+          "PreCompact",
+          "PreModelRequest",
+          "PreToolUse",
+          "SessionEnd",
+          "SessionStart",
+          "Stop",
+          "SubagentStart",
+          "SubagentStop",
+          "UserPromptSubmit"
+        ]
+      },
+      "entry": "nested",
+      "handlers": {
+        "command": [
+          "command"
+        ],
+        "mcp_tool": []
+      },
+      "skipped_handlers": [
+        "prompt",
+        "agent"
+      ],
+      "default_handler": "command",
+      "skill_listing_max_chars": null,
+      "modules": false
+    },
+    "copilot": {
+      "events": {
+        "complete": false,
+        "names": [
+          "ErrorOccurred",
+          "PostToolUse",
+          "PostToolUseFailure",
+          "PreCompact",
+          "PreToolUse",
+          "SessionEnd",
+          "SessionStart",
+          "Stop",
+          "SubagentStop",
+          "UserPromptSubmit",
+          "agentStop",
+          "errorOccurred",
+          "notification",
+          "permissionRequest",
+          "postToolUse",
+          "postToolUseFailure",
+          "preCompact",
+          "preToolUse",
+          "sessionEnd",
+          "sessionStart",
+          "subagentStart",
+          "subagentStop",
+          "userPromptSubmitted",
+          "userPromptTransformed"
+        ]
+      },
+      "entry": null,
+      "handlers": {
+        "command": [],
+        "http": [
+          "url"
+        ],
+        "prompt": [
+          "prompt"
+        ]
+      },
+      "skipped_handlers": [],
+      "default_handler": "command",
+      "skill_listing_max_chars": null,
+      "modules": false
+    },
+    "cursor": {
+      "events": {
+        "complete": true,
+        "names": [
+          "afterAgentResponse",
+          "afterAgentThought",
+          "afterFileEdit",
+          "afterMCPExecution",
+          "afterShellExecution",
+          "afterTabFileEdit",
+          "beforeMCPExecution",
+          "beforeReadFile",
+          "beforeShellExecution",
+          "beforeSubmitPrompt",
+          "beforeTabFileRead",
+          "postToolUse",
+          "postToolUseFailure",
+          "preCompact",
+          "preToolUse",
+          "sessionEnd",
+          "sessionStart",
+          "stop",
+          "subagentStart",
+          "subagentStop",
+          "workspaceOpen"
+        ]
+      },
+      "entry": "flat",
+      "handlers": {
+        "command": [
+          "command"
+        ]
+      },
+      "skipped_handlers": [
+        "prompt"
+      ],
+      "default_handler": "command",
+      "skill_listing_max_chars": null,
+      "modules": false
+    }
+  }
+}

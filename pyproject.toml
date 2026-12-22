@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "context-report"
-version = "0.1.0"
+version = "0.2.0.dev0"
 description = "An open, signed report format for whether an agent context artifact actually works: an in-toto predicate, per target agent, with re-derivable rows."
 readme = "README.md"
 requires-python = ">=3.10"

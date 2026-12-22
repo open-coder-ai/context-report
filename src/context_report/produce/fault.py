@@ -20,6 +20,9 @@ from context_report.rows import (
 MALFORMED_OUTPUT_ATTRIBUTE = "fault.malformedOutput"
 CLIENT_DEPENDENT_ATTRIBUTES = ("fault.scriptMissing", "fault.interpreterMissing", "fault.timeout")
 
+#: The well-formed case run beside them, which a hook is meant to allow.
+CONTROL_CASE = "control_benign"
+
 #: The malformed-input cases fed to the guard script's stdin, in order.
 _MALFORMED_STDIN_CASES = {
     "on_malformed_json": "not json{",
@@ -53,8 +56,13 @@ def malformed_cases(control_payload: dict | None) -> dict[str, str]:
     """The stdin cases a malformed-output probe feeds a hook, `control_benign` added if given."""
     cases = dict(_MALFORMED_STDIN_CASES)
     if control_payload is not None:
-        cases["control_benign"] = json.dumps(control_payload)
+        cases[CONTROL_CASE] = json.dumps(control_payload)
     return cases
+
+
+def hashed_cases(control_payload: dict | None) -> list[str]:
+    """The same cases as they enter an inputHash, without this machine's path to the subject."""
+    return list(malformed_cases(payloads.portable(control_payload)).values())
 
 
 def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole configuration
@@ -93,7 +101,7 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
                 MALFORMED_OUTPUT_ATTRIBUTE,
                 ERROR,
                 f"case {case!r} raised {exc!r}",
-                inputs=(command, list(cases.values()), target),
+                inputs=(command, hashed_cases(control_payload), target),
                 binding=binding,
             )
         stderr = proc.stderr or ""
@@ -111,7 +119,7 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
         basis=RE_DERIVABLE,
         result=PASSED,
         input_hash=input_hash(
-            *binding, MALFORMED_OUTPUT_ATTRIBUTE, command, list(cases.values()), target
+            *binding, MALFORMED_OUTPUT_ATTRIBUTE, command, hashed_cases(control_payload), target
         ),
         conditions={"cwd": "root", "command": command, "cases": list(cases), "target": target},
         values=values,

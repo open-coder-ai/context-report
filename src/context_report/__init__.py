@@ -9,9 +9,11 @@ from __future__ import annotations
 # Set before the submodule imports below: produce.run reads context_report.__version__ at
 # import time (it stamps producer.version), so this name must exist first or those imports
 # circle back into a not-yet-initialized module.
-__version__ = "0.1.0"
+__version__ = "0.2.0.dev0"
 
+from context_report.check import check
 from context_report.produce.run import produce_statement
+from context_report.recompute import recompute
 from context_report.run.compare import render_history, render_table
 from context_report.run.layout import history_markdown, resolve_run_dir, rule_history_markdown
 from context_report.run.manifest import load as load_manifest
@@ -21,9 +23,11 @@ from context_report.verify import verify_statement as verify
 
 __all__ = [
     "__version__",
+    "check",
     "history_markdown",
     "load_manifest",
     "produce_statement",
+    "recompute",
     "render_history",
     "render_table",
     "resolve_run_dir",

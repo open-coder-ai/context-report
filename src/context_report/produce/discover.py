@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
+
+from context_report.produce.findings import Finding, problem
 
 
 def _table() -> dict[str, Any]:
@@ -15,9 +18,8 @@ def _table() -> dict[str, Any]:
     return json.loads(blob)["targets"]
 
 
-def known_layouts() -> dict[str, dict[str, Any]]:
-    """Every target's bundle-layout facts, keyed by target id."""
-    return dict(_table())
+def targets() -> tuple[str, ...]:
+    return tuple(sorted(_table()))
 
 
 def layout(target: str) -> dict[str, Any] | None:
@@ -32,6 +34,10 @@ class Hook:
     event: str
     index: int
     command: str
+    #: The hooks file (or manifest) that declares it, relative to the plugin.
+    source: str = field(default="", compare=False)
+    #: True when the client starts `command` directly with `args`, with no shell in between.
+    exec_form: bool = field(default=False, compare=False)
 
     @property
     def hook_id(self) -> str:
@@ -51,10 +57,10 @@ def _shell_word(arg: str) -> str:
     return f'"{escaped}"'
 
 
-def _command_of(hook: dict[str, Any]) -> str | None:
-    """`command` plus any `args`, joined as the shell would receive them; None if no command."""
-    command = hook.get("command")
-    if not isinstance(command, str):
+def _command_of(hook: dict[str, Any], fields: tuple[str, ...]) -> str | None:
+    """The command plus any `args`, joined as the shell would receive them; None if no command."""
+    command = next((hook[f] for f in fields if isinstance(hook.get(f), str)), None)
+    if command is None:
         return None
     args = hook.get("args")
     if isinstance(args, list) and args:
@@ -62,80 +68,182 @@ def _command_of(hook: dict[str, Any]) -> str | None:
     return command
 
 
-def _commands_in_entry(entry: dict[str, Any]) -> list[str]:
+def handlers_in(entry: dict[str, Any]) -> list[dict[str, Any]]:
     """A hooks.json entry: nested `{"hooks": [{"command": ...}]}` or flat `{"command": ...}`."""
     hooks = entry.get("hooks", [entry])
-    out: list[str] = []
-    for h in hooks:
-        if isinstance(h, dict):
-            command = _command_of(h)
-            if command is not None:
-                out.append(command)
-    return out
+    return [h for h in hooks if isinstance(h, dict)] if isinstance(hooks, list) else []
 
 
-def _hook_docs(subject_path: Path, info: dict[str, Any]) -> list[dict[str, Any]]:
-    """Every hooks document the client would read: the layout's file, plus the manifest's."""
-    root = Path(subject_path)
-    sources: list[Path] = [root / info["hooks_file"]]
-    inline: list[dict[str, Any]] = []
-    manifest = info.get("manifest")
-    if manifest and (root / manifest).is_file():
-        try:
-            declared = json.loads((root / manifest).read_text("utf-8")).get("hooks")
-        except (OSError, json.JSONDecodeError):
-            declared = None
-        if isinstance(declared, str):
-            sources.append(root / declared)
-        elif isinstance(declared, list):
-            sources.extend(root / p for p in declared if isinstance(p, str))
-        elif isinstance(declared, dict):
-            inline.append(declared)
-    docs: list[dict[str, Any]] = []
-    seen: set[Path] = set()
-    bound = root.resolve()  # a hooks file outside the subject is not covered by its digest
-    for path in sources:
-        resolved = path.resolve()
-        if resolved in seen or not resolved.is_relative_to(bound) or not path.is_file():
+@dataclass(frozen=True)
+class HooksDoc:
+    """One parsed hooks document and the file it came from."""
+
+    source: str
+    body: Any
+    inline: bool = False
+
+
+@dataclass(frozen=True)
+class Bundle:
+    """What the client would read from a plugin: its manifest, its hooks documents, and every file
+    among them that could not be read. A file in `unreadable` is never reported as absent."""
+
+    manifest_path: str | None
+    manifest: Any
+    docs: tuple[HooksDoc, ...]
+    unreadable: tuple[Finding, ...]
+    command_fields: tuple[str, ...] = ("command",)
+
+
+def _load_json(root: Path, name: str) -> tuple[Any, Finding | None]:
+    try:
+        return json.loads((root / name).read_text("utf-8")), None
+    except (OSError, UnicodeDecodeError) as exc:
+        reason = exc.strerror if isinstance(exc, OSError) and exc.strerror else "not UTF-8 text"
+        return None, problem(name, f"can't be read: {reason}", "make it a readable UTF-8 file")
+    except json.JSONDecodeError as exc:
+        where = f"line {exc.lineno} column {exc.colno}"
+        return None, problem(
+            name,
+            f"is not valid JSON ({exc.msg} at {where}), so nothing in it is loaded",
+            f"correct the JSON at {where}",
+        )
+
+
+def _declared_docs(
+    root: Path, declared: Any, manifest_path: str
+) -> tuple[list[str], list[HooksDoc], list[Finding]]:
+    """The manifest's `hooks` field: file names inside the plugin, inline documents, problems."""
+    names: list[str] = []
+    problems: list[Finding] = []
+    inline: list[HooksDoc] = []
+    for item in declared if isinstance(declared, list) else [declared]:
+        if isinstance(item, dict):
+            inline.append(HooksDoc(manifest_path, item, inline=True))
+        if not isinstance(item, str):
             continue
-        seen.add(resolved)
-        try:
-            docs.append(json.loads(path.read_text("utf-8")))
-        except (OSError, json.JSONDecodeError):
-            continue
-    return docs + inline
+        resolved = (root / item).resolve()
+        # A hooks file outside the plugin is not covered by its digest, and is not installed.
+        if not resolved.is_relative_to(root.resolve()):
+            problems.append(
+                problem(
+                    manifest_path,
+                    f"names a hooks file outside the plugin ({item}), which is not loaded",
+                    "move the file into the plugin and point `hooks` at it",
+                )
+            )
+        elif not resolved.is_file():
+            problems.append(
+                problem(
+                    manifest_path,
+                    f"names a hooks file that does not exist ({item})",
+                    "add the file or correct the path",
+                )
+            )
+        else:
+            names.append(Path(item).as_posix())
+    return names, inline, problems
 
 
-def discover_hooks(subject_path: Path, target: str) -> list[Hook]:
-    """Every hook `target`'s client would run for this plugin bundle, in file order.
+def read_bundle(subject_path: Path, target: str) -> Bundle:
+    """Every hooks document `target`'s client would read for this plugin, plus what it could not.
 
-    An unknown target, a missing hooks file, or a hooks file that fails to parse all yield an
-    empty list -- discovery is best-effort, never a hard error, since v0.1 still has to emit a
-    complete statement either way.
+    An unknown target has no recorded layout, so it yields an empty bundle.
     """
+    root = Path(subject_path)
     info = layout(target)
     if info is None:
-        return []
+        return Bundle(None, None, (), ())
+    unreadable: list[Finding] = []
+    inline: list[HooksDoc] = []
+    defaults = [info["hooks_file"], *info["legacy_hooks_files"]]
+    names: list[str] = [n for n in defaults if (root / n).is_file()][:1]
+    manifest = None
+    manifest_path = next((m for m in info["manifests"] if (root / m).is_file()), None)
+    if manifest_path:
+        manifest, bad = _load_json(root, manifest_path)
+        if bad:
+            unreadable.append(bad)
+        declared = manifest.get("hooks") if isinstance(manifest, dict) else None
+        if declared is not None:
+            declared_names, inline, problems = _declared_docs(root, declared, manifest_path)
+            unreadable.extend(problems)
+            names = (
+                declared_names if info["manifest_hooks"] == "replace" else names + declared_names
+            )
+    docs: list[HooksDoc] = []
+    seen: set[Path] = set()
+    for name in names:
+        resolved = (root / name).resolve()
+        if (
+            resolved in seen
+            or not resolved.is_relative_to(root.resolve())
+            or not resolved.is_file()
+        ):
+            continue
+        seen.add(resolved)
+        body, bad = _load_json(root, name)
+        if bad:
+            unreadable.append(bad)
+        else:
+            docs.append(HooksDoc(name, body))
+    return Bundle(
+        manifest_path,
+        manifest,
+        tuple(docs + inline),
+        tuple(unreadable),
+        tuple(info["command_fields"]),
+    )
+
+
+def event_entries(doc: HooksDoc) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Every (event, entry) pair in a hooks document, in file order."""
+    hooks = doc.body.get("hooks", doc.body) if isinstance(doc.body, dict) else {}
+    for event, entries in hooks.items() if isinstance(hooks, dict) else ():
+        for entry in entries if isinstance(entries, list) else ():
+            if isinstance(entry, dict):
+                yield event, entry
+
+
+def hooks_in(bundle: Bundle) -> list[Hook]:
+    """Every command hook the bundle declares, in file order, one index space per event."""
     discovered: list[Hook] = []
     index_by_event: dict[str, int] = {}
-    for doc in _hook_docs(subject_path, info):
-        hooks = doc.get("hooks", doc) if isinstance(doc, dict) else {}
-        for event, entries in hooks.items():
-            if not isinstance(entries, list):
-                continue
-            for entry in entries:
-                if not isinstance(entry, dict):
+    for doc in bundle.docs:
+        for event, entry in event_entries(doc):
+            for handler in handlers_in(entry):
+                command = _command_of(handler, bundle.command_fields)
+                if command is None:
                     continue
-                for command in _commands_in_entry(entry):
-                    index = index_by_event.get(event, 0)
-                    discovered.append(Hook(event=event, index=index, command=command))
-                    index_by_event[event] = index + 1
+                index = index_by_event.get(event, 0)
+                exec_form = isinstance(handler.get("args"), list)
+                discovered.append(Hook(event, index, command, doc.source, exec_form))
+                index_by_event[event] = index + 1
     return discovered
 
 
+def discover_hooks(subject_path: Path, target: str) -> list[Hook]:
+    """Every command hook `target`'s client would run for this plugin bundle, in file order.
+
+    Files that could not be read are in `read_bundle(...).unreadable`; a caller that reports "no
+    hooks" must look there first.
+    """
+    return hooks_in(read_bundle(subject_path, target))
+
+
 def plugin_root_env(target: str, subject_path: Path) -> dict[str, str]:
-    """`{root_var: subject_path}` for a target with a known plugin-root variable; `{}` otherwise."""
+    """Every plugin-root variable the target sets, pointing at the plugin; `{}` if unknown.
+
+    Always an absolute path, as a client sets it: a relative one would make every hook look broken
+    from any other folder.
+    """
     info = layout(target)
     if info is None:
         return {}
-    return {info["root_var"]: str(subject_path)}
+    return {var: str(Path(subject_path).absolute()) for var in info["root_vars"]}
+
+
+def starts_in_plugin(target: str, event: str) -> bool:
+    """Whether the client starts this event's hooks in the plugin's own folder."""
+    info = layout(target) or {}
+    return info.get("hook_folder") == "plugin" and event not in info["hook_folder_session_events"]

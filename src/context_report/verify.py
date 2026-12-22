@@ -8,6 +8,8 @@ from typing import Any, Protocol
 from context_report.rows import CLAIMED, NOT_MEASURED, RE_DERIVABLE, STATEMENT_TYPE
 from context_report.statement import digest_path, now_utc, validate
 
+_OUTPUT_TEXT = frozenset({"stderr_first_line", "stdout_first_line"})
+
 SVR_PREDICATE_TYPE = "https://in-toto.io/attestation/svr/v0.2"
 
 
@@ -106,14 +108,37 @@ class Diff:
 
 
 def _measurements_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
-    """Exact match, unless the row is environmentSensitive: then unit and n >= 1 on both sides."""
+    """Exact match, unless the row is environmentSensitive: then unit and n >= 1 on both sides.
+
+    The recomputed row says which it is: a report cannot loosen its own check.
+    """
     reported_m, recomputed_m = reported.get("measurement"), recomputed.get("measurement")
     if reported_m is None or recomputed_m is None:
         return False
-    if reported.get("environmentSensitive") is not True:
+    if recomputed.get("environmentSensitive") is not True:
         return reported_m == recomputed_m
     same_unit = reported_m.get("unit") == recomputed_m.get("unit")
     return same_unit and reported_m.get("n", 0) >= 1 and recomputed_m.get("n", 0) >= 1
+
+
+def _without_output_text(value: Any) -> Any:
+    """`value` without the first lines a hook printed: they may hold a path, a time or a pid."""
+    if isinstance(value, dict):
+        return {k: _without_output_text(v) for k, v in value.items() if k not in _OUTPUT_TEXT}
+    if isinstance(value, list):
+        return [_without_output_text(v) for v in value]
+    return value
+
+
+def _values_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
+    mine, theirs = recomputed.get("values"), reported.get("values")
+    if recomputed.get("environmentSensitive") is True:  # per-hook timings: same hooks, new numbers
+        return _per_hook_ids(mine) == _per_hook_ids(theirs)
+    return _without_output_text(mine) == _without_output_text(theirs)
+
+
+def _per_hook_ids(values: Any) -> list[str]:
+    return sorted((values or {}).get("perHook", {}))
 
 
 def _rows_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
@@ -125,7 +150,9 @@ def _rows_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
     """
     if reported.get("result") != recomputed.get("result"):
         return False
-    if reported.get("values") != recomputed.get("values"):
+    if "inputHash" in recomputed and reported.get("inputHash") != recomputed["inputHash"]:
+        return False
+    if not _values_match(reported, recomputed):
         return False
     if "measurement" in reported or "measurement" in recomputed:
         return _measurements_match(reported, recomputed)

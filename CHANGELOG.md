@@ -5,6 +5,40 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
 ## Unreleased
 
+### Added
+
+- `context-report check [PATH]`: what is broken in a plugin, skill, instruction file or marketplace
+  repository, with a fix for each, for every agent the plugin has a manifest for. Exits 1 on a
+  problem (`--strict`: on a warning too); `--json` for scripts. It runs nothing unless `--run` is
+  given, which starts every hook in a copy of the plugin.
+- `verify --subject` recomputes every `re-derivable` row it can and exits 1 when one does not match,
+  or was left out. Before, it checked only the schema and the digest, so an edited row passed.
+  `--run-hooks` recomputes the rows that run the plugin's hooks too.
+- The `conformance` row is measured for plugins and skills, against rules read from each vendor's
+  documentation (`src/context_report/data/bundle-rules-v0.1.json`).
+- Library: `check` and `recompute`.
+
+### Changed
+
+- `cost.context_tokens` counts what is in every session: of a skill, command or subagent, its name and
+  description. The bodies loaded on use are in `values.onInvoke`, and both numbers per file in
+  `values.perFile` (was `per_file`). Commands and subagents are now counted; hooks files, and folders
+  the target does not load, no longer are. Numbers are not comparable with 0.1.0.
+- `reachability` covers hooks on every event. Those outside the pre-tool event are read, not run.
+- The `inputHash` of rows that run a hook no longer covers the folder the subject was checked out in,
+  which made them impossible to recompute elsewhere. Hashes differ from 0.1.0.
+
+### Fixed
+
+- A hooks file or manifest that is not valid JSON makes the hook rows `Error`; it was reported as a
+  plugin that declares no hooks.
+- `produce --subject ./relative/path` no longer reports a sound hook as unreachable.
+- Cursor starts a plugin's hooks in the plugin's own folder, so a relative path there no longer fails.
+- Codex and Cursor plugins: the hooks file named in the manifest is read. Copilot plugins: hooks
+  written with `bash`, and the older hooks file locations, are read.
+- `values.wouldAllowAny` no longer counts the well-formed control case.
+- The README quickstart's example hook uses the fields Claude Code reads.
+
 ### Security
 
 - Hardening of inputs a run or a producer reads from a manifest or a subject:
