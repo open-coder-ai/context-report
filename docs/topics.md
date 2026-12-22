@@ -6,10 +6,10 @@ repository goes public.
 ## Description (one line, ≤120 characters)
 
 ```
-An open, signed report format for whether an agent plugin, hook, skill, or AGENTS.md actually works.
+An open report format for whether an agent plugin, hook, skill, or AGENTS.md actually works.
 ```
 
-(100 characters.)
+(92 characters.)
 
 ## Website
 

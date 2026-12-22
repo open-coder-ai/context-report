@@ -185,11 +185,13 @@ def test_measurement_diff_ignores_the_actual_numbers_but_not_the_unit():
     recomputed_same_unit = {
         "attribute": "cost.latency_ms",
         "result": "PASSED",
+        "environmentSensitive": True,
         "measurement": {"unit": "ms", "n": 5, "mean": 9999},
     }
     recomputed_diff_unit = {
         "attribute": "cost.latency_ms",
         "result": "PASSED",
+        "environmentSensitive": True,
         "measurement": {"unit": "seconds", "n": 5, "mean": 9999},
     }
 

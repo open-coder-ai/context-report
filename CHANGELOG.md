@@ -3,7 +3,51 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
-## Unreleased
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- `context-report check [PATH]`: what is broken in a plugin, skill, instruction file or marketplace
+  repository, with a fix for each, for every agent the plugin has a manifest for. Exits 1 on a
+  problem (`--strict`: on a warning too); `--json` for scripts. It runs nothing unless `--run` is
+  given, which starts every hook in a copy of the plugin.
+- `verify --subject` recomputes every `re-derivable` row it can and exits 1 when one does not match,
+  or was left out. Before, it checked only the schema and the digest, so an edited row passed.
+  `--run-hooks` recomputes the rows that run the plugin's hooks too. A row that can be recomputed may
+  not be called `claimed`, and a row's `conditions` and `reasoning` are compared as well. The output
+  starts with what the report says it is about.
+- The `conformance` row is measured for plugins and skills, against rules read from each vendor's
+  documentation (`src/context_report/data/bundle-rules-v0.1.json`).
+- Library: `check` and `recompute`.
+
+### Changed
+
+- `cost.context_tokens` counts what is in every session: of a skill, command or subagent, its name and
+  description. The bodies loaded on use are in `values.onInvoke`, and both numbers per file in
+  `values.perFile` (was `per_file`). Commands and subagents are now counted; hooks files, and folders
+  the target does not load, no longer are. Numbers are not comparable with 0.1.0.
+- The digest covers a `.git` folder below the top of the subject; only the repository's own is left out.
+- `reachability` covers hooks on every event. Those outside the pre-tool event are read, not run.
+- The `inputHash` of rows that run a hook no longer covers the folder the subject was checked out in,
+  which made them impossible to recompute elsewhere. Hashes differ from 0.1.0.
+
+### Fixed
+
+- A hooks file or manifest that is not valid JSON makes the hook rows `Error`; it was reported as a
+  plugin that declares no hooks.
+- `produce --subject ./relative/path` no longer reports a sound hook as unreachable.
+- Cursor starts a plugin's hooks in the plugin's own folder, so a relative path there no longer fails.
+- Codex and Cursor plugins: the hooks file named in the manifest is read. Copilot plugins: hooks
+  written with `bash`, and the older hooks file locations, are read.
+- A hook with `args` is started directly, as Claude Code does, not through a shell: a path with a space
+  is one word, and `$(...)` in an argument is text.
+- A hook that prints bytes that are not UTF-8 no longer stops the run, and one that times out no longer
+  leaves the processes it started behind.
+- A Node or Ruby hook whose script is missing is reported as unreachable.
+- An agent this version does not know gives `NotAvailable` rows, not a plugin without hooks.
+- `values.wouldAllowAny` no longer counts the well-formed control case.
+- The README quickstart's example hook uses the fields Claude Code reads.
+- The project no longer describes its reports as signed: signing is left to the CI that makes them.
 
 ### Security
 
@@ -101,5 +145,5 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
-[Unreleased]: https://github.com/open-coder-ai/context-report/compare/v0.1.0...HEAD
+[0.2.0]: https://github.com/open-coder-ai/context-report/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/open-coder-ai/context-report/releases/tag/v0.1.0

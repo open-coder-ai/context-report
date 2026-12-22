@@ -50,6 +50,24 @@ def pre_tool_payload(target: str, command: str, *, cwd: str = "/") -> tuple[dict
     return payload, {"shape": f"{target}/{s['event_name']}/v0.1", "basis": s["basis"]}
 
 
+def portable(payload: Any) -> Any:
+    """The payload without the folder it named, for hashing: that folder is this machine's path to
+    the subject, and a hash holding it could not be recomputed anywhere else."""
+    if not isinstance(payload, dict):
+        return payload
+    return {k: "<subject>" if k == "cwd" else v for k, v in payload.items()}
+
+
+def event_payload(target: str, event: str, *, cwd: str) -> dict[str, Any]:
+    """A minimal payload for any event other than the pre-tool one: enough to start the hook."""
+    s = shape(target) or {}
+    return {
+        s.get("event_key", "hook_event_name"): event,
+        s.get("cwd_key", "cwd"): cwd,
+        s.get("session_key", "session_id"): "context-report",
+    }
+
+
 def _get_path(obj: Any, path: list[str]) -> Any:
     for key in path:
         if not isinstance(obj, dict) or key not in obj:

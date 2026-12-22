@@ -16,7 +16,7 @@ from make_row_basis import _categorise, _produce_fresh_report, _row_bases
 HERE = Path(__file__).resolve().parent
 W, H = 1280, 640
 
-TAGLINE = "an open, signed report of whether an agent context artifact actually works"
+TAGLINE = "an open report of whether an agent context artifact actually works"
 
 
 def _headline_number() -> str:
@@ -33,7 +33,7 @@ def render(number: str) -> str:
         H,
         t,
         "context-report",
-        "context-report: an open, signed report of whether an agent context artifact actually "
+        "context-report: an open report of whether an agent context artifact actually "
         f"works. {number}.",
     )
     accent = t["enforcement"][2]

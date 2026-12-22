@@ -1,14 +1,16 @@
 # context-report
 
-> The evidence layer for AI coding agent guardrails: an open, signed report format for whether
+> The evidence layer for AI coding agent guardrails: an open report format for whether
 > an agent context artifact — a plugin, an `AGENTS.md`, a skill, a hook, an MCP server —
 > actually works.
 
 `context-report` is a predicate an author's CI produces and a catalog verifies at submission:
 one row per fact (`reachability`, `cost`, `fault.*`, `interference`, `efficacy`, ...), each
 declaring its `basis` as `re-derivable` (anyone can recompute it from the subject) or `claimed`
-(the author asserts it) — never a single pass/fail for the artifact as a whole. `produce` runs the
-measurement, `verify` reprints the report and checks its hashes, and `run`/`compare` drive whole
+(the author asserts it) — never a single pass/fail for the artifact as a whole. `check` lists what
+is broken in a plugin, skill or instruction file with a fix for each, for Claude Code, Codex, Copilot
+and Cursor, running nothing by default; it exits 1 on a problem. `produce` runs the
+measurement, `verify` reprints the report and, given the artifact, recomputes its re-derivable rows, and `run`/`compare` drive whole
 manifests of subjects × models × tasks over time.
 
 License: Apache-2.0. Status: pre-1.0 (`v0.1`) — the schema, CLI surface, and row set can change

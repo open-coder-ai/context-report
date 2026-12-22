@@ -10,8 +10,8 @@ import pytest
 
 from context_report import rows
 from context_report.efficacy.fastjudge import GraderRegex, GraderTimeoutError, _bounded_count
-from context_report.produce.cost import injected_text_paths
 from context_report.produce.discover import discover_hooks
+from context_report.produce.parts import parts_of
 from context_report.produce.reachability import reachability_row
 from context_report.run import manifest as m
 from context_report.statement import digest_path
@@ -129,7 +129,7 @@ def test_links_that_stay_inside_the_subject_are_still_hashed(tmp_path):
     first = digest_path(subject)
     (subject / "real" / "a.md").write_text("b")
     assert digest_path(subject) != first
-    assert [p.name for p in injected_text_paths(subject, "plugin")] == ["a.md"]
+    assert [p.path.name for p in parts_of(subject, "plugin", "cursor")] == ["a.md"]
 
 
 def _never_answers(_conn, _pattern, _flags, _text):  # stands in for a pattern that never finishes

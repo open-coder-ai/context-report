@@ -1,26 +1,185 @@
 {
-  "_comment": "Per-target plugin bundle layout: where the hooks file lives inside a plugin bundle, and which environment variable the client sets to the plugin's root before running a hook. Facts, not behaviour. Sourced from the bundles chock builds (observed 2026-09-05) and agentseam's vendor facts; `basis` names that observation, not a live measurement of the client itself. `manifest` is the plugin manifest whose `hooks` field may name hooks files at other paths (a string, a list of strings, or an inline hooks object); only Claude Code's is documented (Claude Code plugins reference), so only it is recorded. Observed in the wild 2026-09-06: aws-core and azure in anthropics/claude-plugins-official declare hooks only through that field.",
+  "_comment": "Per-target plugin bundle layout: which files the client reads from a plugin, and how it starts the plugin's hooks. Facts, not behaviour, each from the vendor's own documentation in `source`, read 2026-12-22; `basis` is that kind of evidence, not a live measurement. `hooks_file` is the default hooks file; `legacy_hooks_files` are tried in order when it is absent. `manifests` are looked for in order and the first present is read; `manifest_required` is true where the vendor says a plugin must have one. Its `hooks` field may name files or hold hooks inline, and `manifest_hooks` says whether that adds to the default file or replaces it. `root_vars` are the variables naming the plugin's folder, `root_var` first. `command_fields` are where a handler keeps its shell command. `hook_folder` is the folder a hook starts in: `session` (wherever the session is) or `plugin` (the plugin's own), except for the events in `hook_folder_session_events`; it is null where the vendor does not say. `parts` lists the folders whose Markdown reaches the model's context, and whether a path declared in the manifest adds to them or replaces them. `mcp_file` is the default MCP server list, null where that was not read.",
   "targets": {
     "claude_code": {
       "hooks_file": "hooks/hooks.json",
+      "legacy_hooks_files": [],
+      "manifests": [
+        ".claude-plugin/plugin.json"
+      ],
+      "manifest_hooks": "add",
       "root_var": "CLAUDE_PLUGIN_ROOT",
-      "basis": "chock-bundle-observed",
-      "manifest": ".claude-plugin/plugin.json"
+      "root_vars": [
+        "CLAUDE_PLUGIN_ROOT"
+      ],
+      "command_fields": [
+        "command"
+      ],
+      "hook_folder": "session",
+      "hook_folder_session_events": [],
+      "parts": {
+        "skill": {
+          "folders": [
+            "skills"
+          ],
+          "declared": "add"
+        },
+        "command": {
+          "folders": [
+            "commands"
+          ],
+          "declared": "replace"
+        },
+        "agent": {
+          "folders": [
+            "agents"
+          ],
+          "declared": "replace"
+        }
+      },
+      "basis": "vendor-docs",
+      "source": "https://code.claude.com/docs/en/plugins-reference, https://code.claude.com/docs/en/hooks",
+      "manifest_required": false,
+      "mcp_file": ".mcp.json"
     },
     "codex_cli": {
       "hooks_file": "hooks/hooks.json",
+      "legacy_hooks_files": [],
+      "manifests": [
+        ".codex-plugin/plugin.json",
+        ".claude-plugin/plugin.json"
+      ],
+      "manifest_hooks": "replace",
       "root_var": "PLUGIN_ROOT",
-      "basis": "chock-bundle-observed"
+      "root_vars": [
+        "PLUGIN_ROOT",
+        "CLAUDE_PLUGIN_ROOT"
+      ],
+      "command_fields": [
+        "command"
+      ],
+      "hook_folder": "session",
+      "hook_folder_session_events": [],
+      "parts": {
+        "skill": {
+          "folders": [
+            "skills"
+          ],
+          "declared": "add"
+        }
+      },
+      "basis": "vendor-docs",
+      "source": "https://developers.openai.com/codex/hooks; the .claude-plugin fallback is agentseam 0.5.0's reading of codex-rs/core-plugins/src/loader.rs",
+      "manifest_required": false,
+      "mcp_file": null
     },
     "copilot": {
       "hooks_file": "com.github.copilot/hooks/hooks.json",
+      "legacy_hooks_files": [
+        "hooks.json",
+        "hooks/hooks.json"
+      ],
+      "manifests": [
+        "plugin.json",
+        ".plugin/plugin.json",
+        ".github/plugin/plugin.json",
+        ".claude-plugin/plugin.json"
+      ],
+      "manifest_hooks": "add",
       "root_var": "PLUGIN_ROOT",
-      "basis": "chock-bundle-observed"
+      "root_vars": [
+        "PLUGIN_ROOT",
+        "CLAUDE_PLUGIN_ROOT",
+        "COPILOT_PLUGIN_ROOT"
+      ],
+      "command_fields": [
+        "bash",
+        "command",
+        "exec"
+      ],
+      "hook_folder": null,
+      "hook_folder_session_events": [],
+      "parts": {
+        "skill": {
+          "folders": [
+            "skills"
+          ],
+          "declared": "replace"
+        },
+        "command": {
+          "folders": [
+            "com.github.copilot/commands"
+          ],
+          "declared": "add"
+        },
+        "agent": {
+          "folders": [
+            "agents",
+            "com.github.copilot/agents"
+          ],
+          "declared": "add"
+        },
+        "rule": {
+          "folders": [
+            "com.github.copilot/rules"
+          ],
+          "declared": "add"
+        }
+      },
+      "basis": "vendor-docs",
+      "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference, https://docs.github.com/en/copilot/reference/hooks-reference",
+      "manifest_required": true,
+      "mcp_file": "mcp.json"
     },
     "cursor": {
       "hooks_file": "hooks/hooks.json",
+      "legacy_hooks_files": [],
+      "manifests": [
+        ".cursor-plugin/plugin.json"
+      ],
+      "manifest_hooks": "replace",
       "root_var": "CURSOR_PLUGIN_ROOT",
-      "basis": "chock-bundle-observed"
+      "root_vars": [
+        "CURSOR_PLUGIN_ROOT"
+      ],
+      "command_fields": [
+        "command"
+      ],
+      "hook_folder": "plugin",
+      "hook_folder_session_events": [
+        "stop",
+        "subagentStop"
+      ],
+      "parts": {
+        "skill": {
+          "folders": [
+            "skills"
+          ],
+          "declared": "replace"
+        },
+        "command": {
+          "folders": [
+            "commands"
+          ],
+          "declared": "replace"
+        },
+        "agent": {
+          "folders": [
+            "agents"
+          ],
+          "declared": "replace"
+        },
+        "rule": {
+          "folders": [
+            "rules"
+          ],
+          "declared": "replace"
+        }
+      },
+      "basis": "vendor-docs",
+      "source": "https://cursor.com/docs/hooks, https://cursor.com/docs/reference/plugins",
+      "manifest_required": true,
+      "mcp_file": "mcp.json"
     }
   }
 }

@@ -12,6 +12,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
+from context_report.produce.paths import GIT, links_leaving, why_not
 from context_report.rows import PREDICATE_TYPE, STATEMENT_TYPE, Row
 from context_report.schema_errors import format_errors
 
@@ -53,16 +54,16 @@ def _refuse_links_leaving(root: Path) -> None:
     linked file is hashed by its target: either way a row could come from bytes the digest does
     not cover. Links that stay inside the tree point at bytes the digest already counts.
     """
-    base = root.resolve()
-    for entry in root.rglob("*"):
-        if ".git" in entry.parts or not entry.is_symlink():
-            continue
-        if not entry.resolve().is_relative_to(base):
-            rel = entry.relative_to(root).as_posix()
-            raise ValueError(
-                f"{rel} is a link to a path outside {root.name!r}; the digest would not cover "
-                "what it points at. Replace it with the files themselves"
-            )
+    for name in links_leaving(root):
+        raise ValueError(
+            f"{name} cannot be covered by the digest: it {why_not(root, name)}. Replace the link "
+            "with the file itself"
+        )
+
+
+def _is_git_data(relative: Path) -> bool:
+    """The repository's own `.git`. One deeper in the tree is ordinary files, and is counted."""
+    return relative.parts[:1] == (GIT,)
 
 
 def digest_path(path: str | Path) -> str:
@@ -77,7 +78,8 @@ def digest_path(path: str | Path) -> str:
         raise FileNotFoundError(path)
     _refuse_links_leaving(p)
     lines = []
-    for f in sorted(x for x in p.rglob("*") if x.is_file() and ".git" not in x.parts):
+    files = (x for x in p.rglob("*") if x.is_file() and not _is_git_data(x.relative_to(p)))
+    for f in sorted(files):
         lines.append(
             f"{f.relative_to(p).as_posix()}\0{hashlib.sha256(f.read_bytes()).hexdigest()}\n"
         )

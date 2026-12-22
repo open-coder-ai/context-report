@@ -38,11 +38,18 @@ spec checked against (recorded via `resolvedDependencies[]`, e.g.
 broken artifact — the version checked against is part of what makes the row re-derivable to the
 *same* answer.
 
-**Shape**: `values` (e.g. `{"schemaVersion": "1.104.0"}`); `evidence` MAY point at the validator
-output. No `measurement`/`estimate`.
+A producer MAY check against a published, versioned set of rules read from the vendor's
+documentation instead of a vendor schema; the set's own version is then what the `inputHash` covers.
 
-**result semantics**: `PASSED` — validates. `FAILED` — does not validate; `reasoning` SHOULD
-name the failing path. `WARNED` — validates, but against a deprecated schema version.
+**Shape**: `values.schemaVersion` (e.g. `"1.104.0"`, or the version of the rule set);
+`values.findings` MAY list what was found, each with `severity` (`problem` or `warning`), `path`
+(relative to the subject), `message` and `fix`. `evidence` MAY point at the validator output. No
+`measurement`/`estimate`.
+
+**result semantics**: `PASSED` — validates. `FAILED` — does not validate, so some part of the
+artifact is not loaded or does not run; `reasoning` SHOULD name the failing path. `WARNED` —
+validates, but against a deprecated schema version, or with a finding that may stop a part working.
+`NotAvailable` — no schema or rules are recorded for this `subjectKind` or target.
 
 **since**: v0.1
 
@@ -60,7 +67,14 @@ only resolves from the repo root.
 deterministic fact of the artifact and the agent's documented resolution order.
 
 **inputHash MUST cover**: the subject digest, `target.name` and `target.annotations.clientVersion`,
-and the list of working directories tested (recorded in `conditions.cwdTested`).
+and the list of working directories tested (recorded in `conditions.cwdTested`). It MUST NOT cover
+where the subject happens to be checked out: a payload that names that folder is hashed with
+`"<subject>"` in its place, here and in every other row that runs a hook, or no one else could
+recompute the hash.
+
+**Which directories.** All four, unless the target is documented to start a plugin's hooks in one
+known directory (Cursor: the plugin's own); then only that one, since a failure from a directory the
+client never uses is not a failure.
 
 **Shape**: `conditions.cwdTested` (an array of the working directories exercised, either paths
 such as `["/", "/src", "/src/deep"]` or stable labels such as `["root", "nested", "parent",
@@ -70,9 +84,14 @@ perHook,skippedHooks}` are also present. No `measurement`/`estimate`.
 
 **Multi-hook plugins.** A plugin's hooks are discovered from the plugin's own hooks manifest at the
 target agent's own hook-registration location — never supplied by the caller, since only the
-plugin itself can say what it registers. v0.1 measures reachability of the target agent's pre-tool
-event only; every other hook the plugin declares is recorded, unmeasured, in
-`values.skippedHooks` (an array of hook ids). Each measured hook gets its own entry in
+plugin itself can say what it registers. Hooks on the target agent's pre-tool event are run
+(`"method": "run"`). A hook on any other event is not, since that would fire a session-start or stop
+hook outside a session; its command is read instead (`"method": "read"`, with `starts` and
+`detail`), and it fails when the script it names in the plugin is missing, is not executable, or is
+named by a path relative to a folder the client does not fix. A hook whose command cannot be followed
+by reading is listed in `values.skippedHooks` with the reason. If no hook could be judged at all the
+row is `NotAvailable`. A hooks file that cannot be parsed makes the row `Error`, never
+`NotApplicable`: what it declares is unknown. Each measured hook gets its own entry in
 `values.perHook`, keyed by hook id `"<event>:<index>"` (e.g. `"PreToolUse:0"` for the first
 pre-tool hook) — a plugin with exactly one hook still gets exactly one key here, so a consumer
 never has to special-case the single-hook shape. The row's own top-level `values.reachable_from` is
@@ -307,7 +326,8 @@ could not be measured in a multi-hook subject), with `reasoning` naming the hook
 
 ## cost.context_tokens
 
-**Question.** How many tokens does this artifact add to the agent's context window?
+**Question.** How many tokens does this artifact add to the agent's context window at the start of
+every session, and how many more when its parts are used?
 
 **Applies to**: `plugin`, `instruction-file`, `skill`, `mcp-server` (tool/resource descriptions),
 `subagent`. `NotApplicable` for `hook` — a hook script's own content is not injected into the
@@ -320,9 +340,17 @@ the artifact's exact text.
 `resolvedDependencies[]`), and which surfaces were counted (e.g. system prompt injection vs. a tool
 description).
 
-**Shape**: `measurement` — `unit: "tokens"`; `n` is typically `1` for a single deterministic
-count, but MAY be greater when sampling multiple injection contexts (e.g. the count varies with
-how many other skills are installed alongside it). No `values`/`estimate`.
+**Shape**: `measurement` — `unit: "tokens"`, the **always-on** count: an instruction file or an
+always-applied rule whole, and of a skill, command or subagent only what the agent lists before it is
+opened (name, description, `when_to_use`). `conditions.surface` is `"always-on"`. `n` is typically
+`1` for a single deterministic count, but MAY be greater when sampling multiple injection contexts
+(e.g. the count varies with how many other skills are installed alongside it). `values.onInvoke` is
+the total of the bodies loaded only on use, never added to `measurement`, since no session loads them
+all. `values.perFile` gives both numbers per file; `values.notCounted` names anything known to be
+missing, such as the tool descriptions of a plugin's MCP servers. Only folders the target is
+documented to load are counted. No `estimate`. `approx-regex-v1` decides what a word is by the Unicode
+tables of the Python that runs it, so text in characters added to Unicode very recently can count
+differently on an older version.
 
 **result semantics**: `PASSED` means "measured; see `measurement.mean`" — there is no per-artifact
 budget in this format; a catalog sets its own.
