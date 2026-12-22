@@ -74,8 +74,8 @@ def _cell_colour(result: str, t: dict) -> str:
 
 
 def _cell_text_colour(result: str, t: dict) -> str:
-    """Each meaning has its own letters on its own fill; NEUTRAL takes dark ones."""
-    return MEANING[result]["text"] if result in MEANING else t["surface"]
+    """Each meaning has its own letters on its own fill; NEUTRAL takes quiet ones."""
+    return MEANING[result]["text"] if result in MEANING else t["secondary"]
 
 
 def render(t: dict, name: str) -> str:  # noqa: ARG001 -- write_pair's render(t, name) contract

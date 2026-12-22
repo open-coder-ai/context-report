@@ -160,14 +160,15 @@ def render(t: dict, name: str, buckets: dict[str, list[str]]) -> str:
         by = y + 22
         fill = f"url(#{_hatch_id(name)})" if key == "absence" else _bar_colour(key, t)
         if bar_w > 0:
-            svg += p.box(MARGIN, by, bar_w, bar_h, fill, rx=3)
+            edge = t["neutral_ink"] if key == "absence" else None
+            svg += p.box(MARGIN, by, bar_w, bar_h, fill, edge, rx=3)
         inside = bar_w > MIN_INSIDE_LABEL_W
         if inside:
             svg += p.text(
                 MARGIN + bar_w - 8,
                 by + bar_h / 2 + 4,
                 str(n),
-                t["surface"],
+                t["secondary"] if key == "absence" else t["surface"],
                 13,
                 weight="700",
                 anchor="end",

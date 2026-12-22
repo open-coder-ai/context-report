@@ -28,12 +28,12 @@
   <rect x="562" y="104" width="104" height="18" rx="3" fill="#15352A"/>
   <text x="614" y="117" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#9FE3C4" text-anchor="middle">✓ passed</text>
   <text x="16" y="139" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#FFFFFF" text-anchor="start">altimate-code</text>
-  <rect x="238" y="126" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="290" y="139" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="346" y="126" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="398" y="139" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="454" y="126" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="506" y="139" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
+  <rect x="238" y="126" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="290" y="139" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="346" y="126" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="398" y="139" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="454" y="126" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="506" y="139" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
   <rect x="562" y="126" width="104" height="18" rx="3" fill="#15352A"/>
   <text x="614" y="139" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#9FE3C4" text-anchor="middle">✓ passed</text>
   <text x="16" y="161" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#FFFFFF" text-anchor="start">aws-core</text>
@@ -46,30 +46,30 @@
   <rect x="562" y="148" width="104" height="18" rx="3" fill="#15352A"/>
   <text x="614" y="161" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#9FE3C4" text-anchor="middle">✓ passed</text>
   <text x="16" y="183" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#FFFFFF" text-anchor="start">aws-serverless</text>
-  <rect x="238" y="170" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="290" y="183" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="346" y="170" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="398" y="183" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="454" y="170" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="506" y="183" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
+  <rect x="238" y="170" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="290" y="183" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="346" y="170" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="398" y="183" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="454" y="170" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="506" y="183" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
   <rect x="562" y="170" width="104" height="18" rx="3" fill="#15352A"/>
   <text x="614" y="183" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#9FE3C4" text-anchor="middle">✓ passed</text>
   <text x="16" y="205" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#FFFFFF" text-anchor="start">aws-startup-advisor</text>
-  <rect x="238" y="192" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="290" y="205" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="346" y="192" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="398" y="205" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="454" y="192" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="506" y="205" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
+  <rect x="238" y="192" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="290" y="205" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="346" y="192" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="398" y="205" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="454" y="192" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="506" y="205" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
   <rect x="562" y="192" width="104" height="18" rx="3" fill="#15352A"/>
   <text x="614" y="205" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#9FE3C4" text-anchor="middle">✓ passed</text>
   <text x="16" y="227" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#FFFFFF" text-anchor="start">azure</text>
-  <rect x="238" y="214" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="290" y="227" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="346" y="214" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="398" y="227" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="454" y="214" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="506" y="227" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
+  <rect x="238" y="214" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="290" y="227" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="346" y="214" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="398" y="227" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="454" y="214" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="506" y="227" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
   <rect x="562" y="214" width="104" height="18" rx="3" fill="#15352A"/>
   <text x="614" y="227" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#9FE3C4" text-anchor="middle">✓ passed</text>
   <text x="16" y="249" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#FFFFFF" text-anchor="start">carta-cap-table</text>
@@ -127,48 +127,48 @@
   <rect x="562" y="346" width="104" height="18" rx="3" fill="#15352A"/>
   <text x="614" y="359" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#9FE3C4" text-anchor="middle">✓ passed</text>
   <text x="16" y="381" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#FFFFFF" text-anchor="start">42crunch-api-security-testing</text>
-  <rect x="238" y="368" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="290" y="381" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="346" y="368" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="398" y="381" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="454" y="368" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="506" y="381" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
+  <rect x="238" y="368" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="290" y="381" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="346" y="368" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="398" y="381" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="454" y="368" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="506" y="381" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
   <rect x="562" y="368" width="104" height="18" rx="3" fill="#15352A"/>
   <text x="614" y="381" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#9FE3C4" text-anchor="middle">✓ passed</text>
   <text x="16" y="403" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#FFFFFF" text-anchor="start">activecampaign</text>
-  <rect x="238" y="390" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="290" y="403" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="346" y="390" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="398" y="403" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="454" y="390" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="506" y="403" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
+  <rect x="238" y="390" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="290" y="403" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="346" y="390" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="398" y="403" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="454" y="390" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="506" y="403" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
   <rect x="562" y="390" width="104" height="18" rx="3" fill="#15352A"/>
   <text x="614" y="403" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#9FE3C4" text-anchor="middle">✓ passed</text>
   <text x="16" y="425" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#FFFFFF" text-anchor="start">adobe-for-creativity</text>
-  <rect x="238" y="412" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="290" y="425" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="346" y="412" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="398" y="425" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="454" y="412" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="506" y="425" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
+  <rect x="238" y="412" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="290" y="425" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="346" y="412" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="398" y="425" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="454" y="412" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="506" y="425" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
   <rect x="562" y="412" width="104" height="18" rx="3" fill="#15352A"/>
   <text x="614" y="425" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#9FE3C4" text-anchor="middle">✓ passed</text>
   <text x="16" y="447" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#FFFFFF" text-anchor="start">agent-sdk-dev</text>
-  <rect x="238" y="434" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="290" y="447" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="346" y="434" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="398" y="447" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="454" y="434" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="506" y="447" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="562" y="434" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="614" y="447" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
+  <rect x="238" y="434" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="290" y="447" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="346" y="434" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="398" y="447" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="454" y="434" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="506" y="447" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="562" y="434" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="614" y="447" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
   <text x="16" y="469" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#FFFFFF" text-anchor="start">aikido</text>
-  <rect x="238" y="456" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="290" y="469" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="346" y="456" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="398" y="469" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
-  <rect x="454" y="456" width="104" height="18" rx="3" fill="#929292"/>
-  <text x="506" y="469" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
+  <rect x="238" y="456" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="290" y="469" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="346" y="456" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="398" y="469" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
+  <rect x="454" y="456" width="104" height="18" rx="3" fill="#3A3F4A"/>
+  <text x="506" y="469" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
   <rect x="562" y="456" width="104" height="18" rx="3" fill="#15352A"/>
   <text x="614" y="469" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#9FE3C4" text-anchor="middle">✓ passed</text>
   <rect x="16" y="504" width="72" height="20" rx="3" fill="#15352A"/>
@@ -180,7 +180,7 @@
   <rect x="350" y="504" width="72" height="20" rx="3" fill="#3D1F1D"/>
   <text x="386" y="518" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#F4B9B2" text-anchor="middle">× failed</text>
   <text x="428" y="518" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#B3C0DA" text-anchor="start">row failed</text>
-  <rect x="517" y="504" width="72" height="20" rx="3" fill="#929292"/>
-  <text x="553" y="518" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0B1220" text-anchor="middle">– n/a</text>
+  <rect x="517" y="504" width="72" height="20" rx="3" fill="#3A3F4A"/>
+  <text x="553" y="518" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#B3C0DA" text-anchor="middle">– n/a</text>
   <text x="595" y="518" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#B3C0DA" text-anchor="start">does not apply</text>
 </svg>
