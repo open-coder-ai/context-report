@@ -17,6 +17,9 @@ regenerate them, until this format is public, and they are regenerated before th
 that directory's README says how. Section 5 is updated by hand from its `SUMMARY.md`, and any new
 `[[placeholder]]` goes into the `PLACEHOLDERS` set in `tests/test_paper.py` in the same change.
 
+`measurements/check-survey/` is newer and stands apart from the paper: what `context-report check` finds in the
+vendors' own plugin collections, 543 plugins on 2026-12-22.
+
 ## Figures
 
 `figures/*.svg` are regenerated, not hand-drawn (except `fig-pipeline.svg` and
