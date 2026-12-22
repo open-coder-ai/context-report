@@ -140,6 +140,10 @@ def _plugin_exec_rows(  # noqa: PLR0913 -- the plugin's whole measurement config
     caller passed -- the caller wins, so `--env` can still override a discovered default.
     With `run_hooks` false, the rows that need a run are left out rather than guessed.
     """
+    if discover.layout(target) is None:
+        known = ", ".join(discover.targets())
+        why = f"where {target} keeps a plugin's hooks is not recorded; known agents: {known}"
+        return _exec_rows_without_a_run(NOT_AVAILABLE, why, "plugin", binding)
     bundle = discover.read_bundle(subject, target)
     if bundle.unreadable:  # what they declare is unknown, which is not the same as "no hooks"
         why = "; ".join(f"{f.path} {f.message}" for f in bundle.unreadable)

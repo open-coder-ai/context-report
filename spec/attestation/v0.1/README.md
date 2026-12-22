@@ -135,6 +135,9 @@ per-attribute rule.
 
 ### Other row fields
 
+- A verifier that recomputes SHOULD reject a report that calls a row `claimed` when the attribute
+  registry defines it as `re-derivable`, or leaves such a row out: either would excuse the row from
+  being checked. `efficacy` and `x-` attributes are the exceptions.
 - **`environmentSensitive`** / **`environment`** — marks a re-derivable row whose values depend on
   the runner; see "Re-derivable is not identical" below. MUST be `true`, with `environment`
   recorded, on a measured `cost.latency_ms` row; the schema enforces this.

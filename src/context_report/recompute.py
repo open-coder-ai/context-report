@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from context_report.produce.run import EXEC_ATTRIBUTES, derived_rows
-from context_report.rows import RE_DERIVABLE
+from context_report.rows import ATTRIBUTES, RE_DERIVABLE
 from context_report.statement import digest_path
 from context_report.verify import Diff, recompute_rows
 
@@ -22,8 +22,10 @@ class Recomputation:
     diffs: list[Diff] = field(default_factory=list)
     #: attribute -> why this row was not recomputed. Never a pass: the report's word stands alone.
     not_recomputed: dict[str, str] = field(default_factory=dict)
-    #: rows the artifact gives that the report leaves out.
+    #: rows every report on this artifact must hold that this one leaves out.
     missing: list[str] = field(default_factory=list)
+    #: rows called `claimed` that can be recomputed: the label would excuse them from this check.
+    relabelled: list[str] = field(default_factory=list)
 
     @property
     def mismatches(self) -> list[Diff]:
@@ -31,7 +33,7 @@ class Recomputation:
 
     @property
     def ok(self) -> bool:
-        return not self.mismatches and not self.missing
+        return not (self.mismatches or self.missing or self.relabelled)
 
 
 @dataclass(frozen=True)
@@ -106,9 +108,13 @@ def recompute(
             not_recomputed[attribute] = why
         else:
             not_recomputed[attribute] = "this version does not know how to derive it"
+    claimed = {row["attribute"] for row in reported if row["basis"] != RE_DERIVABLE}
+    checked = {row["attribute"] for row in reported if row["basis"] == RE_DERIVABLE}
     named = {row["attribute"] for row in reported}
+    must_be_checkable = set(ATTRIBUTES) - {"efficacy"}
     return Recomputation(
         diffs=recompute_rows(stmt, str(subject), [_Derived(derived)]),
-        not_recomputed={a: why for a, why in not_recomputed.items() if a in named},
-        missing=sorted(set(derived) - named),
+        not_recomputed={a: why for a, why in not_recomputed.items() if a in checked},
+        missing=[a for a in ATTRIBUTES if a in must_be_checkable - named],
+        relabelled=[a for a in ATTRIBUTES if a in must_be_checkable & claimed],
     )

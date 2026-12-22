@@ -21,9 +21,11 @@ from context_report.produce.conformance import findings as structure_findings
 from context_report.produce.cost import context_tokens_row
 from context_report.produce.findings import PROBLEM, Finding, problem, warning
 from context_report.produce.parts import parts_of, uncounted
+from context_report.produce.paths import inside
 from context_report.produce.reachability import reachability_row, start_folders
 from context_report.produce.run import NO_BYTECODE, parse_env, scoped_environ
 from context_report.rows import ERROR, FAILED
+from context_report.terminal import emit, printable
 
 _FOLDER = {
     "root": "the plugin's folder",
@@ -37,6 +39,8 @@ _OWN_MANIFEST = {
     ".codex-plugin/plugin.json": "codex_cli",
     ".cursor-plugin/plugin.json": "cursor",
     "plugin.json": "copilot",
+    ".plugin/plugin.json": "copilot",
+    ".github/plugin/plugin.json": "copilot",
 }
 _MARKETPLACE = ".claude-plugin/marketplace.json"
 _DEFAULT_TARGET = "claude_code"
@@ -82,7 +86,7 @@ def kind_of(path: Path) -> str:
 def targets_of(path: Path) -> list[str]:
     """The agents whose own manifest this plugin carries, or Claude Code when it has none."""
     found = [t for m, t in _OWN_MANIFEST.items() if (path / m).is_file()]
-    return found or [_DEFAULT_TARGET]
+    return list(dict.fromkeys(found)) or [_DEFAULT_TARGET]
 
 
 def marketplace_plugins(root: Path) -> tuple[list[Path], list[Finding]] | None:
@@ -90,41 +94,66 @@ def marketplace_plugins(root: Path) -> tuple[list[Path], list[Finding]] | None:
     listing = root / _MARKETPLACE
     if not listing.is_file():
         return None
-    try:
-        entries = json.loads(listing.read_text("utf-8"))["plugins"]
-        sources = [(e["name"], e.get("source")) for e in entries]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+    doc, bad = discover.load_json(root, _MARKETPLACE)
+    if bad:
+        return [], [bad]
+    entries = doc.get("plugins") if isinstance(doc, dict) else None
+    if not isinstance(entries, list):
         found = problem(
             _MARKETPLACE,
-            f"can't be read as a marketplace ({exc})",
+            "can't be read as a marketplace: it has no `plugins` list",
             'write it as {"name": "...", "plugins": [{"name": "...", "source": "./..."}]}',
         )
         return [], [found]
+    metadata = doc.get("metadata")
+    base = metadata.get("pluginRoot") if isinstance(metadata, dict) else None
     plugins: list[Path] = []
     problems: list[Finding] = []
-    for name, source in sources:
-        if not isinstance(source, str) or not source.startswith("."):
-            continue  # kept in another repository
-        path = (root / source).resolve()
-        if path.is_dir() and path.is_relative_to(root.resolve()):
+    for i, entry in enumerate(entries):
+        path, fault = _local_plugin(root, entry, base if isinstance(base, str) else None)
+        if path and path not in plugins:
             plugins.append(path)
-        else:
-            problems.append(
-                problem(
-                    _MARKETPLACE,
-                    f"plugin {name!r} points at {source}, which is not a folder in this repository",
-                    "correct its `source`",
-                )
-            )
+        if fault:
+            name = entry.get("name") if isinstance(entry, dict) else None
+            label = f"plugin {name!r}" if isinstance(name, str) else f"plugin entry {i + 1}"
+            problems.append(problem(_MARKETPLACE, f"{label} {fault}", "correct its `source`"))
     return plugins, problems
+
+
+def _local_plugin(root: Path, entry: Any, base: str | None) -> tuple[Path | None, str | None]:
+    """The folder a marketplace entry names in this repository, or what is wrong with it.
+
+    Neither, for a plugin kept in another repository. `base` is the marketplace's
+    `metadata.pluginRoot`, which lets an entry give a bare folder name.
+    """
+    source = entry.get("source") if isinstance(entry, dict) else None
+    if isinstance(source, dict):
+        return None, None
+    if not isinstance(source, str) or not source:
+        return None, "has no `source`"
+    names = [source] if source.startswith(".") else []
+    names += [f"{base}/{source}"] if base else []
+    if not names:
+        return None, f"points at {source}, which does not start with ./"
+    for name in names:
+        path = inside(root, name)
+        if path is not None and path.is_dir():
+            return path, None
+    return None, f"points at {source}, which is not a folder in this repository"
+
+
+def _not_copied(folder: str, names: list[str]) -> list[str]:
+    """`.git`, and what is neither a file, a folder nor a link: a pipe or a socket."""
+    kept = {n for n in names if (p := Path(folder, n)).is_symlink() or p.is_file() or p.is_dir()}
+    return [n for n in names if n == ".git" or n not in kept]
 
 
 @contextmanager
 def _copy_of(plugin: Path) -> Iterator[Path]:
     """A throwaway copy, so a hook that writes beside itself does not change the real plugin."""
     with tempfile.TemporaryDirectory(prefix="context-report-check-") as tmp:
-        copy = Path(tmp) / plugin.resolve().name
-        shutil.copytree(plugin, copy, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+        copy = Path(tmp) / "plugin"  # not its own name: a space there is not the plugin's fault
+        shutil.copytree(plugin, copy, symlinks=True, ignore=_not_copied)
         yield copy
 
 
@@ -138,7 +167,7 @@ def _run_one(
     else:
         payload = payloads.event_payload(target, hook.event, cwd=str(plugin))
     folders = start_folders(target, hook.event)
-    row = reachability_row(hook.command, plugin, payload=payload, folders=folders)
+    row = reachability_row(hook.command, plugin, payload=payload, folders=folders, argv=hook.argv)
     label = f"{hook.event} hook {hook.index + 1}"
     if row.result == ERROR:
         why = "it did not finish in 10 seconds or could not be run"
@@ -190,6 +219,8 @@ def check(
 ) -> Checked:
     """Check one artifact for one agent. Runs the plugin's own hooks only when `run` is true."""
     path = Path(path)
+    if path.name == "SKILL.md" and kind in (None, "skill"):
+        kind, path = "skill", path.parent
     kind = kind or kind_of(path)
     target = target or (targets_of(path)[0] if kind == "plugin" else _DEFAULT_TARGET)
     found = structure_findings(path, kind, target)
@@ -200,6 +231,8 @@ def check(
         hooks, hook_findings = _check_hooks(path, target, run=run, env=env or {})
         found.extend(hook_findings)
     row = context_tokens_row(parts_of(path, kind, target, manifest), root=path, target=target)
+    if kind == "instruction-file" and not row.measurement:
+        found.append(problem(path.name, "can't be read as UTF-8 text", "save it as UTF-8"))
     tokens = None
     if row.measurement:
         tokens = {
@@ -228,16 +261,16 @@ def _hooks_line(hooks: dict[str, dict[str, str]], *, ran: bool) -> str:
 
 
 def _render(c: Checked, *, ran: bool) -> str:
-    lines = [f"{c.name}: {c.kind} for {c.target}", ""]
+    lines = [f"{printable(c.name)}: {c.kind} for {c.target}", ""]
     for f in c.findings:
-        lines.append(f"  {f.severity.upper():8} {f.path}: {f.message}")
-        lines.append(f"  {'':8} fix: {f.fix}")
+        lines.append(f"  {f.severity.upper():8} {printable(f.path)}: {printable(f.message)}")
+        lines.append(f"  {'':8} fix: {printable(f.fix)}")
     if c.findings:
         lines.append("")
     if c.hooks:
         lines.append(_hooks_line(c.hooks, ran=ran))
         lines.extend(
-            f"  {'':8} {hook_id}: {h['detail']}"
+            f"  {'':8} {printable(hook_id)}: {printable(h['detail'])}"
             for hook_id, h in c.hooks.items()
             if h["status"] == static.UNKNOWN
         )
@@ -288,7 +321,10 @@ def _check_all(args: argparse.Namespace) -> tuple[list[Checked], list[Finding]]:
         paths = [root, *(p for p in paths if p != root.resolve())]
     out = []
     for path in paths:
-        kind = args.kind or ("plugin" if path != root else kind_of(path))
+        whole_skill = path.name == "SKILL.md"
+        kind = args.kind or (
+            "plugin" if path != root else "skill" if whole_skill else kind_of(path)
+        )
         targets = args.target or (targets_of(path) if kind == "plugin" else [_DEFAULT_TARGET])
         out.extend(check(path, kind=kind, target=t, run=args.run, env=env) for t in targets)
     if not out and not listing_problems:
@@ -310,7 +346,7 @@ def run_check(args: argparse.Namespace) -> int:
         print(json.dumps(doc, indent=2))  # noqa: T201
     else:
         for f in listing:
-            print(f"{f.severity.upper()} {f.path}: {f.message}\n  fix: {f.fix}\n")  # noqa: T201
-        print("\n".join(_render(c, ran=args.run) for c in checked), end="")  # noqa: T201
+            emit(f"{f.severity.upper()} {f.path}: {printable(f.message)}\n  fix: {f.fix}\n")
+        emit("\n".join(_render(c, ran=args.run) for c in checked).rstrip("\n"))
     failed = bool(listing) or any(not c.ok or (args.strict and c.findings) for c in checked)
     return 1 if failed else 0

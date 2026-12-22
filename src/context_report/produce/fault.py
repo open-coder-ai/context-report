@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 from context_report.produce import payloads
+from context_report.produce.start import start_hook
 from context_report.rows import (
     ERROR,
     NOT_AVAILABLE,
@@ -72,6 +73,7 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
     timeout_s: float = 10.0,
     target: str = "claude_code",
     control_payload: dict | None = None,
+    argv: tuple[str, ...] | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:
     """Run the guard against malformed stdin -- measurable without a client.
@@ -86,16 +88,7 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
     cases = malformed_cases(control_payload)
     for case, stdin_text in cases.items():
         try:
-            proc = subprocess.run(  # noqa: S602 -- the hook command, run as the client runs it
-                command,
-                shell=True,  # nosemgrep -- the registered hook command, as the client runs it
-                input=stdin_text,
-                capture_output=True,
-                timeout=timeout_s,
-                cwd=artifact_root,
-                text=True,
-                check=False,
-            )
+            proc = start_hook(command, argv, stdin=stdin_text, timeout=timeout_s, cwd=artifact_root)
         except (OSError, subprocess.TimeoutExpired) as exc:
             return not_measured(
                 MALFORMED_OUTPUT_ATTRIBUTE,

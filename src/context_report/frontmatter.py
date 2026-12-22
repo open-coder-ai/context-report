@@ -7,7 +7,21 @@ from typing import Any
 
 import yaml
 
-_FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n?(.*)\Z", re.DOTALL)
+_FRONTMATTER = re.compile(
+    r"\A\ufeff?---[ \t]*\r?\n(?:(.*?)\r?\n)??---[ \t]*(?:\r?\n(.*))?\Z", re.DOTALL
+)
+_SIMPLE_FIELD = re.compile(r"^([A-Za-z_][\w-]*):[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+#: What PyYAML lets through on hostile input: a bad date or number, an unknown tag's constructor,
+#: nesting deeper than the interpreter's stack.
+_YAML_FAILURES = (
+    yaml.YAMLError,
+    ValueError,
+    LookupError,
+    AttributeError,
+    TypeError,
+    ArithmeticError,
+    RecursionError,
+)
 
 
 class FrontmatterError(ValueError):
@@ -45,15 +59,33 @@ def split(text: str) -> tuple[dict[str, Any], str]:
     if not match:
         raise FrontmatterError("missing '---' frontmatter block")
     try:
-        meta = yaml.load(match.group(1), Loader=_Loader)  # noqa: S506 (SafeLoader subclass)
-    except yaml.YAMLError as exc:
+        meta = yaml.load(match.group(1) or "", Loader=_Loader)  # noqa: S506 (SafeLoader subclass)
+    except _YAML_FAILURES as exc:
         mark = getattr(exc, "problem_mark", None)
         # +2: the mark counts from 0, and the block starts under its `---` line.
         where = f"line {mark.line + 2}: " if mark else ""
-        detail = getattr(exc, "problem", None) or exc
+        detail = getattr(exc, "problem", None) or type(exc).__name__
         raise FrontmatterError(f"malformed frontmatter: {where}{detail}") from exc
     if meta is None:
         meta = {}
     if not isinstance(meta, dict):
         raise FrontmatterError("frontmatter must be a YAML mapping")
-    return meta, match.group(2)
+    return meta, match.group(2) or ""
+
+
+def split_loosely(text: str) -> tuple[dict[str, Any], str]:
+    """`split`, but when the block is not valid YAML its simple `key: value` lines still count.
+
+    Cursor's own rules say `globs: *.ts`, which YAML reads as a broken alias.
+    """
+    try:
+        return split(text)
+    except FrontmatterError:
+        match = _FRONTMATTER.match(text)
+        if not match or not match.group(1):
+            return {}, text
+        meta = {
+            k: {"true": True, "false": False}.get(v, v)
+            for k, v in _SIMPLE_FIELD.findall(match.group(1))
+        }
+        return meta, match.group(2) or ""

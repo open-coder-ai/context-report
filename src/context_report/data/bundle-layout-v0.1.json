@@ -1,5 +1,5 @@
 {
-  "_comment": "Per-target plugin bundle layout: which files the client reads from a plugin, and how it starts the plugin's hooks. Facts, not behaviour, each from the vendor's own documentation in `source`, read 2026-12-22; `basis` is that kind of evidence, not a live measurement. `hooks_file` is the default hooks file; `legacy_hooks_files` are tried in order when it is absent. `manifests` are looked for in order and the first present is read; `manifest_required` is true where the vendor says a plugin must have one. Its `hooks` field may name files or hold hooks inline, and `manifest_hooks` says whether that adds to the default file or replaces it. `root_vars` are the variables naming the plugin's folder, `root_var` first. `command_fields` are where a handler keeps its shell command. `hook_folder` is the folder a hook starts in: `session` (wherever the session is) or `plugin` (the plugin's own), except for the events in `hook_folder_session_events`; it is null where the vendor does not say. `parts` lists the folders whose Markdown reaches the model's context, and whether a path declared in the manifest adds to them or replaces them.",
+  "_comment": "Per-target plugin bundle layout: which files the client reads from a plugin, and how it starts the plugin's hooks. Facts, not behaviour, each from the vendor's own documentation in `source`, read 2026-12-22; `basis` is that kind of evidence, not a live measurement. `hooks_file` is the default hooks file; `legacy_hooks_files` are tried in order when it is absent. `manifests` are looked for in order and the first present is read; `manifest_required` is true where the vendor says a plugin must have one. Its `hooks` field may name files or hold hooks inline, and `manifest_hooks` says whether that adds to the default file or replaces it. `root_vars` are the variables naming the plugin's folder, `root_var` first. `command_fields` are where a handler keeps its shell command. `hook_folder` is the folder a hook starts in: `session` (wherever the session is) or `plugin` (the plugin's own), except for the events in `hook_folder_session_events`; it is null where the vendor does not say. `parts` lists the folders whose Markdown reaches the model's context, and whether a path declared in the manifest adds to them or replaces them. `mcp_file` is the default MCP server list, null where that was not read.",
   "targets": {
     "claude_code": {
       "hooks_file": "hooks/hooks.json",
@@ -39,7 +39,8 @@
       },
       "basis": "vendor-docs",
       "source": "https://code.claude.com/docs/en/plugins-reference, https://code.claude.com/docs/en/hooks",
-      "manifest_required": false
+      "manifest_required": false,
+      "mcp_file": ".mcp.json"
     },
     "codex_cli": {
       "hooks_file": "hooks/hooks.json",
@@ -69,7 +70,8 @@
       },
       "basis": "vendor-docs",
       "source": "https://developers.openai.com/codex/hooks; the .claude-plugin fallback is agentseam 0.5.0's reading of codex-rs/core-plugins/src/loader.rs",
-      "manifest_required": false
+      "manifest_required": false,
+      "mcp_file": null
     },
     "copilot": {
       "hooks_file": "com.github.copilot/hooks/hooks.json",
@@ -92,7 +94,8 @@
       ],
       "command_fields": [
         "bash",
-        "command"
+        "command",
+        "exec"
       ],
       "hook_folder": null,
       "hook_folder_session_events": [],
@@ -125,7 +128,8 @@
       },
       "basis": "vendor-docs",
       "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference, https://docs.github.com/en/copilot/reference/hooks-reference",
-      "manifest_required": true
+      "manifest_required": true,
+      "mcp_file": "mcp.json"
     },
     "cursor": {
       "hooks_file": "hooks/hooks.json",
@@ -174,7 +178,8 @@
       },
       "basis": "vendor-docs",
       "source": "https://cursor.com/docs/hooks, https://cursor.com/docs/reference/plugins",
-      "manifest_required": true
+      "manifest_required": true,
+      "mcp_file": "mcp.json"
     }
   }
 }

@@ -99,7 +99,8 @@ context-report verify report.json --subject ./my-plugin
 
 The recording shows version 0.1.0. `verify` reprints each row's `basis` and `result`, says
 `well-formed and bound: True`, then recomputes the rows from the plugin and says how many match —
-never a "pass" for the artifact as a whole. It exits 1 if a row does not match. Rows that run the
+never a "pass" for the artifact as a whole. It exits 1 if a row does not match, was left out, or is called
+claimed when it can be recomputed. Rows that run the
 plugin's hooks are recomputed only with `--run-hooks`, and are listed as not recomputed without it.
 `report.json` is one row per fact; each row's `basis`
 is **re-derivable** (anyone can recompute it from the subject) or **claimed** (the author asserts

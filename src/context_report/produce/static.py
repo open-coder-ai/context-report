@@ -15,6 +15,7 @@ from pathlib import Path
 
 from context_report.produce.discover import Hook, layout, starts_in_plugin
 from context_report.produce.findings import Finding, problem
+from context_report.produce.paths import file_inside, inside
 
 STARTS, BROKEN, UNKNOWN = "starts", "broken", "unknown"
 
@@ -32,6 +33,8 @@ _SHELL_SYNTAX = re.compile(r"[;|&<>()\n]")
 _SUBSTITUTION = re.compile(r"\$\(|`")
 _QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
 _EXEC_BITS = 0o111
+_NODE_LIKE = frozenset({"node", "nodejs", "bun", "deno", "tsx"})
+_NODE_SUFFIXES = (".js", ".json", ".node", ".mjs", ".cjs", ".ts")
 #: Stands for the plugin's root while a command is split: no spaces, whatever the checkout's path.
 _PLACEHOLDER = "/@plugin@"
 
@@ -56,7 +59,7 @@ def _broken(hook: Hook, detail: str, fix: str) -> Resolution:
 
 def _is_compound(hook: Hook) -> bool:
     """More than one program with arguments, so only a shell can say what it does."""
-    if hook.exec_form:
+    if hook.argv is not None:
         return False
     unquoted = _QUOTED.sub("", hook.command)
     return bool(_SHELL_SYNTAX.search(unquoted) or _SUBSTITUTION.search(hook.command))
@@ -88,23 +91,39 @@ def _not_runnable(script: Path, name: str) -> tuple[str, str] | None:
     return None
 
 
-def _in_plugin(hook: Hook, subject: Path, relative: str, *, must_execute: bool) -> Resolution:
-    """A script named through the plugin's own root variable."""
-    base = subject.resolve()
-    script = (base / relative).resolve()
-    inside = script.is_relative_to(base)
-    name = script.relative_to(base).as_posix() if inside else relative
-    if not inside:
+def _is_program_folder(script: Path, interpreter: str) -> bool:
+    """A folder the interpreter runs as a program: Python's `__main__.py`, Node's package."""
+    if interpreter.startswith("python"):
+        return (script / "__main__.py").is_file()
+    return interpreter in _NODE_LIKE and any(
+        (script / f).is_file() for f in ("package.json", "index.js", "index.json", "index.node")
+    )
+
+
+def _with_known_suffix(script: Path, interpreter: str) -> bool:
+    """Node also finds `guard.js` when the command says `guard`."""
+    return interpreter in _NODE_LIKE and any(
+        script.with_name(script.name + suffix).is_file() for suffix in _NODE_SUFFIXES
+    )
+
+
+def _in_plugin(hook: Hook, subject: Path, relative: str, interpreter: str | None) -> Resolution:
+    """A script named through the plugin's own root variable, run directly or by `interpreter`."""
+    script = inside(subject, relative)
+    name = script.relative_to(subject.resolve()).as_posix() if script else relative
+    if script is None:
         fault = (
             "its script is outside the plugin, and only the plugin's own folder is installed",
             "move the script into the plugin",
         )
-    elif not script.exists():
+    elif name.split("/")[0] == ".git":
+        fault = (f"{name} is in .git, which is not part of the plugin", "move the script out of it")
+    elif not script.exists() and not (interpreter and _with_known_suffix(script, interpreter)):
         fault = (f"{name} does not exist", "add the script or correct its path")
-    elif script.is_dir():
+    elif script.is_dir() and not (interpreter and _is_program_folder(script, interpreter)):
         fault = (f"{name} is a folder, not a script", "name the script itself")
     else:
-        fault = _not_runnable(script, name) if must_execute else None
+        fault = None if interpreter else _not_runnable(script, name)
     return _broken(hook, *fault) if fault else Resolution(STARTS, f"{name} is in the plugin")
 
 
@@ -115,7 +134,7 @@ def _elsewhere(hook: Hook, subject: Path, script: str, target: str) -> Resolutio
     if script.startswith("/"):
         return _unknown(f"`{script}` is on the user's machine, not in the plugin")
     info = layout(target) or {}
-    in_plugin = subject.joinpath(script).is_file()
+    in_plugin = file_inside(subject, script) is not None
     if "/" not in script and not in_plugin:
         return _unknown(f"it needs `{script}` to be installed on the user's machine")
     known_folder = info.get("hook_folder") is not None
@@ -131,13 +150,18 @@ def _elsewhere(hook: Hook, subject: Path, script: str, target: str) -> Resolutio
 
 def _words(hook: Hook, root_vars: list[str]) -> list[str]:
     """The command's words: the plugin root as a placeholder, leading assignments dropped."""
-    command = hook.command
-    for var in root_vars:
-        braced = "${" + var + "}"
-        command = command.replace(braced, _PLACEHOLDER)
-        command = re.sub(rf"\${var}(?![A-Za-z0-9_])", _PLACEHOLDER, command)
+
+    def rooted(text: str) -> str:
+        for var in root_vars:
+            text = text.replace("${" + var + "}", _PLACEHOLDER)
+            if hook.argv is None:  # only a shell knows the form without braces
+                text = re.sub(rf"\${var}(?![A-Za-z0-9_])", _PLACEHOLDER, text)
+        return text
+
+    if hook.argv is not None:
+        return [rooted(w) for w in hook.argv]
     try:
-        words = shlex.split(command)
+        words = shlex.split(rooted(hook.command))
     except ValueError:  # an unclosed quote
         return []
     while words and _ASSIGNMENT.fullmatch(words[0]):
@@ -154,7 +178,8 @@ def resolve(hook: Hook, subject: Path, target: str) -> Resolution:
     if not words:
         return _unknown("its command could not be read")
     program = words[0]
-    interpreter = _INTERPRETERS.fullmatch(program.rsplit("/", 1)[-1]) is not None
+    base_name = program.rsplit("/", 1)[-1].removesuffix(".exe")
+    interpreter = base_name if _INTERPRETERS.fullmatch(base_name) else None
     script = _script_argument(words[1:]) if interpreter else program
     if script is None:
         return _unknown(f"what `{program}` runs is decided by its options")
@@ -164,5 +189,5 @@ def resolve(hook: Hook, subject: Path, target: str) -> Resolution:
     elif script.startswith(("./", "../")) and starts_in_plugin(target, hook.event):
         relative = script
     if relative is not None:
-        return _in_plugin(hook, Path(subject), relative, must_execute=not interpreter)
+        return _in_plugin(hook, Path(subject), relative, interpreter)
     return _elsewhere(hook, Path(subject), script, target)

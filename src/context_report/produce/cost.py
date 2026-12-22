@@ -13,6 +13,7 @@ from pathlib import Path
 
 from context_report.produce.parts import Part, split_text
 from context_report.produce.payloads import portable
+from context_report.produce.start import start_hook
 from context_report.rows import (
     ERROR,
     NOT_APPLICABLE,
@@ -49,11 +50,12 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
     timeout_s: float = 30.0,
     cwd: str | None = None,
     env_note: dict | None = None,
+    argv: tuple[str, ...] | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:
     """Run `command` n times, feeding it `payload` on stdin, and time each run in milliseconds.
 
-    Each run is `subprocess.run(command, shell=True, input=json.dumps(payload), ...)`, timed
+    Each run is one `start_hook(command, stdin=json.dumps(payload), ...)`, timed
     wall-clock with `time.perf_counter`. A run that times out aborts the whole measurement --
     there is no partial, silently-truncated result -- and is reported as an honest `not_measured`
     row instead of a fabricated number.
@@ -68,16 +70,7 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
     for _ in range(n):
         started = time.perf_counter()
         try:
-            proc = subprocess.run(  # noqa: S602 -- the hook command, run as the client runs it
-                command,
-                shell=True,  # nosemgrep -- the registered hook command, as the client runs it
-                input=stdin_blob,
-                capture_output=True,
-                timeout=timeout_s,
-                cwd=cwd,
-                text=True,
-                check=False,
-            )
+            proc = start_hook(command, argv, stdin=stdin_blob, timeout=timeout_s, cwd=cwd)
         except (subprocess.TimeoutExpired, OSError) as exc:
             return not_measured(
                 "cost.latency_ms",

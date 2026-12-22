@@ -61,7 +61,12 @@ def _run_hooks(
     errored: list[str] = []
     for h in hooks:
         row = reachability_row(
-            h.command, subject, payload=payload, folders=folders, binding=binding
+            h.command,
+            subject,
+            payload=payload,
+            folders=folders,
+            argv=h.argv,
+            binding=binding,
         )
         if row.result == ERROR:
             errored.append(h.hook_id)
@@ -162,7 +167,12 @@ def aggregate_malformed_output(  # noqa: PLR0913 -- keyword-only; the probe's wh
     would_allow_any = False
     for h in hooks:
         row = malformed_output_row(
-            h.command, subject, target=target, control_payload=control_payload, binding=binding
+            h.command,
+            subject,
+            target=target,
+            control_payload=control_payload,
+            argv=h.argv,
+            binding=binding,
         )
         if row.result == ERROR:
             errored.append(h.hook_id)
@@ -217,7 +227,9 @@ def aggregate_latency(  # noqa: PLR0913 -- keyword-only; the probe's whole confi
     measurements: list[Measurement] = []
     environment: dict[str, Any] | None = None
     for h in hooks:
-        row = latency_rows(h.command, payload, n=n, cwd=cwd, env_note=env_note, binding=binding)
+        row = latency_rows(
+            h.command, payload, n=n, cwd=cwd, env_note=env_note, argv=h.argv, binding=binding
+        )
         if row.result == ERROR:
             errored.append(f"{h.hook_id} ({row.reasoning})")
             continue

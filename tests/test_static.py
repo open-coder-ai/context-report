@@ -98,8 +98,8 @@ def test_what_reading_cannot_settle_is_unknown_never_a_guess(plugin: Path, comma
 
 
 def test_shell_punctuation_is_plain_text_in_exec_form(plugin: Path) -> None:
-    command = f'{ROOT}/scripts/good.sh "a && b"'
-    assert _resolve(plugin, command, exec_form=True).status == STARTS
+    argv = (f"{ROOT}/scripts/good.sh", "a && b", "$(c)")
+    assert _resolve(plugin, "shown only", argv=argv).status == STARTS
 
 
 def test_cursor_starts_plugin_hooks_in_the_plugins_own_folder(plugin: Path) -> None:

@@ -13,6 +13,7 @@ from typing import Any
 
 from context_report.produce.discover import starts_in_plugin
 from context_report.produce.payloads import portable
+from context_report.produce.start import start_hook
 from context_report.rows import ERROR, FAILED, PASSED, RE_DERIVABLE, Row, input_hash, not_measured
 
 ATTRIBUTE = "reachability"
@@ -26,6 +27,7 @@ _NOT_FOUND_STDERR_FRAGMENTS = (
     "can't open file",  # python3
     "No such file",  # bash: "No such file or directory"; dash: "No such file"
     "not found",  # bash: "command not found"
+    "Can't open perl script",
     "cannot open",  # dash: "sh: 1: cannot open <path>: No such file"
 )
 
@@ -41,6 +43,10 @@ DEFAULT_PAYLOAD = {"tool_name": "Bash", "tool_input": {"command": "true"}}
 _EXIT_COMMAND_NOT_FOUND = 127
 _EXIT_NOT_EXECUTABLE = 126
 _EXIT_ERROR = 2
+_EXIT_FAILURE = 1
+#: Interpreters that exit 1 for a missing script. Node says the same for a missing dependency, but
+#: only for the script itself is nothing named as having required it.
+_NOT_FOUND_ON_EXIT_1 = (("Cannot find module", "requireStack: []"), ("ruby: No such file",))
 
 
 def start_folders(target: str, event: str) -> tuple[str, ...]:
@@ -53,6 +59,8 @@ def _is_unreachable(proc: subprocess.CompletedProcess[str]) -> bool:
     if proc.returncode in (_EXIT_COMMAND_NOT_FOUND, _EXIT_NOT_EXECUTABLE):
         return True  # 127: not found; 126: found but no exec bit -- the hook never started
     stderr = proc.stderr or ""
+    if proc.returncode == _EXIT_FAILURE:
+        return any(all(f in stderr for f in said) for said in _NOT_FOUND_ON_EXIT_1)
     return proc.returncode == _EXIT_ERROR and any(
         frag in stderr for frag in _NOT_FOUND_STDERR_FRAGMENTS
     )
@@ -97,6 +105,7 @@ def reachability_row(  # noqa: PLR0913 -- keyword-only; the probe's whole config
     payload: dict[str, Any] | None = None,
     timeout_s: float = 10.0,
     folders: tuple[str, ...] = CWD_LABELS,
+    argv: tuple[str, ...] | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:
     """Run `command` as a hook from each folder; PASSED only if it starts from every one of them.
@@ -119,6 +128,7 @@ def reachability_row(  # noqa: PLR0913 -- keyword-only; the probe's whole config
             resolved_payload=resolved_payload,
             timeout_s=timeout_s,
             folders=folders,
+            argv=argv,
             binding=binding,
         )
     finally:
@@ -141,6 +151,7 @@ def _measure(  # noqa: PLR0913 -- the run loop, split out so cleanup is a single
     resolved_payload: dict[str, Any],
     timeout_s: float,
     folders: tuple[str, ...],
+    argv: tuple[str, ...] | None,
     binding: tuple[object, ...] = (),
 ) -> Row:
     with tempfile.TemporaryDirectory(prefix="context-report-reachability-") as outside_dir:
@@ -155,15 +166,8 @@ def _measure(  # noqa: PLR0913 -- the run loop, split out so cleanup is a single
         stderr_first_line: dict[str, str] = {}
         for label in folders:
             try:
-                proc = subprocess.run(  # noqa: S602 -- the hook command, run as the client runs it
-                    command,
-                    shell=True,  # nosemgrep -- the registered hook command, as the client runs it
-                    input=payload_json,
-                    capture_output=True,
-                    timeout=timeout_s,
-                    cwd=cwds[label],
-                    text=True,
-                    check=False,
+                proc = start_hook(
+                    command, argv, stdin=payload_json, timeout=timeout_s, cwd=cwds[label]
                 )
             except (OSError, subprocess.TimeoutExpired) as exc:
                 return not_measured(

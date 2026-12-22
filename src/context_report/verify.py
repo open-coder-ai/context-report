@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from context_report.rows import CLAIMED, NOT_MEASURED, RE_DERIVABLE, STATEMENT_TYPE
+from context_report.rows import CLAIMED, ERROR, NOT_MEASURED, RE_DERIVABLE, STATEMENT_TYPE
 from context_report.statement import digest_path, now_utc, validate
 
 _OUTPUT_TEXT = frozenset({"stderr_first_line", "stdout_first_line"})
@@ -59,15 +59,16 @@ def verify_statement(stmt: dict[str, Any], *, subject_path: str | None = None) -
             expected = None
         subject_digest_matches = expected is not None and digest_path(subject_path) == expected
 
-    attributes = stmt.get("predicate", {}).get("attributes", [])
+    predicate = stmt.get("predicate") if isinstance(stmt, dict) else None
+    attributes = predicate.get("attributes") if isinstance(predicate, dict) else None
     row_summaries = [
         RowSummary(
-            attribute=a.get("attribute", ""),
-            basis=a.get("basis", ""),
-            result=a.get("result", ""),
+            attribute=str(a.get("attribute", "")),
+            basis=str(a.get("basis", "")),
+            result=str(a.get("result", "")),
             has_input_hash=bool(a.get("inputHash")),
         )
-        for a in attributes
+        for a in (attributes if isinstance(attributes, list) else [])
         if isinstance(a, dict)
     ]
     claimed = [r.attribute for r in row_summaries if r.basis == CLAIMED]
@@ -141,6 +142,22 @@ def _per_hook_ids(values: Any) -> list[str]:
     return sorted((values or {}).get("perHook", {}))
 
 
+def _account_matches(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
+    """What the row says about itself: how it was measured, why it came out so, and how often."""
+    if reported.get("conditions") != recomputed.get("conditions"):
+        return False
+    if "estimate" in reported and "estimate" not in recomputed:
+        return False
+    # The words for an Error hold what the system said, which another machine puts differently.
+    if recomputed.get("result") != ERROR and reported.get("reasoning") != recomputed.get(
+        "reasoning"
+    ):
+        return False
+    samples = (reported.get("measurement") or {}).get("n")
+    promised = (reported.get("conditions") or {}).get("n", samples)
+    return samples is None or samples == promised
+
+
 def _rows_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
     """Compare what a recomputation can promise: result, values, and the measurement.
 
@@ -153,6 +170,8 @@ def _rows_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
     if "inputHash" in recomputed and reported.get("inputHash") != recomputed["inputHash"]:
         return False
     if not _values_match(reported, recomputed):
+        return False
+    if "inputHash" in recomputed and not _account_matches(reported, recomputed):
         return False
     if "measurement" in reported or "measurement" in recomputed:
         return _measurements_match(reported, recomputed)

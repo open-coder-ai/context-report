@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from context_report.frontmatter import FrontmatterError, split
+from context_report.frontmatter import FrontmatterError, split, split_loosely
 from context_report.produce.discover import layout
+from context_report.produce.paths import file_inside, inside
 
 SKILL, COMMAND, AGENT, RULE, REFERENCE, TEXT = (
     "skill",
@@ -34,14 +35,18 @@ def _inside(root: Path, declared: Any) -> list[Path]:
     items = [declared] if isinstance(declared, str) else declared
     if not isinstance(items, list):
         return []
-    paths = [root / i for i in items if isinstance(i, str)]
-    return [p for p in paths if p.resolve().is_relative_to(root.resolve())]
+    return [root / i for i in items if isinstance(i, str) and inside(root, i)]
 
 
-def _markdown(path: Path) -> list[Path]:
-    if path.is_file():
-        return [path]
-    return [p for p in path.rglob("*") if p.suffix in _MARKDOWN and p.is_file()]
+def _markdown(root: Path, folder: Path, kind: str) -> list[Path]:
+    """The kind's files in `folder`; a link that leaves the plugin is not one of its files."""
+    if folder.is_file():
+        found = [folder]
+    elif kind == SKILL:  # one folder per skill; a SKILL.md deeper down is that skill's own material
+        found = [folder / "SKILL.md", *folder.glob("*/SKILL.md")]
+    else:
+        found = [p for p in folder.rglob("*") if p.suffix in _MARKDOWN]
+    return [p for p in found if file_inside(root, p.relative_to(root))]
 
 
 def _plugin_parts(root: Path, target: str, manifest: Any) -> list[Part]:
@@ -52,9 +57,9 @@ def _plugin_parts(root: Path, target: str, manifest: Any) -> list[Part]:
         declared = _inside(root, fields.get(f"{kind}s"))
         keep = not declared or where["declared"] == "add"
         folders = [*([root / f for f in where["folders"]] if keep else []), *declared]
-        found = [p for f in folders for p in _markdown(f)]
-        if kind == SKILL:
-            found = [p for p in found if p.name == "SKILL.md"]
+        found = [p for f in folders for p in _markdown(root, f, kind)]
+        if kind == SKILL and not found and not declared and file_inside(root, "SKILL.md"):
+            found = [root / "SKILL.md"]  # a plugin that is one skill
         # dict.fromkeys: a folder both default and declared is read once.
         out.extend(Part(kind, p) for p in sorted(dict.fromkeys(found)))
     return out
@@ -100,22 +105,31 @@ def uncounted(subject: Path, subject_kind: str, target: str) -> list[str]:
     return out
 
 
+def field_text(meta: dict[str, Any], name: str) -> str:
+    """A frontmatter field as text; empty for a list or mapping, which is not a description."""
+    value = meta.get(name)
+    return str(value) if isinstance(value, (str, int, float)) else ""
+
+
 def split_text(kind: str, text: str, target: str) -> tuple[str, str]:
     """(in the context from the start, loaded only when the part is used)."""
     if kind == TEXT:
         return text, ""
     if kind == REFERENCE:
         return "", text
-    try:
-        meta, body = split(text)
-    except FrontmatterError:
-        meta, body = {}, text
-    if kind == RULE and (meta.get("alwaysApply") is True or not meta):
-        return body, ""
-    if not meta.get("description") and kind != AGENT:
+    if kind == RULE:
+        meta, body = split_loosely(text)
+        if meta.get("alwaysApply") is True or not meta:
+            return body, ""
+    else:
+        try:
+            meta, body = split(text)
+        except FrontmatterError:
+            meta, body = {}, text
+    if not field_text(meta, "description") and kind != AGENT:
         # Claude Code lists a skill with no description by its first line of text.
         meta = {**meta, "description": next((ln for ln in body.splitlines() if ln.strip()), "")}
     hidden = str(meta.get("disable-model-invocation")).lower() in _YES
     if target == "claude_code" and hidden:
         return "", body
-    return "\n".join(str(meta[f]) for f in _LISTED_FIELDS if meta.get(f)), body
+    return "\n".join(filter(None, (field_text(meta, f) for f in _LISTED_FIELDS))), body

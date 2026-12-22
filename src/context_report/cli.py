@@ -22,6 +22,7 @@ from context_report.run.judge_cli import (
     run_compare,
     run_judge,
 )
+from context_report.terminal import emit, printable
 from context_report.verify import Verification, verify_statement
 
 
@@ -64,16 +65,19 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _row_note(attribute: str, basis: str, recomputation: Recomputation | None) -> str:
+def _row_note(attribute: str, basis: str, result: str, recomputation: Recomputation | None) -> str:
     """What recomputing said about one row; empty when nothing was recomputed."""
     if basis == "claimed":
-        return " (author-reported)"
+        relabelled = recomputation is not None and attribute in recomputation.relabelled
+        return " (author-reported)" + "  CAN BE RECOMPUTED, so it may not be claimed" * relabelled
     if recomputation is None:
         return ""
     if attribute in recomputation.not_recomputed:
         return f"  not recomputed: {recomputation.not_recomputed[attribute]}"
     if any(d.attribute == attribute for d in recomputation.mismatches):
         return "  DOES NOT MATCH the artifact"
+    if attribute == "cost.latency_ms" and result == "PASSED":
+        return "  matches (the times themselves are not compared)"
     return "  matches"
 
 
@@ -86,6 +90,10 @@ def _difference(reported: dict[str, Any], recomputed: dict[str, Any]) -> str:
         return f"report says {theirs.get('mean')}, the artifact gives {mine.get('mean')}"
     if reported.get("inputHash") != recomputed.get("inputHash"):
         return "it was computed from other inputs, or by another version of context-report"
+    if reported.get("conditions") != recomputed.get("conditions"):
+        return "it says it was measured under other conditions"
+    if reported.get("reasoning") != recomputed.get("reasoning"):
+        return "it gives another explanation than the artifact does"
     return "its values differ"
 
 
@@ -95,6 +103,10 @@ def _recomputed_lines(recomputation: Recomputation, produced_by: str | None) -> 
         for d in recomputation.mismatches
     ]
     lines.extend(f"  {a}: the report leaves this row out" for a in recomputation.missing)
+    lines.extend(
+        f"  {a}: the report calls this row claimed, but it can be recomputed"
+        for a in recomputation.relabelled
+    )
     if lines and produced_by not in (None, __version__):
         lines.append(
             f"  the report was made by context-report {produced_by} and this is {__version__}, "
@@ -110,16 +122,30 @@ def _recomputed_lines(recomputation: Recomputation, produced_by: str | None) -> 
     return lines
 
 
+def _identity(stmt: Any) -> tuple[list[str], str | None]:
+    """What the report says it is about, and which version made it; nothing if it is malformed."""
+    try:
+        predicate = stmt["predicate"]
+        name, kind = stmt["subject"][0].get("name", "?"), predicate["subjectKind"]
+        about = [f"{name}: {kind} for {predicate['target']['name']}, as the report says", ""]
+        version = (predicate["producer"].get("version") or {}).get("context-report")
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return [], None
+    return about, version
+
+
 def _human_report(
     verification: Verification,
     recomputation: Recomputation | None = None,
-    produced_by: str | None = None,
+    stmt: Any = None,
 ) -> str:
-    lines = [
+    about, produced_by = _identity(stmt)
+    lines = list(about)
+    lines.extend(
         f"{row.attribute}  {row.basis}  {row.result}"
-        f"{_row_note(row.attribute, row.basis, recomputation)}"
+        f"{_row_note(row.attribute, row.basis, row.result, recomputation)}"
         for row in verification.rows
-    ]
+    )
     lines.append("")
     lines.append(
         f"{len(verification.rows)} row(s): {len(verification.rederivable)} re-derivable, "
@@ -171,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
 def _run_verify(args: argparse.Namespace) -> int:
     try:
         stmt = _load_json(args.statement)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         print(f"error: could not read {args.statement}: {exc}", file=sys.stderr)  # noqa: T201
         return 2
 
@@ -191,9 +217,8 @@ def _run_verify(args: argparse.Namespace) -> int:
             doc["recomputation"] = {**dataclasses.asdict(recomputation), "ok": recomputation.ok}
         print(json.dumps(doc, indent=2))  # noqa: T201
     else:
-        produced_by = stmt.get("predicate", {}).get("producer", {}).get("version", {})
-        text = _human_report(verification, recomputation, produced_by.get("context-report"))
-        print(text)  # noqa: T201
+        for line in _human_report(verification, recomputation, stmt).split("\n"):
+            emit(printable(line))
 
     return 0 if verification.ok and (recomputation is None or recomputation.ok) else 1
 
