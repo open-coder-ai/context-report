@@ -26,17 +26,7 @@ from context_report.terminal import emit, printable
 from context_report.verify import Verification, verify_statement
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="context-report")
-    subparsers = parser.add_subparsers(dest="command", required=True)
-    add_check_parser(subparsers)
-    add_produce_parser(subparsers)
-    add_efficacy_parser(subparsers)
-    add_run_parser(subparsers)
-    add_ingest_eval_parser(subparsers)
-    add_judge_parser(subparsers)
-    add_compare_parser(subparsers)
-
+def _add_verify_parser(subparsers: Any) -> None:
     verify_parser = subparsers.add_parser(
         "verify",
         help="check a report is well-formed and, with --subject, that its rows are true of it",
@@ -62,6 +52,20 @@ def _build_parser() -> argparse.ArgumentParser:
     verify_parser.add_argument(
         "--json", action="store_true", dest="as_json", help="print the Verification as JSON"
     )
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="context-report")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    add_check_parser(subparsers)
+    add_produce_parser(subparsers)
+    _add_verify_parser(subparsers)
+    # Measuring whether instructions change what a model does; the help of each says so.
+    add_efficacy_parser(subparsers)
+    add_run_parser(subparsers)
+    add_compare_parser(subparsers)
+    add_judge_parser(subparsers)
+    add_ingest_eval_parser(subparsers)
     return parser
 
 

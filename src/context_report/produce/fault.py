@@ -33,8 +33,10 @@ _MALFORMED_STDIN_CASES = {
 
 
 def malformed_reasoning(target: str) -> str:
+    on_failure = (payloads.shape(target) or {}).get("on_failure", {})
+    ways = "exit 0" if on_failure.get("error_exit") == "deny" else "exit 0 or a crash"
     return (
-        f"exit 0 on malformed input is how a {target} hook fails open; whether that is "
+        f"{ways} on malformed input is how a {target} hook fails open; whether that is "
         "acceptable is the consumer's threshold."
     )
 
@@ -84,13 +86,14 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
     target: str = "claude_code",
     control_payload: dict | None = None,
     argv: tuple[str, ...] | None = None,
+    blocks_on_failure: bool = False,
     binding: tuple[object, ...] = (),
 ) -> Row:
     """Run the guard against malformed stdin -- measurable without a client.
 
-    `would_allow` is exit 0 AND no deny word on stdout: hook_json adapters carry the decision in
-    stdout, not the exit code. A benign well-formed `control_benign` case is run alongside so a
-    reader can see whether the hook engaged at all; under `bare_allow: silent` protocols a silent
+    `would_allow` is what the client's documentation says it does with such an exit code and such
+    output (`payloads.lets_through`). A benign well-formed `control_benign` case is run alongside so
+    a reader can see whether the hook engaged at all; under `bare_allow: silent` protocols a silent
     exit 0 there is expected and is not itself evidence of an early exit.
     """
     artifact_root = Path(artifact_root)
@@ -113,7 +116,9 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
         values[case] = {
             "exit": proc.returncode,
             "stdout_decision": decision,
-            "would_allow": proc.returncode == 0 and not payloads.is_deny(target, decision),
+            "would_allow": payloads.lets_through(
+                target, proc.returncode, stdout, blocks_on_failure=blocks_on_failure
+            ),
             "stderr_first_line": stderr.splitlines()[0] if stderr else "",
             "stdout_first_line": stdout.splitlines()[0] if stdout else "",
         }

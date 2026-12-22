@@ -29,9 +29,21 @@ whose `predicate` conforms to [`schema.json`](schema.json). Producers MUST emit 
 statement per `(subject digest, target)` pair — an artifact attested for four agents is four
 statements against the one subject digest, never a single statement with four targets.
 
+**The digest of a folder** is the SHA-256 of one line per file: the file's path from the top of the
+folder with `/` between names, a NUL byte, the SHA-256 of its content in lower-case hex, and a line
+feed. The lines are sorted by the bytes of the path. The top folder's own `.git` is left out, and a
+folder with a link that leads outside it has no digest. A file's permissions are **not** covered, since
+archives and Windows do not keep them; a script that lost its execute permission shows in the
+`conformance` and `reachability` rows instead.
+
+**What a statement must not hold.** Statements are published, so a producer MUST NOT write the folder
+the subject was in or the value of a variable it was given: the reference producer writes `"<subject>"`
+and `"<given>"`.
+
 Per in-toto Statement/v1, subjects are matched **purely by digest**: `subject[]` entries carry a
 `digest` (this predicate's schema requires it via `resourceDescriptor`), and a `name` or `uri`
-alone never binds a statement to an artifact. Consumers MUST ignore fields they do not recognize —
+alone never binds a statement to an artifact. `subject[]` holds exactly one entry: a second one would
+be signed along with the first while no row is about it. Consumers MUST ignore fields they do not recognize —
 this is what lets `attributes[].values`, `.conditions`, and `.environment` stay producer-defined
 free-form objects without breaking older verifiers.
 
@@ -60,7 +72,7 @@ reject a statement whose `predicateType` does not match exactly — `0.X` is par
   format surveyed during the standards review carried a subject taxonomy for agent context
   artifacts.
 - **`target`** — the agent this statement is about. `target.name` (required) is a short agent
-  identifier (`"copilot"`, `"claude-code"`, `"cursor"`); `target.uri` MAY link to the agent's own
+  identifier (`"copilot"`, `"claude_code"`, `"codex_cli"`, `"cursor"`); `target.uri` MAY link to the agent's own
   identity; `target.annotations.clientVersion` SHOULD be set whenever a `fault.*` row is present,
   because fail-open/fail-closed behaviour is a property of a client *version*, not of the agent
   name in general (open question, see Versioning). Modeled on SCAI's single-`target` per
@@ -73,7 +85,8 @@ reject a statement whose `predicateType` does not match exactly — `0.X` is par
   `producer.version` is a map of tool name to version (e.g. `{"context-report": "0.1.0"}`).
 - **`metadata`** — `invocationId`, `startedOn`, `finishedOn` (RFC 3339 UTC, borrowed verbatim from
   SLSA Provenance). Timestamps MUST end in `Z`.
-- **`configuration`** and **`resolvedDependencies`** — arrays of `resourceDescriptor` (SLSA
+- **`configuration`** and **`resolvedDependencies`** — optional (the reference producer leaves both
+  out, and names its rules in `values.schemaVersion`) arrays of `resourceDescriptor` (SLSA
   Provenance names, unchanged). Together with `attributes[].inputHash`, these are what makes a
   `re-derivable` row recomputable rather than merely asserted (see Rows below): `configuration`
   records the exact config a run used (e.g. `context-report.config.json` by digest);
@@ -91,7 +104,8 @@ A `resourceDescriptor` (in-toto Statement/v1, unchanged) carries `name`, `uri`, 
 ## Rows
 
 Each entry in `attributes[]` is one row: one attribute, measured for the one target the statement
-covers. A row is `{attribute, basis, result, ...}`; `attribute`, `basis`, and `result` are always
+covers. There MUST be at most one row per attribute, and a verifier MUST reject a statement with two: a
+reader could be shown the one that was not checked. A row is `{attribute, basis, result, ...}`; `attribute`, `basis`, and `result` are always
 required. Its shape follows SCAI's attribute-assertion model, with `evidence` widened from SCAI's
 single descriptor to an array — the one deliberate deviation from that source.
 
@@ -197,7 +211,8 @@ emits those rows without reading the prose.
 
 ## What the verifier emits
 
-A verifier that recomputes rows emits two separate statements, never one:
+The `context-report verify` command prints what it found, or gives it as JSON; it emits no statement. A
+verifier that publishes its result as statements emits two, never one:
 
 1. **A recomputation** — a second `context-report` statement against the same subject digest and
    target, with `producer.id` set to the verifier, and `attributes[]` limited to the rows the

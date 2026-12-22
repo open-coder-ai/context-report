@@ -212,20 +212,19 @@ file it lives in, so you can go straight there instead of hunting:
    (Windsurf, Zed, Gemini CLI, Amazon Q Developer CLI, ...) means sourcing its PreToolUse-equivalent
    payload shape — event key, tool key, deny path — from the vendor's own docs, and grading the
    entry's `basis` honestly (`vendor-docs` versus `live-run`, per the file's own header comment).
-2. **Source `codex_cli`'s documented fault behaviour.** `DOCUMENTED_FAULT_BEHAVIOUR` in
-   `src/context_report/produce/fault.py` has entries for `claude_code`, `copilot`, and `cursor`,
-   but not `codex_cli` — the paper's §5.4 table records its fault posture as "unconfirmed in
-   sources." Finding and citing the vendor documentation closes that row.
+2. **Report where our rules are wrong.** `tests/fixtures/vendor/cases.json` holds small plugins and what
+   the vendor's own page says of each. If an agent accepts something `check` calls broken, or the other
+   way round, add a case with the page it comes from.
 3. **A producer that drives a live client for the three fault rows.** `client_dependent_rows()` in
    `src/context_report/produce/fault.py` reports `fault.scriptMissing`, `fault.interpreterMissing`,
    and `fault.timeout` as `NotAvailable` because v0.1 never drives a real agent client — the one
    measurement the paper's conclusion (§8) names as coming next.
-4. **Implement `decision` replay.** `src/context_report/produce/run.py` (around line 291) always
+4. **Implement `decision` replay.** `src/context_report/produce/run.py` always
    emits the `decision` row as `NotAvailable`, "no declared positive/negative cases were supplied;
    v0.1 has no decision replay." Table 3 of the paper describes the intended shape: replay declared
    cases against the guard, per OpenAI's 5-positive/3-negative contract shape.
 5. **Measure `interference` against declared co-installed artifacts.** `src/context_report/produce/run.py`
-   (around line 300) always reports `interference` as `NotAvailable`, "v0.1 producer does not
+   always reports `interference` as `NotAvailable`, "v0.1 producer does not
    measure interference." Extending chock's own shadowed-rule check, as the paper's method table
    (§4) describes, is the starting point.
 6. **A tokenizer that isn't an approximation.** `context_tokens_row()` in

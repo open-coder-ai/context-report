@@ -32,7 +32,7 @@ ATTRS = [
 # steps, ordered here from least to most cause for concern. NotApplicable is not a fourth grade of
 # that ramp: it means the row does not apply (e.g. "declares no hooks"), which is absence of
 # evidence, so it is always NEUTRAL, never a ramp colour.
-GLYPHS = {"PASSED": "P", "Error": "E", "FAILED": "F", "NotApplicable": "-"}
+WORDS = {"PASSED": "passed", "Error": "error", "FAILED": "failed", "NotApplicable": "n/a"}
 RESULT_ORDER = ["PASSED", "Error", "FAILED", "NotApplicable"]
 
 W = 700
@@ -70,18 +70,15 @@ def _cell_colour(result: str, t: dict) -> str:
 
 
 def _cell_text_colour(result: str, t: dict) -> str:
-    """Dark glyph on a light fill, light glyph on a dark fill; NEUTRAL always reads as text."""
-    if result in ("Error", "FAILED"):
-        return t["surface"]
-    return t["text"]
+    """Dark on the pale fill and white on the strong ones, which are the same in both themes."""
+    return {"PASSED": "#0b0b0b", "NotApplicable": t["text"]}.get(result, "#ffffff")
 
 
 def render(t: dict, name: str) -> str:  # noqa: ARG001 -- write_pair's render(t, name) contract
     plugins = _load_plugins()
     n = len(plugins)
     grid_bottom = GRID_TOP + n * ROW_H
-    legend_y = grid_bottom + 28
-    height = legend_y + 24
+    height = grid_bottom + 34
 
     svg = p.open_svg(
         W,
@@ -91,14 +88,14 @@ def render(t: dict, name: str) -> str:  # noqa: ARG001 -- write_pair's render(t,
         "A grid of 18 public Claude Code plugins by reachability, malformed-input handling, "
         "latency and context tokens, one cell per statement's result. Three plugins fail "
         "reachability outright; every plugin that measures malformed-input handling passes it; "
-        "cells marked not-applicable (dash, neutral grey) mean the row does not apply to that "
+        "cells marked n/a (neutral grey) mean the row does not apply to that "
         "plugin, not that it scored low.",
     )
 
     svg += p.text(
         MARGIN,
         26,
-        "one cell per statement's result, from the 18-plugin catalog sample",
+        f"{n} public Claude Code plugins, one cell per result",
         t["secondary"],
         12,
     )
@@ -128,40 +125,15 @@ def render(t: dict, name: str) -> str:  # noqa: ARG001 -- write_pair's render(t,
             svg += p.text(
                 x + (COL_W - 2 * p.GAP) / 2,
                 y + ROW_H / 2 + 4,
-                GLYPHS[result],
+                WORDS[result],
                 _cell_text_colour(result, t),
                 10,
                 weight="600",
                 anchor="middle",
             )
 
-    entries = [
-        (
-            r,
-            {
-                "PASSED": "PASSED",
-                "Error": "Error",
-                "FAILED": "FAILED",
-                "NotApplicable": "n/a (not applicable)",
-            }[r],
-        )
-        for r in RESULT_ORDER
-    ]
-    entry_w = (W - 2 * MARGIN) / len(entries)
-    for i, (result, label) in enumerate(entries):
-        x = MARGIN + i * entry_w
-        fill = _cell_colour(result, t)
-        svg += p.box(x, legend_y, 16, 16, fill, rx=3)
-        svg += p.text(
-            x + 8,
-            legend_y + 12,
-            GLYPHS[result],
-            _cell_text_colour(result, t),
-            9,
-            weight="600",
-            anchor="middle",
-        )
-        svg += p.text(x + 22, legend_y + 12, label, t["secondary"], 11)
+    note = "n/a: the plugin has nothing to measure there, such as no hook before a tool call"
+    svg += p.text(MARGIN, grid_bottom + 22, note, t["secondary"], 11)
 
     return svg + p.close_svg()
 

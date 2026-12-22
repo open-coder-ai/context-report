@@ -1,5 +1,5 @@
 {
-  "_comment": "What each client sends a hook before a tool runs, and where a deny appears in the hook's stdout. Facts, not behaviour: shapes first taken from agentseam 0.2.1 (2026-09-05), whose evidence grade is `basis`, and compared with the vendor pages in bundle-layout-v0.1.json on 2026-12-22. `also` lists the other pre-tool events of the same client that a shell command reaches, each with its own shape where it differs: Copilot sends camelCase fields to a hook on `preToolUse` and snake_case ones to a hook on `PreToolUse`. `fixed` are fields every such payload holds. A payload without the event key would hit an adapter's silent 'not my event' exit and measure nothing.",
+  "_comment": "What each client sends a hook before a tool runs, and where a deny appears in the hook's stdout. Facts, not behaviour: shapes first taken from agentseam 0.2.1 (2026-09-05), whose evidence grade is `basis`, and compared with the vendor pages in bundle-layout-v0.1.json on 2026-12-22. `also` lists the other pre-tool events of the same client that a shell command reaches, each with its own shape where it differs: Copilot sends camelCase fields to a hook on `preToolUse` and snake_case ones to a hook on `PreToolUse`. `fixed` are fields every such payload holds. A payload without the event key would hit an adapter's silent 'not my event' exit and measure nothing. `on_failure` is what the client does with the call when a pre-tool command hook ends with an exit code other than 0 and 2, or prints something that is no valid answer, and the setting of a hook, if any, that turns such a failure into a refusal; exit code 2 always refuses.",
   "targets": {
     "claude_code": {
       "family": "hook_json",
@@ -28,7 +28,16 @@
         "ask"
       ],
       "bare_allow": "silent",
-      "basis": "live-run"
+      "basis": "live-run",
+      "on_failure": {
+        "error_exit": "allow",
+        "unreadable_output": "allow",
+        "block_setting": [
+          "onFailure",
+          "block"
+        ],
+        "source": "https://code.claude.com/docs/en/hooks"
+      }
     },
     "codex_cli": {
       "family": "hook_json",
@@ -56,7 +65,13 @@
         "block"
       ],
       "bare_allow": "silent",
-      "basis": "live-run-partial"
+      "basis": "live-run-partial",
+      "on_failure": {
+        "error_exit": "allow",
+        "unreadable_output": "allow",
+        "block_setting": null,
+        "source": "https://developers.openai.com/codex/hooks"
+      }
     },
     "copilot": {
       "family": "hook_json",
@@ -105,7 +120,13 @@
           },
           "basis": "vendor-docs"
         }
-      ]
+      ],
+      "on_failure": {
+        "error_exit": "deny",
+        "unreadable_output": "allow",
+        "block_setting": null,
+        "source": "https://docs.github.com/en/copilot/reference/hooks-reference"
+      }
     },
     "cursor": {
       "family": "cursor",
@@ -140,7 +161,16 @@
           ],
           "basis": "vendor-docs"
         }
-      ]
+      ],
+      "on_failure": {
+        "error_exit": "allow",
+        "unreadable_output": "deny",
+        "block_setting": [
+          "failClosed",
+          true
+        ],
+        "source": "https://cursor.com/docs/hooks"
+      }
     }
   }
 }

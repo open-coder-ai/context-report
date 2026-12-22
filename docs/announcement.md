@@ -1,4 +1,4 @@
-# context-report is public: a signed report for whether an agent context artifact actually works
+# context-report is public: a report for whether an agent context artifact actually works
 
 Plugin catalogs, instruction-file repositories, and MCP registries are growing fast, and almost
 none of them ask for evidence. The official MCP registry says outright that it "does not certify"
@@ -9,7 +9,7 @@ or costs what its author says it costs.
 
 `context-report` is an open format for that evidence. It is an [in-toto](https://github.com/in-toto/attestation)
 predicate an artifact's author produces in their own CI and a catalog verifies at submission — a
-signed, structured statement, not a document a human fills in by hand. Every row states one
+structured statement that this CI can sign, not a document a human fills in by hand. Every row states one
 measured fact — `reachability`, a `fault.*` mode, `cost.latency_ms`, `cost.context_tokens`,
 `interference`, `efficacy` — and every row carries a `basis`: `re-derivable` (a verifier can
 recompute it from the subject and the recorded configuration; a mismatch rejects the submission)
@@ -41,7 +41,7 @@ proof an artifact works everywhere. The fault rows for what a real client does o
 timeout are `NotAvailable` in v0.1 — it does not yet drive a live client, and says so rather than
 guessing from documentation.
 
-**Try it in five minutes**: `pip install context-report` (0.1.0 is on PyPI), then
+**Try it in five minutes**: `pip install context-report`, then
 `context-report produce --subject ./your-artifact --kind plugin --target claude_code --n 20
 --out report.json` produces a statement against your own plugin, hook, or instruction file; `context-report
 verify report.json --subject ./your-artifact` checks it against the schema. The same functions are
@@ -62,20 +62,20 @@ paper is at [`paper/context-report.md`](../paper/context-report.md).
 
 **280-character post**
 
-context-report: an open, signed report for whether an agent plugin/skill/hook actually works.
+context-report: an open report for whether an agent plugin/skill/hook actually works.
 Re-derivable rows a catalog can recompute, claimed rows labeled as claims, never a verdict. Ran it
 on 88 bundles + 18 public plugins + 7 instruction files. github.com/open-coder-ai/context-report
 
 **Hacker News / Lobsters submission**
 
-Title: context-report: a signed, re-derivable report for agent plugins, hooks, and instruction files
+Title: context-report: a re-derivable report for agent plugins, hooks, and instruction files
 URL: https://github.com/open-coder-ai/context-report
 Text: An in-toto predicate an author's CI produces and a catalog verifies — reachability, cost,
 faults, and an efficacy claim, each row labeled recomputable or claimed, never a pass/fail verdict.
 
 **Discord/Slack message**
 
-context-report just went public: a signed report format for whether a plugin, `AGENTS.md`, skill,
+context-report just went public: a report format for whether a plugin, `AGENTS.md`, skill,
 or hook actually reaches the agent, what it costs, and whether it changes behavior.
 Every row is `re-derivable` (a catalog can recompute it) or `claimed` (labeled, never proof) —
 no thresholds, no certification, just facts.

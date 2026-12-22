@@ -6,10 +6,14 @@ repository goes public.
 ## Description (one line, ≤120 characters)
 
 ```
-An open report format for whether an agent plugin, hook, skill, or AGENTS.md actually works.
+Finds what is broken in an agent plugin and how to fix it: Claude Code, Codex, Copilot, Cursor.
 ```
 
-(92 characters.)
+(95 characters.)
+
+## Social preview
+
+Upload [`docs/figures/social-card.png`](figures/social-card.png) under **Settings → General → Social preview**.
 
 ## Website
 

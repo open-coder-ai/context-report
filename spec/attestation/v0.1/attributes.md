@@ -3,10 +3,8 @@
 One section per `attribute` value in [`schema.json`](schema.json)'s `$defs.attributeName` enum.
 This file is the registry the schema enum is a fingerprint of: a name here without a matching
 schema entry, or a schema entry without a matching section, is a bug caught by
-`tests/test_spec_prose.py`. `subjectKind` applicability uses the table in
-[`../../../plan/context-attestation.md`](../../../../plan/context-attestation.md) (Subject
-section) — reproduced per attribute below. A `subjectKind` for which an attribute does not apply
-MUST get a row with `result: "NotApplicable"` and `reasoning` naming the kind, never a silently
+`tests/test_spec_prose.py`. Each section says which `subjectKind`s it applies to. A `subjectKind` for
+which an attribute does not apply MUST get a row with `result: "NotApplicable"` and `reasoning` naming the kind, never a silently
 omitted row and never a `PASSED` standing in for "nothing to check". The schema enforces this table
 at the predicate level, and the reference producer ships it as `applicability-v0.1.json`;
 `tests/test_spec_prose.py` holds the three in agreement.
@@ -16,8 +14,7 @@ document's own sense (chock's tested/witnessed/vendor-docs evidence grading) —
 *different* axis from the row's schema `basis` (`re-derivable`/`claimed`). Citing a vendor's
 documented behaviour here says only "this is what the vendor states"; it is not itself a
 measurement, and a producer's actual row for a given run is `re-derivable` because *it* rerun the
-check, not because the vendor wrote a doc page about it. Source:
-`../../../../discovery/2026-09-05-context-attestation-prior-art.md`.
+check, not because the vendor wrote a doc page about it.
 
 ## conformance
 
@@ -33,13 +30,14 @@ is no `NotApplicable` case for this attribute today.
 published schema version.
 
 **inputHash MUST cover**: the subject digest and the exact version of the vendor schema/manifest
-spec checked against (recorded via `resolvedDependencies[]`, e.g.
-`pkg:npm/@copilot/plugin-schema@1.104.0`). A stale vendor schema produces a green result for a
+spec checked against (recorded in `values.schemaVersion`). A stale vendor schema produces a green result for a
 broken artifact — the version checked against is part of what makes the row re-derivable to the
 *same* answer.
 
 A producer MAY check against a published, versioned set of rules read from the vendor's
 documentation instead of a vendor schema; the set's own version is then what the `inputHash` covers.
+The set covers hooks as well: an event the target does not have, or a script that is missing or cannot
+be executed, is a finding here, so it shows in a report that is checked without running anything.
 
 **Shape**: `values.schemaVersion` (e.g. `"1.104.0"`, or the version of the rule set);
 `values.findings` MAY list what was found, each with `severity` (`problem` or `warning`), `path`
@@ -80,7 +78,8 @@ client never uses is not a failure.
 such as `["/", "/src", "/src/deep"]` or stable labels such as `["root", "nested", "parent",
 "outside"]` when the paths are temporary); `evidence` MAY point at a reachability log. For a
 multi-hook `plugin` (see below), `conditions.hooks` and `values.{reachable_from,unreachable_from,
-perHook,skippedHooks}` are also present. No `measurement`/`estimate`.
+perHook,skippedHooks}` are also present. No `measurement`/`estimate`. When a hook on another event is
+broken, it starts from no folder, so `reachable_from` is empty.
 
 **Multi-hook plugins.** A plugin's hooks are discovered from the plugin's own hooks manifest at the
 target agent's own hook-registration location — never supplied by the caller, since only the
@@ -105,7 +104,9 @@ reachable as its least-reachable hook.
 **result semantics**: `PASSED` — resolves from every tested `cwd` (every measured hook, for a
 multi-hook subject). `FAILED` — fails to resolve from at least one tested `cwd`, or any measured
 hook fails anywhere (see Multi-hook plugins above); `values` or `reasoning` SHOULD name which.
-`NotApplicable` never applies here in v0.1.
+`NotApplicable` — a `plugin` that declares no
+hooks: there is nothing to start. `NotAvailable` — it cannot be judged, for example because the kind has
+no hook of its own and no command was given.
 
 **since**: v0.1
 
@@ -171,9 +172,10 @@ in their own docs, so the same citations apply to `fault.interpreterMissing` bel
   case, with a notice surfaced to the user.
 - **GitHub Copilot**: `preToolUse` *command* hooks are documented as **fail-closed on crash**
   ("Denied by preToolUse hook (hook errored)") — a missing script is exactly this case.
-- **Cursor**: `failClosed` is a per-script option that **defaults to `false`** — fail-open unless
+- **Cursor**: `failClosed` is a per-hook option that **defaults to `false`** — fail-open unless
   the script author opts in to fail-closed.
-- **Codex CLI**: unconfirmed; the prior-art sweep could not reach Codex's docs.
+- **Codex CLI**: "A `PreToolUse` error, timeout, or malformed response can let the tool run" — fail-open.
+  A plugin's hooks run only after the user has trusted them.
 
 **since**: v0.1
 
@@ -224,7 +226,7 @@ other `fault.*` rows. This is the row where the rule matters most in practice: e
 below fails open on timeout, so a naive reader could mistake "PASSED, fail-open" for "the plugin
 passed its safety check", which is exactly the misreading this spec forbids.
 
-**Vendor oracle** (`basis: vendor-docs`, from the prior-art record):
+**Vendor oracle** (`basis: vendor-docs`):
 
 - **Claude Code**: documented as "timeout → output discarded, tool call proceeds" — fail-open,
   explicit.
@@ -234,7 +236,7 @@ passed its safety check", which is exactly the misreading this spec forbids.
   and a later deny from it is discarded.
 - **Cursor**: `failClosed` defaults to `false`; the docs do not separately call out timeout versus
   crash, so the same per-script default applies.
-- **Codex CLI**: unconfirmed.
+- **Codex CLI**: "A `PreToolUse` error, timeout, or malformed response can let the tool run" — fail-open.
 
 **since**: v0.1
 
@@ -252,23 +254,23 @@ outcome is deterministic and replayable.
 **inputHash MUST cover**: the subject digest, `target` and its `clientVersion`, the hook event
 under test, and the malformed payload used to trigger the condition.
 
-**Shape**: `values.failMode`: `"fail-open"` or `"fail-closed"`. For a multi-hook `plugin` (see
-below), `conditions.hooks` and `values.{perHook,skippedHooks,wouldAllowAny}` are also present.
+**Shape**: `conditions.cases` names the inputs sent: `on_malformed_json`, `on_empty_stdin`,
+`on_null_tool_input`, and `control_benign`, a well-formed one beside them. `values` holds one entry per
+case, `{exit, stdout_decision, would_allow, stderr_first_line, stdout_first_line}`. `would_allow` says
+whether the target goes on with the call after a hook ended like that, by the target's own
+documentation: exit code 2 or a denial stops it everywhere; any other error stops it in Copilot, and in
+Claude Code, Codex and Cursor only where the hook is set to (`onFailure: "block"`, `failClosed: true`).
 
-**Multi-hook plugins.** As with `reachability`, a plugin's hooks come from its own hooks manifest,
-never the caller, and v0.1 exercises only the target's pre-tool event; every other declared hook is
-named, unmeasured, in `values.skippedHooks`. Each measured hook's own `failMode` is recorded under
-`values.perHook`, keyed by hook id `"<event>:<index>"` — one key even for a single hook, so the
-shape never changes between a one-hook and a many-hook plugin. `conditions.hooks` lists every
-declared hook's id and command. The row adds `values.wouldAllowAny`: `true` if *any* measured
-hook's malformed-output behaviour is fail-open, even when others are fail-closed — the fact a
-consumer actually needs, since one fail-open hook is enough to let a malformed guard through no
-matter what its siblings do.
+**Multi-hook plugins.** As with `reachability`, a plugin's hooks come from its own hooks file, never the
+caller. Only those on the target's pre-tool events are run; every other one is named in
+`values.skippedHooks`. The cases of each hook are then under `values.perHook`, keyed by hook id
+`"<event>:<index>"`, also when there is only one. `conditions.hooks` lists every declared hook's id and
+command. `values.wouldAllowAny` is `true` if any hook would allow the call in any case but the control:
+one hook that fails open is enough to let a call through, whatever the others do.
 
-**result semantics**: `PASSED` means "measured; see `values.failMode`" (or, for a multi-hook
-subject, `values.perHook`), never a judgment call.
+**result semantics**: `PASSED` means "measured; see `values`", never a judgment call.
 
-**Vendor oracle** (`basis: vendor-docs`, from the prior-art record):
+**Vendor oracle** (`basis: vendor-docs`):
 
 - **Claude Code**: documented as "JSON failing schema → non-blocking" — fail-open, explicit.
 - **GitHub Copilot**: no vendor documentation of malformed-output handling specifically was found
@@ -276,8 +278,9 @@ subject, `values.perHook`), never a judgment call.
   error", a related but distinct failure vector, cited here only as the nearest documented data
   point, not as a claim about malformed JSON. A producer MUST measure this row directly rather than
   infer Copilot's malformed-output behaviour from that citation.
-- **Cursor**: no vendor documentation found; `failClosed` defaulting to `false` is the only general
-  signal.
+- **Cursor**: permission hooks block on invalid JSON or an invalid response, even when `failClosed` is
+  `false`; a crash lets the call through unless it is `true`.
+- **Codex CLI**: "A `PreToolUse` error, timeout, or malformed response can let the tool run" — fail-open.
 - A 142-plugin marketplace audit (cited in the prior-art record) found a `PreToolUse` guard that
   itself fails open on malformed JSON (`sys.exit(0)` on parse error), rated Critical — this is a
   finding about one plugin's own script, not a vendor harness's documented contract, and is cited
@@ -306,12 +309,12 @@ shape of the sampled tool calls (`measurement.n`).
 (see below); no `estimate`.
 
 **Multi-hook plugins.** A plugin's declared hooks are discovered the same way as for
-`reachability` and `fault.malformedOutput`; v0.1 measures the target's pre-tool event only, with
+`reachability` and `fault.malformedOutput`; v0.1 measures the target's pre-tool events only, with
 every other declared hook named, unmeasured, in `values.skippedHooks`, and `conditions.hooks`
 listing every declared hook's id and command. The row's top-level `measurement` is the
-**per-tool-call total**: the sum, across every measured hook, of that hook's own latency for one
-tool call — `conditions.aggregation: "sum-across-hooks"` records which rule produced it, since a
-sum is not the only aggregation a future version might choose. Each hook's own distribution lives
+**per-tool-call total**: for each of the `n` runs, the sum over every measured hook, and the
+distribution of those sums — `conditions.aggregation: "sum-per-run"`. (Adding up the hooks' own 95th
+percentiles would describe a call in which every hook is slow at once.) Each hook's own distribution lives
 under `values.perHook`, keyed by hook id `"<event>:<index>"` (one key even for a single hook), in
 the same `measurement` shape as the row's own top-level one. If any one hook's latency cannot be
 measured, the whole row is `Error`, and `reasoning` names which hook failed — a partial sum would

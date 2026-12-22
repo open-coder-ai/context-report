@@ -41,7 +41,8 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def _obeyed(out: str) -> list[str]:
     """The lines a runner acts on, commands not switched off: `::name` at the start of a line
-    or, where that does not parse, the older `##[name` anywhere in it (actions/runner, ActionCommand.cs).
+    or, where that does not parse, the older `##[name` anywhere in it
+    (actions/runner, ActionCommand.cs).
     """
     obeyed: list[str] = []
     off = None

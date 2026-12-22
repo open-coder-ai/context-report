@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "context-report"
 version = "0.3.0"
-description = "An open report format for whether an agent context artifact actually works: an in-toto predicate, per target agent, with re-derivable rows."
+description = "Finds what is broken in an agent plugin and how to fix it, and starts its hooks to see if they run: Claude Code, Codex, Copilot, Cursor."
 readme = "README.md"
 requires-python = ">=3.10"
 # PEP 639 SPDX expression; no License classifier below, deprecated alongside one.
@@ -32,7 +32,8 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: Developers",
-    "Operating System :: OS Independent",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",

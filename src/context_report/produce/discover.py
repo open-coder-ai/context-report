@@ -43,6 +43,8 @@ class Hook:
     #: The program and its arguments when the client starts them directly, with no shell between;
     #: None when `command` is a shell command. `command` then only shows what runs.
     argv: tuple[str, ...] | None = field(default=None, compare=False)
+    #: Its entry as written, for the settings only one client has.
+    handler: dict[str, Any] = field(default_factory=dict, compare=False)
 
     @property
     def hook_id(self) -> str:
@@ -347,7 +349,7 @@ def hooks_in(bundle: Bundle) -> list[Hook]:
                     continue
                 index = index_by_event.get(event, 0)
                 argv = _argv_of(handler, bundle.command_fields)
-                discovered.append(Hook(event, index, command, doc.source, argv))
+                discovered.append(Hook(event, index, command, doc.source, argv, handler))
                 index_by_event[event] = index + 1
     return discovered
 

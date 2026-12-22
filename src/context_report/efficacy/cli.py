@@ -34,7 +34,7 @@ def add_efficacy_parser(subparsers: Any) -> None:
     """Register `efficacy` on the main CLI: paired-ablation measurement of a rule's lift."""
     p = subparsers.add_parser(
         "efficacy",
-        help="measure whether the rules in your instruction files change agent behaviour",
+        help="with an AI model: whether the rules in your instruction files change what it does",
     )
     p.add_argument(
         "paths",
@@ -75,10 +75,14 @@ def _budget(rules: int, scenarios: int, trials: int, *, generating: bool) -> int
     return generation + rules * scenarios * trials * ARMS * CALLS_PER_RUN
 
 
+class CannotStartError(ValueError):
+    """What is missing before a model can be asked; the command then ends with exit code 2."""
+
+
 def _askers(args: argparse.Namespace) -> tuple[object, object]:
     """(runner asker, judge asker) — the judge runs at low effort where the backend supports it."""
     if not args.model:
-        raise SystemExit(MODEL_REQUIRED)
+        raise CannotStartError(MODEL_REQUIRED)
     if args.backend == "api":
         from context_report.efficacy.api_backend import JUDGE_EFFORT, ApiAsker
 
@@ -86,7 +90,7 @@ def _askers(args: argparse.Namespace) -> tuple[object, object]:
     from context_report.efficacy.cli_backend import CliAsker, available
 
     if not available():
-        raise SystemExit("the `claude` CLI is not on PATH — install it or use --backend api")
+        raise CannotStartError("the `claude` CLI is not on PATH — install it or use --backend api")
     return CliAsker(model=args.model), CliAsker(model=args.model)
 
 
@@ -160,7 +164,11 @@ def run_efficacy(args: argparse.Namespace) -> int:
         _print_evidence(len(rules), args.scenarios_per_rule, args.trials, generating=not supplied)
         return 0
 
-    runner_asker, judge_asker = _askers(args)
+    try:
+        runner_asker, judge_asker = _askers(args)
+    except CannotStartError as exc:
+        print(exc, file=sys.stderr)
+        return 2
     cards = [
         scenarios_mod.card(
             rule,

@@ -548,6 +548,8 @@ def test_would_allow_any_is_about_malformed_input_not_the_benign_control(plugin_
     strict = "import sys, json\nd = json.loads(sys.stdin.read())\nd['tool_input']['command']\n"
     for script in (plugin_dir / "scripts").iterdir():
         script.write_text(strict)
+    hooks = plugin_dir / "hooks" / "hooks.json"
+    hooks.write_text(hooks.read_text().replace('"command":', '"onFailure": "block", "command":'))
     stmt = produce_statement(subject=plugin_dir, subject_kind="plugin", target="claude_code", n=1)
     values = _rows(stmt)["fault.malformedOutput"]["values"]
     assert values["perHook"]["PreToolUse:0"]["control_benign"]["would_allow"] is True

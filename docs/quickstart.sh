@@ -26,4 +26,4 @@ cat > my-plugin/hooks/hooks.json <<'JSON'
 }
 JSON
 context-report produce --subject ./my-plugin --kind plugin --target claude_code --n 20 --out report.json
-context-report verify report.json --subject ./my-plugin
+context-report verify report.json --subject ./my-plugin --run-hooks

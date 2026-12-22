@@ -40,7 +40,6 @@ _FOLDER = {
 }
 #: What `--run` can say of a hook, besides broken and unknown.
 RAN, FAILED = "ran", "failed"
-_BLOCKS = 2  #: the exit code by which a hook refuses an action, in all four agents
 
 
 @dataclasses.dataclass(frozen=True)
@@ -69,6 +68,16 @@ def _last_line(text: str) -> str:
     return next((ln.strip() for ln in reversed(text.splitlines()) if ln.strip()), "")
 
 
+def _meanwhile(hook: discover.Hook, target: str, exit_code: int) -> str:
+    """What the agent does as long as this hook fails."""
+    if hook.event not in payloads.pre_tool_events(target):
+        return "an agent treats this as a hook that failed"
+    blocks = payloads.blocks_on_failure(target, hook.handler)
+    if payloads.lets_through(target, exit_code, "", blocks_on_failure=blocks):
+        return f"until it works, {target} goes ahead as if it had allowed the call"
+    return f"until it works, {target} refuses every call it is asked about"
+
+
 def _run_one(
     hook: discover.Hook, plugin: Path, target: str
 ) -> tuple[dict[str, str], Finding | None]:
@@ -94,16 +103,16 @@ def _run_one(
         fix = f"name its script through ${{{var}}} and check that the script is in the plugin"
         found = problem(hook.source, f"{label} can't start: {detail}", fix)
         return {"status": static.BROKEN, "detail": detail}, found
-    failed = next((r for r in runs if r.exit_code not in (0, _BLOCKS)), None)
+    failed = next((r for r in runs if r.exit_code not in (0, payloads.REFUSES)), None)
     if failed:
         said = _last_line(failed.stderr)
         detail = f"it started, then ended with exit code {failed.exit_code}" + f": {said}" * bool(
             said
         )
-        fix = "run it by hand with the same input; an agent treats this as a hook that failed"
+        fix = "run it by hand with the same input; " + _meanwhile(hook, target, failed.exit_code)
         found = warning(hook.source, f"{label} failed: {detail}", fix)
         return {"status": FAILED, "detail": detail}, found
-    return {"status": RAN, "detail": f"ran from {len(folders)} folder(s)"}, None
+    return {"status": RAN, "detail": "it ran, whichever folder it was started from"}, None
 
 
 def _check_hooks(

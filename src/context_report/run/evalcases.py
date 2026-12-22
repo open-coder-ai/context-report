@@ -85,9 +85,8 @@ def _add_criterion(criteria: dict[str, str], rule_ids: tuple[str, ...], text: st
 
     `criteria["*"]` is a `context_report.run.evalcases` extension of the `cards_for` contract:
     it means "the default criterion for every rule of this task's named subjects that has no
-    more specific entry". `cards_for` (src/context_report/run/cards.py) does not read it yet —
-    today it only reads `criteria.get(rule.id, rule.text)` — so an eval case with no `rule:`
-    tags gets its rule text as the criterion until an orchestrator wires the `"*"` fallback in.
+    more specific entry". `cards_for` (src/context_report/run/cards.py) reads it before it falls
+    back to the rule's own text.
     """
     for rule_id in rule_ids or ("*",):
         criteria[rule_id] = f"{criteria[rule_id]}\n\n{text}" if rule_id in criteria else text

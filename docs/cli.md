@@ -1,25 +1,105 @@
-# CLI: `run` and `compare`
+# Commands
 
-Beyond `produce` and `verify` (see the README's quickstart), `context-report` drives whole
-measurement manifests and compares runs over time.
+| Command | What it does | Runs the plugin's code | Uses an AI model |
+| :--- | :--- | :--- | :--- |
+| `check` | Finds what is broken, with a fix for each | only with `--run` | no |
+| `produce` | Writes a report someone else can verify | yes, a plugin's or hook's | no |
+| `verify` | Checks a report and, with `--subject`, works out its rows again | only with `--run-hooks` | no |
+| `efficacy`, `run`, `judge` | Measure whether instructions change what a model does | `run`: yes | yes |
+| `compare`, `ingest-eval` | Read results that are already there | no | no |
 
-## Running a manifest
+Where a command runs the plugin's code, it does so in a copy of the plugin and with your permissions. That is
+not a sandbox. `context-report COMMAND --help` lists every option.
 
-The optional `context-report[efficacy]` extra pulls in the `anthropic` client for the `efficacy`
-row (`context-report efficacy --help`). `context-report run` reads a JSON manifest matching
-[`spec/run/v0.1/schema.json`](../spec/run/v0.1/schema.json) — see
-[`spec/run/v0.1/examples/run.json`](../spec/run/v0.1/examples/run.json) for a worked one (two
-subjects, four models across the three providers, three tasks) — and supports `--dry-run` (rules and call budget, no model
-touched), `--n` (override `arms.nPerArm` for a smoke run), and `--resume` (continue the latest run,
-reusing every existing statement and matching transcript, calling only for the rest). Two providers
-have a backend: `anthropic` (the API) and `claude-cli` (the local `claude` CLI, so one manifest can
-compare `opus`/`sonnet`/`fable`); any other subject model gets an honest `NotAvailable` efficacy
-row instead of a guess.
+## Exit codes
 
-## Every model you can reach
+| Code | Meaning |
+| :--- | :--- |
+| 0 | `check`: no problem found. `verify`: every check that was asked for holds. Others: done. |
+| 1 | `check`: a problem was found, or a warning with `--strict`. `verify`: the report is not well-formed, is about something else, or has a row that is not true. |
+| 2 | It could not do what was asked: a file is missing, an option is wrong, no model was named. |
 
-Subject models come from the manifest, never from code: `anthropic`, `claude-cli`, or
-`openai-compatible` with a `baseUrl`, which is any server speaking the chat-completions shape,
-hosted (OpenAI, Gemini, Mistral, Groq) or local (Ollama, vLLM, LM Studio). One manifest lines up
-every model you can reach; the API-shaped ones answer without tools or a checkout, which the run
-spec states.
+## check
+
+`context-report check --json` prints one object:
+
+| Field | Meaning |
+| :--- | :--- |
+| `passed` | Whether the exit code is 0. |
+| `rules` | The version of the rules it checked against; it starts with their date. |
+| `marketplace` | Findings about the marketplace file itself. |
+| `checked` | One entry for each artifact and agent. |
+
+An entry in `checked`:
+
+| Field | Meaning |
+| :--- | :--- |
+| `name`, `folder`, `kind`, `target` | What was checked, where it is, and for which agent. |
+| `ok` | Whether it has no problem; it may have warnings. |
+| `findings` | A list of `{severity, path, message, fix, detail}`. `severity` is `problem` or `warning`; `path` is relative to `folder`; `detail` is a parser's own words, or empty. |
+| `hooks` | For each hook, named `EVENT:NUMBER` from 0, its `status` and a `detail`. |
+| `tokens` | About how many tokens it adds: `alwaysOn` in every session, `onInvoke` when its parts are used. `notCounted` names what was left out. |
+
+A hook's `status`:
+
+| Status | Meaning |
+| :--- | :--- |
+| `ran` | With `--run`: it was started and ended with exit code 0, or 2, by which a hook refuses an action. |
+| `starts` | Without `--run`: its script is there and can be run. |
+| `failed` | With `--run`: it was started and ended with another exit code. This is a warning, because the event was only a test. |
+| `broken` | It cannot start, or its event does not exist. |
+| `unknown` | It could not be judged. |
+
+These fields may change until version 1.0; the [changelog](../CHANGELOG.md) says when they do.
+
+`check --github` is what the GitHub Action runs. In any GitHub Actions step it also shows each finding on its
+file, writes the run's summary, and sets the outputs `problems` and `warnings`. The outputs are not set when the
+check could not start (exit code 2). To use one in a later step's script, pass it through `env:`:
+
+```yaml
+      - if: always()
+        env:
+          PROBLEMS: ${{ steps.check.outputs.problems }}
+        run: echo "found ${PROBLEMS:-nothing, the check did not start}"
+```
+
+GitHub takes no summary over 1 MiB, so a longer one is cut and says so; the step's log has everything.
+
+## verify
+
+Without `--subject` it checks only that the report is well-formed. With it, the report must be about exactly that
+artifact, and each `re-derivable` row is worked out again and compared. It says so when a row is left out, is
+there twice, is called `claimed` although it can be recomputed, or asks for more than 1,000 runs of a hook.
+
+Rows that need the plugin's hooks to run are recomputed only with `--run-hooks`; without it they are listed as
+not recomputed, and nothing about them is confirmed. A hook's measured times are never compared, because they
+differ between machines: do not decide on the times in a report someone else wrote.
+
+If the report was made with `--env NAME=VALUE`, pass the same to `verify`. A report holds the names of such
+variables, never their values.
+
+## run and compare
+
+`context-report run` reads a manifest of artifacts, models and tasks that matches
+[`spec/run/v0.1/schema.json`](../spec/run/v0.1/schema.json);
+[`run.json`](../spec/run/v0.1/examples/run.json) is a worked one. It makes the same report as `produce` for each
+artifact, with an `efficacy` row that says how much the instructions changed each model's answers.
+
+- `--dry-run` prints the rules and how many calls it would make, and calls no model.
+- `--n` sets the number of runs per arm, for a small trial.
+- `--resume` continues the latest run and asks only for what is missing.
+
+A model is named in the manifest, never in code. Three providers have a backend:
+
+| Provider | What it reaches |
+| :--- | :--- |
+| `anthropic` | the Anthropic API; needs `pip install "context-report[efficacy]"` |
+| `claude-cli` | the `claude` command on your machine |
+| `openai-compatible` | any server with the chat-completions API, at the `baseUrl` you give: hosted or local |
+
+Any other gets a `NotAvailable` row, never a guess. One model does the tasks, with and without the instructions; a
+second one, the judge, only reads the answers and is the same for all models compared. A rule that code can check
+is graded by code.
+
+`context-report compare OUT` prints a table of one run, and `--history` puts every run of that manifest side by
+side. `judge OUT --judge PROVIDER/ID` grades the recorded answers again with another judge.

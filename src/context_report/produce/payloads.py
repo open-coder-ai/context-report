@@ -7,6 +7,7 @@ from importlib.resources import files
 from typing import Any
 
 GENERIC = "generic"
+REFUSES = 2  #: the exit code by which a hook refuses an action, in all four agents
 
 
 def _table() -> dict[str, Any]:
@@ -109,11 +110,11 @@ def stdout_decision(target: str, stdout: str) -> str | None:
         return None
     try:
         doc = json.loads(text)
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):
         # Some adapters print a human line before the JSON; try the last line.
         try:
             doc = json.loads(text.splitlines()[-1])
-        except (json.JSONDecodeError, IndexError):
+        except (ValueError, RecursionError, IndexError):
             return None
     s = shape(target)
     paths = (
@@ -135,3 +136,31 @@ def is_deny(target: str, decision: str | None) -> bool:
     s = shape(target)
     words = s["deny_words"] if s else ["deny", "block", "ask"]
     return decision in words
+
+
+def _is_json(text: str) -> bool:
+    try:
+        json.loads(text)
+    except (ValueError, RecursionError):
+        return False
+    return True
+
+
+def lets_through(target: str, code: int, stdout: str, *, blocks_on_failure: bool = False) -> bool:
+    """Whether the client goes on with the call after a hook ended like this.
+
+    A hook that crashed gave no answer, and most clients take that as a yes.
+    """
+    if code == REFUSES or is_deny(target, stdout_decision(target, stdout)):
+        return False
+    on_failure = (shape(target) or {}).get("on_failure", {})
+    if code != 0:
+        return on_failure.get("error_exit") != "deny" and not blocks_on_failure
+    unreadable = bool(stdout.strip()) and not _is_json(stdout)
+    return not (unreadable and on_failure.get("unreadable_output") == "deny")
+
+
+def blocks_on_failure(target: str, handler: dict[str, Any]) -> bool:
+    """Whether this hook is set to refuse the call when it fails."""
+    setting = (shape(target) or {}).get("on_failure", {}).get("block_setting")
+    return bool(setting) and handler.get(setting[0]) == setting[1]

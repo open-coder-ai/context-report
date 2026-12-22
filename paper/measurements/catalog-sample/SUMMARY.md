@@ -2,6 +2,10 @@
 
 18 public plugins, measured with the reference producer, `n = 20`, on 2026-09-06.
 
+These reports were made before version 0.2.0 and are kept as they were. Later versions count context tokens
+differently, compute other hashes, and treat a hook that crashes as its agent does, so `verify` of a later
+version does not match them; use `a8bab38` to repeat them.
+
 ![Figure 4](../../figures/fig-catalog-status.svg)
 
 ![Figure 5](../../figures/fig-latency.svg)

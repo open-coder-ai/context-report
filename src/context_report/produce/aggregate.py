@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from context_report.produce import payloads
 from context_report.produce.cost import latency_rows
 from context_report.produce.discover import Hook
 from context_report.produce.fault import (
@@ -197,6 +198,7 @@ def aggregate_malformed_output(  # noqa: PLR0913 -- keyword-only; the probe's wh
             target=target,
             control_payload=sent[h.event],
             argv=h.argv,
+            blocks_on_failure=payloads.blocks_on_failure(target, h.handler),
             binding=binding,
         )
         if row.result == ERROR:
