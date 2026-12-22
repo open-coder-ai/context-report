@@ -122,6 +122,27 @@ def _manifest_findings(root: Path, bundle: Bundle, target: str, *, listed: bool)
     return out
 
 
+def _also_read_by(source: str, event: str, target: str) -> str:
+    """How to keep a hooks file that another agent reads too, and rightly has this event for.
+
+    Renaming the event would repair one agent and break the other.
+    """
+    info = layout(target) or {}
+    others = [
+        t
+        for t, rules in _rules()["targets"].items()
+        if t != target
+        and event in rules["events"]["names"]
+        and (layout(t) or {}).get("hooks_file") == source
+    ]
+    if not others or info.get("manifest_hooks") != "replace":
+        return ""
+    return (
+        f" If this file is also for {' or '.join(others)}, leave it as it is, and name one written "
+        f"for {target} under `hooks` in {info['manifests'][0]}"
+    )
+
+
 def _event_finding(source: str, event: str, rules: dict[str, Any], target: str) -> Finding | None:
     names = rules["events"]["names"]
     if event in names:
@@ -133,7 +154,7 @@ def _event_finding(source: str, event: str, rules: dict[str, Any], target: str) 
         return problem(
             source,
             f"`{event}` is not a {target} event, so its hooks never run",
-            f"did you mean `{by_lower[close[0]]}`?",
+            f"did you mean `{by_lower[close[0]]}`?" + _also_read_by(source, event, target),
         )
     return warning(
         source,
