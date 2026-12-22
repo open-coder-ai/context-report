@@ -62,7 +62,8 @@ the lines to paste into a workflow, pinned to that release's commit.
 | `strict` | `false` | Fail on warnings too. |
 | `run` | `false` | Also start every hook. This runs the plugin's own code on the runner, so it is refused for `pull_request_target` and `workflow_run`, which can hold secrets. |
 
-The outputs `problems` and `warnings` hold the counts. The action runs on Linux and macOS.
+The outputs `problems` and `warnings` hold the counts. GitHub shows the first ten errors and ten warnings on
+their files; the run summary has them all. The action runs on Linux and macOS.
 
 Anywhere else, `pip install context-report` and run `context-report check .`.
 
