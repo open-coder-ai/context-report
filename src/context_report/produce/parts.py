@@ -9,7 +9,7 @@ from typing import Any
 
 from context_report.frontmatter import FrontmatterError, split, split_loosely
 from context_report.produce.discover import is_open_format, layout
-from context_report.produce.paths import file_inside, inside
+from context_report.produce.paths import file_inside, holds_something, inside
 
 SKILL, COMMAND, AGENT, RULE, REFERENCE, TEXT = (
     "skill",
@@ -117,7 +117,7 @@ def uncounted(subject: Path, subject_kind: str, target: str) -> list[str]:
     out.extend(
         f"{d}/, which {target} is not documented to load"
         for d in ("skills", "commands", "agents", "rules")
-        if d not in read and (Path(subject) / d).is_dir()
+        if d not in read and (Path(subject) / d).is_dir() and holds_something(Path(subject) / d)
     )
     return out
 
@@ -157,7 +157,7 @@ def split_text(kind: str, text: str, target: str) -> tuple[str, str]:
     if not field_text(meta, "description") and kind != AGENT:
         # Claude Code lists a skill with no description by its first line of text.
         meta = {**meta, "description": next((ln for ln in body.splitlines() if ln.strip()), "")}
-    hidden = str(meta.get("disable-model-invocation")).lower() in _YES
+    hidden = field_text(meta, "disable-model-invocation").lower() in _YES
     if target == "claude_code" and hidden:
         return "", body
     return "\n".join(filter(None, (field_text(meta, f) for f in _LISTED_FIELDS))), body

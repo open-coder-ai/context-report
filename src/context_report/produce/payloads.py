@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from importlib.resources import files
 from typing import Any
 
@@ -10,6 +11,7 @@ GENERIC = "generic"
 REFUSES = 2  #: the exit code by which a hook refuses an action, in all four agents
 
 
+@lru_cache(maxsize=1)
 def _table() -> dict[str, Any]:
     blob = files("context_report.data").joinpath("payloads-v0.1.json").read_text("utf-8")
     return json.loads(blob)["targets"]

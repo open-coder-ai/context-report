@@ -92,7 +92,9 @@ def test_a_hooks_file_may_hold_only_code_modules(tmp_path: Path) -> None:
 
 def test_folders_misplaced_beside_the_manifest_are_a_warning(tmp_path: Path) -> None:
     _plugin(tmp_path)
-    (tmp_path / ".claude-plugin" / "skills").mkdir()
+    (tmp_path / ".claude-plugin" / "skills" / "s").mkdir(parents=True)
+    assert _messages(tmp_path) == [], "an empty folder is not there: git does not keep it"
+    (tmp_path / ".claude-plugin" / "skills" / "s" / "SKILL.md").write_text("x")
     [(severity, message)] = _messages(tmp_path)
     assert severity == "warning"
     assert "only the manifest is read" in message

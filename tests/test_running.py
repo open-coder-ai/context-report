@@ -15,7 +15,8 @@ from context_report.cli import main
 from context_report.produce import payloads
 from context_report.produce.aggregate import aggregate_latency
 from context_report.produce.discover import Hook
-from context_report.produce.run import RUNNER_VARIABLES, produce_statement
+from context_report.produce.run import produce_statement
+from context_report.produce.workdir import RUNNER_VARIABLES
 
 ROOT = "${CLAUDE_PLUGIN_ROOT}"
 

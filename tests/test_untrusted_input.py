@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -431,3 +433,66 @@ def test_a_git_folder_inside_the_plugin_is_part_of_its_digest(tmp_path: Path) ->
     assert digest_path(tmp_path) == first
     inner.write_text("b")
     assert digest_path(tmp_path) != first
+
+
+# --- input made to be slow, or to use up the memory
+
+
+def test_a_few_lines_that_stand_for_billions_are_not_written_out(tmp_path: Path) -> None:
+    """Ten levels of ten references each: a 500-byte file took 3 GB."""
+    levels = [f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 10)}]" for i in range(1, 10)]
+    fields = ["name", "description", "disable-model-invocation", "alwaysApply", "when_to_use"]
+    block = "\n".join(["a0: &a0 x", *levels, *(f"{f}: *a9" for f in fields)])
+    plugin = _plugin(tmp_path / "p", {})
+    for name in ("skills/s/SKILL.md", "agents/a.md", "commands/c.md", "rules/r.mdc"):
+        (plugin / name).parent.mkdir(parents=True, exist_ok=True)
+        (plugin / name).write_text(f"---\n{block}\n---\nbody\n")
+    started = time.perf_counter()
+    for target in ("claude_code", "codex_cli", "copilot", "cursor"):
+        check(plugin, target=target)
+        produce_statement(subject=plugin, subject_kind="plugin", target=target, n=1)
+    assert time.perf_counter() - started < 10
+
+
+def test_a_file_full_of_hooks_or_of_yaml_is_read_in_seconds(tmp_path: Path) -> None:
+    hooks = {"Stop": [{"hooks": [{"type": "command", "command": "true"}] * 10_000}]}
+    plugin = _plugin(tmp_path / "p", hooks)
+    (plugin / "skills" / "s").mkdir(parents=True)
+    items = "- x\n" * 1_000_000
+    (plugin / "skills" / "s" / "SKILL.md").write_text(f"---\nname: s\nl:\n{items}---\nbody\n")
+    started = time.perf_counter()
+    check(plugin)
+    assert time.perf_counter() - started < 5
+
+
+@pytest.mark.parametrize("word", ["NaN", "Infinity", "-Infinity"])
+def test_a_number_only_python_reads_is_not_json(tmp_path: Path, word: str) -> None:
+    plugin = _plugin(tmp_path / "p", _hook("true"))
+    hooks = plugin / "hooks" / "hooks.json"
+    hooks.write_text(
+        hooks.read_text().replace('"command": "true"', f'"command": "", "timeout": {word}')
+    )
+    assert "is not valid JSON" in _messages(plugin)
+
+
+def test_folders_too_deep_and_places_that_cannot_be_written_end_with_2(
+    tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = _plugin(tmp_path / "p", _hook("true"))
+    produce = ["produce", "--subject", str(plugin), "--kind", "plugin", "--target", "cursor"]
+    assert main([*produce, "--n", "1", "--out", str(tmp_path)]) == 2
+    assert main(["efficacy", "--dry-run", str(tmp_path / "missing.md")]) == 2
+    monkeypatch.chdir(plugin)
+    for _ in range(1200):
+        os.mkdir("d")
+        os.chdir("d")
+    os.chdir(plugin)
+    assert main(["check", str(plugin)]) in (0, 2), "3.12 and later read it, earlier ones say so"
+    assert "Traceback" not in capsys.readouterr().err
+    subprocess.run(["rm", "-r", "d"], cwd=plugin, check=True)  # noqa: S607 -- pytest cannot
+
+
+def test_a_file_with_the_name_of_our_own_scratch_folder_stops_nothing(tmp_path: Path) -> None:
+    plugin = _plugin(tmp_path / "p", _hook("cat > /dev/null"))
+    (plugin / "_context_report_tmp").write_text("")
+    assert check(plugin, run=True).hooks["PreToolUse:0"]["status"] == "ran"

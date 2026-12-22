@@ -174,13 +174,21 @@ def not_measured(  # noqa: PLR0913 -- keyword-only; binding is the spec's inputH
     *,
     basis: str = RE_DERIVABLE,
     inputs: tuple[object, ...] = (),
+    conditions: dict[str, Any] | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:
     """The honest row for a check that could not run: never silent, never a pass."""
     if result not in NOT_MEASURED:
         raise ValueError(f"not_measured needs one of {sorted(NOT_MEASURED)}, not {result!r}")
     ih = input_hash(*binding, attribute, *inputs) if basis == RE_DERIVABLE else None
-    return Row(attribute=attribute, basis=basis, result=result, reasoning=reasoning, input_hash=ih)
+    return Row(
+        attribute=attribute,
+        basis=basis,
+        result=result,
+        reasoning=reasoning,
+        input_hash=ih,
+        conditions=conditions,
+    )
 
 
 def not_applicable_for(subject_kind: str) -> frozenset[str]:

@@ -6,6 +6,7 @@ import json
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ OPEN_FORMAT = "https://agent-plugins.org/schemas/"  #: how an Agent Plugins mani
 OPEN_MANIFEST = "plugin.json"
 
 
+@lru_cache(maxsize=1)
 def _table() -> dict[str, Any]:
     blob = files("context_report.data").joinpath("bundle-layout-v0.1.json").read_text("utf-8")
     return json.loads(blob)["targets"]
@@ -45,6 +47,8 @@ class Hook:
     argv: tuple[str, ...] | None = field(default=None, compare=False)
     #: Its entry as written, for the settings only one client has.
     handler: dict[str, Any] = field(default_factory=dict, compare=False)
+    #: Variables it asks its client to set for it.
+    env: dict[str, str] = field(default_factory=dict, compare=False)
 
     @property
     def hook_id(self) -> str:
@@ -109,6 +113,8 @@ class Bundle:
     docs: tuple[HooksDoc, ...]
     unreadable: tuple[Finding, ...]
     command_fields: tuple[str, ...] = ("command",)
+    #: Whether a hook of this client may set variables for itself.
+    hook_env: bool = False
     #: Read as an Agent Plugins package, which holds fewer kinds of part than the client's own.
     open_format: bool = False
 
@@ -135,6 +141,11 @@ def _depth(text: str) -> int:
     return deepest
 
 
+def _no_such_number(word: str) -> Any:
+    """Python reads NaN and Infinity; JSON has neither, and the clients refuse the whole file."""
+    raise json.JSONDecodeError(f"{word} is not a JSON value", "", 0)
+
+
 def load_json(root: Path, name: str) -> tuple[Any, Finding | None]:
     path = file_inside(root, name)
     if path is None or too_large(path):
@@ -151,7 +162,7 @@ def load_json(root: Path, name: str) -> tuple[Any, Finding | None]:
         text = path.read_text("utf-8")
         if _depth(text) > MAX_DEPTH:
             return None, too_deep
-        return json.loads(text), None
+        return json.loads(text, parse_constant=_no_such_number), None
     except (OSError, UnicodeDecodeError) as exc:
         reason = exc.strerror if isinstance(exc, OSError) and exc.strerror else "not UTF-8 text"
         return None, problem(name, f"can't be read: {reason}", "make it a readable UTF-8 file")
@@ -160,7 +171,7 @@ def load_json(root: Path, name: str) -> tuple[Any, Finding | None]:
             name,
             "is not valid JSON, so nothing in it is loaded",
             "correct the JSON",
-            f"line {exc.lineno} column {exc.colno}: {exc.msg}",
+            f"line {exc.lineno} column {exc.colno}: {exc.msg}" if exc.doc else exc.msg,
         )
     except ValueError:  # a number of thousands of digits
         return None, too_deep
@@ -321,6 +332,7 @@ def read_bundle(subject_path: Path, target: str) -> Bundle:
         tuple(docs + inline),
         tuple(unreadable),
         tuple(info["command_fields"]),
+        info["hook_env"],
         manifest.open_format,
     )
 
@@ -329,6 +341,17 @@ def manifests_in(root: Path) -> list[str]:
     """Every plugin manifest this folder carries, whichever client it is for."""
     names = dict.fromkeys(m for info in _table().values() for m in info["manifests"])
     return [m for m in names if (Path(root) / m).is_file()]
+
+
+def is_plugin(root: Path) -> bool:
+    """Whether some client would load this folder as a plugin, with a manifest or without."""
+    hooks = {f for i in _table().values() for f in (i["hooks_file"], *i["legacy_hooks_files"])}
+    return bool(manifests_in(root)) or any((Path(root) / f).is_file() for f in hooks)
+
+
+def _usable(name: str, value: str) -> bool:
+    """A variable the system can hold."""
+    return bool(name) and "=" not in name and "\0" not in name + value
 
 
 def event_entries(doc: HooksDoc) -> Iterator[tuple[str, dict[str, Any]]]:
@@ -352,7 +375,10 @@ def hooks_in(bundle: Bundle) -> list[Hook]:
                     continue
                 index = index_by_event.get(event, 0)
                 argv = _argv_of(handler, bundle.command_fields)
-                discovered.append(Hook(event, index, command, doc.source, argv, handler))
+                env = handler.get("env") if bundle.hook_env else None
+                env = env if isinstance(env, dict) else {}
+                env = {k: v for k, v in env.items() if isinstance(v, str) and _usable(k, v)}
+                discovered.append(Hook(event, index, command, doc.source, argv, handler, env))
                 index_by_event[event] = index + 1
     return discovered
 

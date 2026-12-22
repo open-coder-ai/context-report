@@ -194,12 +194,16 @@ def main(argv: list[str] | None = None) -> int:
         "ingest-eval": run_ingest_eval,
         "judge": run_judge,
         "compare": run_compare,
+        "verify": _run_verify,
     }
-    if args.command in dispatch:
+    try:
         return dispatch[args.command](args)
-    if args.command != "verify":
-        return 2
-    return _run_verify(args)
+    except RecursionError:
+        problem = "the folders are nested too deep to read"
+    except OSError as exc:
+        problem = str(exc)
+    print(f"error: {printable(problem)}", file=sys.stderr)  # noqa: T201
+    return 2
 
 
 def _run_verify(args: argparse.Namespace) -> int:

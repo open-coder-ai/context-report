@@ -15,7 +15,7 @@ from pathlib import Path
 
 from context_report.produce.discover import Hook, layout, starts_in_plugin
 from context_report.produce.findings import Finding, problem
-from context_report.produce.paths import file_inside, inside, why_not
+from context_report.produce.paths import file_inside, holds_something, inside, why_not
 
 STARTS, BROKEN, UNKNOWN = "starts", "broken", "unknown"
 
@@ -108,8 +108,11 @@ def _script_argument(args: list[str]) -> str | None:
     return rest[0]
 
 
-def _not_runnable(script: Path, name: str) -> tuple[str, str] | None:
-    """Why the system would refuse to start this file directly, and the fix; None if it starts."""
+def _not_runnable(script: Path, name: str, *, by_shell: bool) -> tuple[str, str] | None:
+    """Why the system would refuse to start this file directly, and the fix; None if it starts.
+
+    A shell runs a file without a `#!` line itself; started directly, nothing does.
+    """
     if os.name != "nt" and not script.stat().st_mode & _EXEC_BITS:
         return (
             f"{name} has no execute permission",
@@ -117,11 +120,16 @@ def _not_runnable(script: Path, name: str) -> tuple[str, str] | None:
             "or name an interpreter in the command",
         )
     with script.open("rb") as f:
-        first = f.readline(256)
+        first = f.read(256).split(b"\n")[0] + b"\n"
     if first.startswith(b"#!") and first.endswith(b"\r\n"):
         return (
             f"{name} has Windows line endings, so its `#!` line names no program",
             "save the script with LF line endings",
+        )
+    if not by_shell and not first.startswith(b"#!") and b"\0" not in first:
+        return (
+            f"{name} has no `#!` line, so the system does not know what runs it",
+            "start the script with one, such as `#!/bin/sh`",
         )
     return None
 
@@ -145,16 +153,21 @@ def _with_known_suffix(script: Path, interpreter: str) -> bool:
 
 def _in_plugin(hook: Hook, subject: Path, relative: str, interpreter: str | None) -> Resolution:
     """A script named through the plugin's own root variable, run directly or by `interpreter`."""
+    if "$" in relative:
+        return _unknown(f"`{relative}` depends on a variable this check does not know")
     script = inside(subject, relative)
     name = script.relative_to(subject.resolve()).as_posix() if script else relative
     if script is None:
         fault = (f"its script {why_not(subject, relative)}", "put the script in the plugin")
-    elif not script.exists() and not (interpreter and _with_known_suffix(script, interpreter)):
+    elif not holds_something(script) and not (
+        interpreter and _with_known_suffix(script, interpreter)
+    ):
         fault = (f"{name} does not exist", "add the script or correct its path")
     elif script.is_dir() and not (interpreter and _is_program_folder(script, interpreter)):
         fault = (f"{name} is a folder, not a script", "name the script itself")
     else:
-        fault = None if interpreter else _not_runnable(script, name)
+        by_shell = hook.argv is None
+        fault = None if interpreter else _not_runnable(script, name, by_shell=by_shell)
     return _broken(hook, *fault) if fault else Resolution(STARTS, f"{name} is in the plugin")
 
 
@@ -211,9 +224,20 @@ def splits_on_a_space(hook: Hook, target: str) -> bool:
     return bool(names and re.search(rf"\$(?:\{{(?:{names})\}}|(?:{names})(?![A-Za-z0-9_]))", bare))
 
 
-def resolve(hook: Hook, subject: Path, target: str) -> Resolution:
+def resolve(  # noqa: PLR0911 -- one return per kind of command
+    hook: Hook, subject: Path, target: str
+) -> Resolution:
     """Whether `hook` can start from any folder, as far as the plugin's own files can tell."""
     info = layout(target) or {}
+    setting = "${" + str(info.get("user_settings")) + "."
+    if setting in hook.command:
+        if hook.argv is None:
+            return _broken(
+                hook,
+                f"{target} refuses a shell command that holds a user setting (`{setting}...}}`)",
+                "give the program in `command` and the setting in `args`",
+            )
+        return _unknown("it needs a setting that the user gives")
     if len(hook.command) > _LONGEST_COMMAND:
         return _unknown("its command is too long to judge by reading")
     if _is_compound(hook):

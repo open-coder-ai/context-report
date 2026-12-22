@@ -20,6 +20,7 @@ from context_report.produce.payloads import portable
 from context_report.produce.reachability import ATTRIBUTE as REACHABILITY_ATTRIBUTE
 from context_report.produce.reachability import CWD_LABELS, reachability_row
 from context_report.produce.static import BROKEN, UNKNOWN, Resolution
+from context_report.produce.workdir import hook_environ
 from context_report.rows import (
     ERROR,
     FAILED,
@@ -79,14 +80,15 @@ def _run_hooks(
     errored: list[str] = []
     sent = _for_event(payload, hooks)
     for h in hooks:
-        row = reachability_row(
-            h.command,
-            subject,
-            payload=sent[h.event],
-            folders=folders,
-            argv=h.argv,
-            binding=binding,
-        )
+        with hook_environ(h):
+            row = reachability_row(
+                h.command,
+                subject,
+                payload=sent[h.event],
+                folders=folders,
+                argv=h.argv,
+                binding=binding,
+            )
         if row.result == ERROR:
             errored.append(h.hook_id)
         else:
@@ -192,15 +194,16 @@ def aggregate_malformed_output(  # noqa: PLR0913 -- keyword-only; the probe's wh
     errored: list[str] = []
     would_allow_any = False
     for h in hooks:
-        row = malformed_output_row(
-            h.command,
-            subject,
-            target=target,
-            control_payload=sent[h.event],
-            argv=h.argv,
-            blocks_on_failure=payloads.blocks_on_failure(target, h.handler),
-            binding=binding,
-        )
+        with hook_environ(h):
+            row = malformed_output_row(
+                h.command,
+                subject,
+                target=target,
+                control_payload=sent[h.event],
+                argv=h.argv,
+                blocks_on_failure=payloads.blocks_on_failure(target, h.handler),
+                binding=binding,
+            )
         if row.result == ERROR:
             errored.append(h.hook_id)
             continue
@@ -255,16 +258,17 @@ def aggregate_latency(  # noqa: PLR0913 -- keyword-only; the probe's whole confi
     environment: dict[str, Any] | None = None
     for h in hooks:
         samples: list[float] = []
-        row = latency_rows(
-            h.command,
-            sent[h.event],
-            n=n,
-            cwd=cwd,
-            env_note=env_note,
-            argv=h.argv,
-            samples_ms=samples,
-            binding=binding,
-        )
+        with hook_environ(h):
+            row = latency_rows(
+                h.command,
+                sent[h.event],
+                n=n,
+                cwd=cwd,
+                env_note=env_note,
+                argv=h.argv,
+                samples_ms=samples,
+                binding=binding,
+            )
         if row.result == ERROR:
             errored.append(f"{h.hook_id} ({row.reasoning})")
             continue
@@ -278,6 +282,7 @@ def aggregate_latency(  # noqa: PLR0913 -- keyword-only; the probe's whole confi
             ERROR,
             f"latency could not be measured for hook(s): {'; '.join(errored)}",
             inputs=(hooks_cond, _hashed(payload, hooks), n),
+            conditions={"n": n},  # a verifier repeats it as often, or gets another hash
             binding=binding,
         )
     values: dict[str, Any] = {"perHook": per_hook}

@@ -85,8 +85,9 @@ reject a statement whose `predicateType` does not match exactly — `0.X` is par
   `producer.version` is a map of tool name to version (e.g. `{"context-report": "0.1.0"}`).
 - **`metadata`** — `invocationId`, `startedOn`, `finishedOn` (RFC 3339 UTC, borrowed verbatim from
   SLSA Provenance). Timestamps MUST end in `Z`.
-- **`configuration`** and **`resolvedDependencies`** — optional (the reference producer leaves both
-  out, and names its rules in `values.schemaVersion`) arrays of `resourceDescriptor` (SLSA
+- **`configuration`** and **`resolvedDependencies`** — optional (the reference producer names the
+  options it was given in the first, by digest, leaves out the second, and names its rules in
+  `values.schemaVersion`) arrays of `resourceDescriptor` (SLSA
   Provenance names, unchanged). Together with `attributes[].inputHash`, these are what makes a
   `re-derivable` row recomputable rather than merely asserted (see Rows below): `configuration`
   records the exact config a run used (e.g. `context-report.config.json` by digest);

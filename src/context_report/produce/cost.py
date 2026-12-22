@@ -26,7 +26,11 @@ from context_report.rows import (
     not_measured,
 )
 
-TOKEN_RE = re.compile(r"\w+|[^\w\s]")
+#: Letters and digits by fixed ranges, not `\w`: that follows the interpreter's Unicode version, and
+#: a row must come out the same on each. Scripts written without spaces count one token a character.
+_WORD = "0-9A-Za-z_\u00aa-\u02ff\u0370-\u1fff"
+TOKEN_RE = re.compile(rf"[{_WORD}]+|[^{_WORD}\s]")
+METHOD = "approx-regex-v2"
 #: Which part of the context the headline number counts.
 SURFACE = "always-on"
 
@@ -53,6 +57,7 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
     env_note: dict | None = None,
     argv: tuple[str, ...] | None = None,
     samples_ms: list[float] | None = None,
+    named: str | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:
     """Run `command` n times, feeding it `payload` on stdin, and time each run in milliseconds.
@@ -68,6 +73,7 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
     as `samples_ms` is filled with every run's own time.
     """
     stdin_blob = json.dumps(payload)
+    named = named or command  # how the row writes it, without this machine's folders
     samples_ms = [] if samples_ms is None else samples_ms
     exit_codes: list[int] = []
     for _ in range(n):
@@ -79,7 +85,8 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
                 "cost.latency_ms",
                 ERROR,
                 reasoning=f"the command {why_it_failed(exc)}",
-                inputs=(command, portable(payload), n),
+                inputs=(named, portable(payload), n),
+                conditions={"n": n},
                 binding=binding,
             )
         samples_ms.append((time.perf_counter() - started) * 1000)
@@ -97,7 +104,8 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
             "cost.latency_ms",
             ERROR,
             reasoning=f"command never started: {detail} on all {n} runs; nothing to time",
-            inputs=(command, portable(payload), n),
+            inputs=(named, portable(payload), n),
+            conditions={"n": n},
             binding=binding,
         )
 
@@ -114,7 +122,7 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
             if never_succeeded
             else None
         ),
-        input_hash=input_hash(*binding, "cost.latency_ms", command, portable(payload), n),
+        input_hash=input_hash(*binding, "cost.latency_ms", named, portable(payload), n),
         environment_sensitive=True,
         environment={
             "platform": platform.platform(),
@@ -129,7 +137,7 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
 
 
 def count_tokens(text: str) -> int:
-    """`approx-regex-v1`: each run of word characters is one token, and so is each other mark."""
+    """`approx-regex-v2`: each run of word characters is one token, and so is each other mark."""
     return sum(1 for _ in TOKEN_RE.finditer(text))
 
 
@@ -138,7 +146,7 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
     *,
     root: Path | None = None,
     target: str = "claude_code",
-    method: str = "approx-regex-v1",
+    method: str = METHOD,
     left_out: list[str] | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:

@@ -1,5 +1,5 @@
 {
-  "_comment": "Per-target plugin bundle layout: which files the client reads from a plugin, and how it starts the plugin's hooks. Facts, not behaviour, each from the vendor's own documentation in `source`, read 2026-12-22; `basis` is that kind of evidence, not a live measurement. `hooks_file` is the default hooks file; `legacy_hooks_files` are tried in order when it is absent. `manifests` are looked for in order and the first present is read; `manifest_required` is true where the vendor says a plugin must have one. Its `hooks` field may name files or hold hooks inline, and `manifest_hooks` says whether that adds to the default file or replaces it. `dot_slash` is true where a path in the manifest must start with `./`. `open_format` is how the client reads a root `plugin.json` in the Agent Plugins format, null where it does not: `first` when it goes before the client's own manifests, `extension` the key under `extensions` that holds this client's settings, `hooks` whether hooks are loaded at all, `parts` the only parts it may hold (null: no limit is documented). `root_vars` are the variables naming the plugin's folder, `root_var` first; `data_vars` name its writable data folder and `project_vars` the user's project. `command_fields` are where a handler keeps its shell command. `hook_folder` is the folder a hook starts in: `session` (wherever the session is) or `plugin` (the plugin's own), except for the events in `hook_folder_session_events`; it is null where the vendor does not say. `parts` lists the folders whose Markdown reaches the model's context, whether a path declared in the manifest adds to them or replaces them, and with `declared_files_only` that such a path may not be a folder. `mcp_files` are the default MCP server lists. `marketplaces` are the files that list a repository's plugins, and `bare_sources` is true where an entry may name its folder without `./`.",
+  "_comment": "Per-target plugin bundle layout: which files the client reads from a plugin, and how it starts the plugin's hooks. Facts, not behaviour, each from the vendor's own documentation in `source`, read 2026-12-22; `basis` is that kind of evidence, not a live measurement. `hooks_file` is the default hooks file; `legacy_hooks_files` are tried in order when it is absent. `manifests` are looked for in order and the first present is read; `manifest_required` is true where the vendor says a plugin must have one. Its `hooks` field may name files or hold hooks inline, and `manifest_hooks` says whether that adds to the default file or replaces it. `dot_slash` is true where a path in the manifest must start with `./`. `open_format` is how the client reads a root `plugin.json` in the Agent Plugins format, null where it does not: `first` when it goes before the client's own manifests, `extension` the key under `extensions` that holds this client's settings, `hooks` whether hooks are loaded at all, `parts` the only parts it may hold (null: no limit is documented). `root_vars` are the variables naming the plugin's folder, `root_var` first; `data_vars` name its writable data folder and `project_vars` the user's project. `command_fields` are where a handler keeps its shell command. `hook_folder` is the folder a hook starts in: `session` (wherever the session is) or `plugin` (the plugin's own), except for the events in `hook_folder_session_events`; it is null where the vendor does not say. `parts` lists the folders whose Markdown reaches the model's context, whether a path declared in the manifest adds to them or replaces them, and with `declared_files_only` that such a path may not be a folder. `mcp_files` are the default MCP server lists. `marketplaces` are the files that list a repository's plugins, and `bare_sources` is true where an entry may name its folder without `./`. `hook_env` is true where a hook may set variables for itself with `env`. `user_settings` is the name under which a plugin's user settings are filled in as `${name.KEY}`; Claude Code does that in `args`, and refuses to run a shell command that holds one.",
   "targets": {
     "claude_code": {
       "hooks_file": "hooks/hooks.json",
@@ -55,7 +55,9 @@
       "marketplaces": [
         ".claude-plugin/marketplace.json"
       ],
-      "bare_sources": false
+      "bare_sources": false,
+      "hook_env": false,
+      "user_settings": "user_config"
     },
     "codex_cli": {
       "hooks_file": "hooks/hooks.json",
@@ -107,7 +109,9 @@
       "marketplaces": [
         ".agents/plugins/marketplace.json"
       ],
-      "bare_sources": false
+      "bare_sources": false,
+      "hook_env": false,
+      "user_settings": null
     },
     "copilot": {
       "hooks_file": "com.github.copilot/hooks/hooks.json",
@@ -188,7 +192,9 @@
         ".plugin/marketplace.json",
         ".github/plugin/marketplace.json"
       ],
-      "bare_sources": true
+      "bare_sources": true,
+      "hook_env": true,
+      "user_settings": null
     },
     "cursor": {
       "hooks_file": "hooks/hooks.json",
@@ -258,7 +264,9 @@
       "marketplaces": [
         ".cursor-plugin/marketplace.json"
       ],
-      "bare_sources": true
+      "bare_sources": true,
+      "hook_env": false,
+      "user_settings": null
     }
   }
 }

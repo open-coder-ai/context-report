@@ -32,6 +32,8 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
     noticed without running anything.
   - A folder is hashed with its files sorted by the bytes of their paths.
   - `cost.latency_ms` for several hooks is the distribution of each call's own sum, not a sum of percentiles.
+  - Context tokens are counted by `approx-regex-v2`: letters are fixed ranges, so the count no longer depends on
+    the Python version. Plain English text counts as before.
   - A report holds neither the folder it was made in nor the value of a variable, only its name.
 - `efficacy` ends with exit code 2 when no model is named.
 
@@ -44,6 +46,12 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   hooks on `preToolUse` are measured and sent their own fields, `SubagentStart` is known, and a refusal at the top
   level of the output counts.
 - A hook on an event that does not exist was counted as one that can start.
+- Whether a hook started is told from what the shell or interpreter itself says about that hook. A hook that prints
+  "not found" and refuses is no longer called broken, one that lacks a program later on has failed, and one a
+  shell cannot read is no longer said to have run.
+- `verify` accepts an honest report about a broken hook that was timed more than once.
+- Copilot hooks get the variables they set with `env`. Claude Code: a shell command that holds a user setting is a
+  problem, as is a script without a `#!` line that is started directly.
 - A missing script hidden by `|| true` is found, and `bun run FILE` and `deno run FILE` are judged.
 - Hooks are given the folders their agent gives them, such as `CLAUDE_PLUGIN_DATA`.
 - Text in frontmatter that the agents accept, such as `argument-hint: [a] [b]`, is no longer a warning.
@@ -51,10 +59,11 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
 ### Security
 
-Found by five independent reviews of 0.2.0 and of this version before its release:
+Found by six independent reviews of 0.2.0 and of this version before its release:
 
 - `verify` accepted a false report that asked for more than 1,000 runs, held a row twice, named a second subject,
-  or called a plugin a hook. Each is now refused.
+  or called a plugin a hook, a skill or anything else. Each is now refused.
+- A small file whose YAML stands for billions of items could use up the memory of whoever checked it.
 - A name in a report could write lines of its own into the output of `verify`.
 - A path in a plugin could end a check with an error that a GitHub runner obeys as a command.
 - Hooks run by `check` or `verify` no longer see the files and variables by which a step changes later steps.

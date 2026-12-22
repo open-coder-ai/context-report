@@ -6,6 +6,7 @@ import difflib
 import json
 import re
 from datetime import date, datetime, timezone
+from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,7 @@ from context_report.produce.parts import (
 from context_report.produce.paths import (
     TOO_LARGE,
     file_inside,
+    holds_something,
     inside,
     links_leaving,
     too_large,
@@ -61,6 +63,7 @@ _LONGEST_NAME = 64
 _PLUGIN_FOLDERS = ("skills", "commands", "agents", "hooks")
 
 
+@lru_cache(maxsize=1)
 def _rules() -> dict[str, Any]:
     blob = files("context_report.data").joinpath("bundle-rules-v0.1.json").read_text("utf-8")
     return json.loads(blob)
@@ -114,7 +117,7 @@ def _manifest_findings(root: Path, bundle: Bundle, target: str, *, listed: bool)
                 f"move it to {d}/ at the top of the plugin",
             )
             for d in _PLUGIN_FOLDERS
-            if (root / folder / d).is_dir()
+            if (root / folder / d).is_dir() and holds_something(root / folder / d)
         )
     return out
 
@@ -295,13 +298,14 @@ def _declared_part_findings(root: Path, bundle: Bundle, target: str) -> list[Fin
                 path is not None and info["dot_slash"] and item != "." and not item.startswith("./")
             ):
                 out.append(no_dot_slash(source, field, item))
-            elif path is None or not path.exists():
+            elif path is None or not holds_something(path):
                 fault = f"which {why_not(root, item)}"
             elif where.get("declared_files_only") and path.is_dir():
                 fault = "which is a folder; only files are accepted here"
             if fault:
                 text = f"`{field}` names {json.dumps(item)[:200]}, {fault}, so it is not loaded"
-                fix = "list the files themselves" if path and path.is_dir() else "correct the path"
+                is_folder = path is not None and path.is_dir() and holds_something(path)
+                fix = "list the files themselves" if is_folder else "correct the path"
                 out.append(problem(source, text, fix))
     return out
 

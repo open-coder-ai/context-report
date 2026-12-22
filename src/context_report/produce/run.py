@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import dataclasses
 import hashlib
 import json
-import os
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +17,7 @@ from context_report.produce.cost import context_tokens_row, latency_rows
 from context_report.produce.fault import client_dependent_rows, malformed_output_row
 from context_report.produce.parts import parts_of, uncounted
 from context_report.produce.reachability import reachability_row, start_folders
-from context_report.produce.workdir import workdir
+from context_report.produce.workdir import NO_BYTECODE, scoped_environ, workdir
 from context_report.rows import (
     ATTRIBUTES,
     CLAIMED,
@@ -53,49 +50,6 @@ EXEC_ATTRIBUTES = (
     "fault.timeout",
 )
 _ORDER = {name: i for i, name in enumerate(ATTRIBUTES)}
-
-
-# A Python hook that imports a sibling module makes CPython write __pycache__ into the plugin on
-# first run, which changes the subject digest mid-measurement (seen on agentforce-adlc). The
-# client does not set this, so it is recorded on every row that ran under it.
-NO_BYTECODE = {"PYTHONDONTWRITEBYTECODE": "1"}
-
-#: What a CI runner hands to its own steps: files that change later steps, and its tokens. A hook
-#: does not see them unless they are given with --env. This keeps an honest hook from tripping over
-#: them; it does not hold back one that goes looking.
-RUNNER_VARIABLES = (
-    "GITHUB_ENV",
-    "GITHUB_PATH",
-    "GITHUB_OUTPUT",
-    "GITHUB_STEP_SUMMARY",
-    "GITHUB_STATE",
-    "GITHUB_TOKEN",
-    "GH_TOKEN",
-    "ACTIONS_RUNTIME_TOKEN",
-    "ACTIONS_RUNTIME_URL",
-    "ACTIONS_RESULTS_URL",
-    "ACTIONS_CACHE_URL",
-    "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
-    "ACTIONS_ID_TOKEN_REQUEST_URL",
-)
-
-
-@contextlib.contextmanager
-def scoped_environ(env: dict[str, str]) -> Iterator[None]:
-    """Set variables for the producers' subprocesses, then restore -- never leak between runs."""
-    env = {**NO_BYTECODE, **env}
-    saved = {k: os.environ.get(k) for k in {*env, *RUNNER_VARIABLES}}
-    for name in RUNNER_VARIABLES:
-        os.environ.pop(name, None)
-    os.environ.update(env)
-    try:
-        yield
-    finally:
-        for k, v in saved.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
 
 
 def _recorded(given: dict[str, str]) -> dict[str, str]:
@@ -252,20 +206,40 @@ def _command_exec_rows(  # noqa: PLR0913 -- the hook's whole measurement configu
     n: int,
     binding: tuple[object, ...],
 ) -> list[Row]:
-    """The six executable rows for one hook command the caller named."""
-    payload, provenance = payloads.pre_tool_payload(target, "true", cwd=str(subject))
+    """The six executable rows for one hook command the caller named.
+
+    It runs in a copy, so the command's own mention of the subject is pointed there; the rows write
+    `<subject>` for it. It gets no variable a plugin would: a command that needs one starts only if
+    the caller gave it with `--env`.
+    """
+    if not subject.is_dir():
+        raise ValueError("--hook-command needs a folder as --subject: the one its script is in")
     recorded = _recorded(env)
-    with scoped_environ(env):  # subprocesses inherit this; its names are recorded on each row
-        reach = reachability_row(hook_command, subject, payload=payload, binding=binding)
+    with workdir(subject, target) as work, scoped_environ(env):
+        command, named = hook_command, hook_command
+        for own in dict.fromkeys((str(subject.absolute()), str(subject.resolve()), str(subject))):
+            if len(own) > 1 and own != subject.name:
+                command = command.replace(own, str(work.plugin))
+                named = named.replace(own, "<subject>")
+        payload, provenance = payloads.pre_tool_payload(target, "true", cwd=str(work.plugin))
+        reach = reachability_row(
+            command, work.plugin, payload=payload, named=named, binding=binding
+        )
         malformed = malformed_output_row(
-            hook_command, subject, target=target, control_payload=payload, binding=binding
+            command,
+            work.plugin,
+            target=target,
+            control_payload=payload,
+            named=named,
+            binding=binding,
         )
         latency = latency_rows(
-            hook_command,
+            command,
             payload,
             n=n,
-            cwd=str(subject),
+            cwd=str(work.plugin),
             env_note={"env": recorded},
+            named=named,
             binding=binding,
         )
     return [
@@ -406,7 +380,7 @@ def produce_statement(  # noqa: PLR0913 -- keyword-only; these are the CLI's fla
         }
     ]
     stmt = statement(
-        subject_name=subject.name,
+        subject_name=subject.resolve().name,
         subject_sha256=digest_before,
         subject_kind=subject_kind,
         target=Target(target, client_version),

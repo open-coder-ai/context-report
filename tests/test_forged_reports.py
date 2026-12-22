@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import copy
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from context_report.cli import main
+from context_report.produce.cost import count_tokens
 from context_report.produce.run import produce_statement
 from context_report.recompute import MAX_SAMPLES
-from context_report.statement import digest_path
+from context_report.statement import SUBJECT_KINDS, digest_path
 from context_report.verify import verify_statement
 
 ROOT = "${CLAUDE_PLUGIN_ROOT}"
@@ -77,13 +79,21 @@ def test_asking_for_too_many_runs_is_refused_even_in_a_true_report(
     assert _verify(stmt, plugin, "--run-hooks") == 1
 
 
-def test_a_plugin_cannot_be_reported_as_something_nobody_can_check(tmp_path: Path, capsys) -> None:
+@pytest.mark.parametrize("manifest", [True, False])
+@pytest.mark.parametrize("kind", sorted(set(SUBJECT_KINDS) - {"plugin"}))
+def test_a_plugin_cannot_be_reported_as_something_nobody_can_check(
+    tmp_path: Path, capsys, kind: str, manifest: object
+) -> None:
     plugin = _plugin(tmp_path / "p", f'"{ROOT}/gone.sh"')
-    stmt = _produce(plugin, "hook", hook_command="true")
-    assert _row(stmt, "reachability")["result"] == "PASSED"
+    (plugin / "SKILL.md").write_text("---\nname: s\ndescription: Does it.\n---\nx\n")
+    if not manifest:
+        (plugin / ".claude-plugin" / "plugin.json").unlink()
+    stmt = _produce(plugin, kind, hook_command="true" if kind == "hook" else None)
+    assert _row(stmt, "reachability")["result"] != "FAILED", "the lie: this hook cannot start"
     for flags in ((), ("--run-hooks",)):
         assert _verify(stmt, plugin, *flags) == 1
-        assert "the artifact is a plugin, but the report calls it a hook" in capsys.readouterr().out
+        said = capsys.readouterr().out
+        assert f"the artifact is a plugin, but the report calls it a {kind}" in said
 
 
 def test_a_missing_script_shows_without_running_anything(tmp_path: Path) -> None:
@@ -170,3 +180,49 @@ def test_the_digest_is_what_a_shell_computes(tmp_path: Path) -> None:
         for name in ("a-b", "a/b")
     )
     assert digest_path(tmp_path) == hashlib.sha256(lines.encode()).hexdigest()
+
+
+@pytest.mark.parametrize("n", [1, 2, 20])
+@pytest.mark.parametrize("script", [None, "exit 1\n", "cat > /dev/null\n"])
+def test_an_honest_report_passes_however_bad_its_news(
+    tmp_path: Path, n: int, script: str | None
+) -> None:
+    """A report on a broken hook was refused unless its hooks had been timed exactly once."""
+    plugin = _plugin(tmp_path / "p", f'"{ROOT}/h.sh"', script)
+    stmt = produce_statement(subject=plugin, subject_kind="plugin", target="claude_code", n=n)
+    assert _verify(stmt, plugin, "--run-hooks") == 0
+
+
+def test_an_honest_report_on_a_server_nobody_started_passes(tmp_path: Path) -> None:
+    server = tmp_path / "server"
+    server.mkdir()
+    (server / "server.py").write_text("0\n")
+    stmt = _produce(server, "mcp-server")
+    for flags in ((), ("--run-hooks",)):
+        assert _verify(stmt, server, *flags) == 0
+    _row(stmt, "reachability").update(result="PASSED")
+    assert _verify(stmt, server, "--run-hooks") == 1
+
+
+def test_a_report_holds_in_a_clone_too(tmp_path: Path) -> None:
+    """Git keeps no empty folder, and the digest does not see one: nor may a row."""
+    plugin = _plugin(tmp_path / "p", f'"{ROOT}/h.sh"', "cat > /dev/null\n")
+    manifest = '{"name": "p", "commands": "./extra", "agents": ["./more"]}'
+    (plugin / ".claude-plugin" / "plugin.json").write_text(manifest)
+    clone = tmp_path / "clone"
+    shutil.copytree(plugin, clone)
+    for folder in ("extra", "more", "skills/s", "rules", "a/b"):
+        (plugin / folder).mkdir(parents=True)
+    assert _verify(_produce(plugin), clone, "--run-hooks") == 0
+
+
+def test_the_report_names_the_folder_it_is_in(
+    sound: tuple[Path, dict], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(sound[0])
+    assert _produce(Path("."))["subject"][0]["name"] == "p"
+
+
+def test_letters_newer_than_an_interpreter_count_the_same_on_each() -> None:
+    assert count_tokens("caf\u00e9 na\u00efve \u0441\u043b\u043e\u0432\u043e, x_1") == 5
+    assert count_tokens("\U00011f04\U00011f05 \U0002ebf0") == 3, "added in Unicode 15"

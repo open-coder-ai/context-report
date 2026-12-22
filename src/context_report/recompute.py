@@ -6,9 +6,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from context_report.produce.discover import manifests_in
+from context_report.produce.discover import is_plugin
 from context_report.produce.run import EXEC_ATTRIBUTES, derived_rows
-from context_report.rows import ATTRIBUTES, RE_DERIVABLE
+from context_report.rows import ATTRIBUTES, NOT_APPLICABLE, RE_DERIVABLE
 from context_report.statement import digest_path
 from context_report.verify import Diff, recompute_rows
 
@@ -99,13 +99,17 @@ def recompute(
     for attribute in refused:
         derived.pop(attribute, None)
     not_recomputed: dict[str, str] = {}
-    if kind in ("hook", "mcp-server"):
-        why = "the command was given to `produce`, so only the report names it"
-        if manifests_in(subject):
-            why = f"the artifact is a plugin, but the report calls it a {kind}"
-        for attribute in EXEC_ATTRIBUTES:
+    said = {row["attribute"]: row.get("result") for row in reported}
+    disguised = kind != "plugin" and subject.is_dir() and is_plugin(subject)
+    for attribute in EXEC_ATTRIBUTES:
+        if disguised:
+            # Its hooks would go unmentioned: every kind but a plugin has none to report on.
             derived.pop(attribute, None)
-            (refused if run_hooks or manifests_in(subject) else not_recomputed)[attribute] = why
+            refused[attribute] = f"the artifact is a plugin, but the report calls it a {kind}"
+        elif kind in ("hook", "mcp-server") and said.get(attribute) != NOT_APPLICABLE:
+            derived.pop(attribute, None)
+            why = "the command was given to `produce`, so only the report names it"
+            (refused if run_hooks else not_recomputed)[attribute] = why
     for row in reported:
         attribute = row["attribute"]
         known = attribute in derived or attribute in not_recomputed or attribute in refused

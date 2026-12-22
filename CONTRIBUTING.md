@@ -228,10 +228,10 @@ file it lives in, so you can go straight there instead of hunting:
    measure interference." Extending chock's own shadowed-rule check, as the paper's method table
    (§4) describes, is the starting point.
 6. **A tokenizer that isn't an approximation.** `context_tokens_row()` in
-   `src/context_report/produce/cost.py` counts tokens with `approx-regex-v1` — a word/punctuation
+   `src/context_report/produce/cost.py` counts tokens with `approx-regex-v2` — a word/punctuation
    regex, not a provider's real tokenizer. The paper's own threats-to-validity section (§6) names
    the resulting error as unmeasured; wiring in a real tokenizer (behind a new `method` value, so
-   `approx-regex-v1` statements stay reproducible) would close that gap.
+   `approx-regex-v2` statements stay reproducible) would close that gap.
 7. **Implement `arms.mode: "leave-one-out"`.** `src/context_report/data/run-v0.1.schema.json`
    accepts the value, but `src/context_report/run/runner.py` (line 102) raises
    `RunError("arms.mode 'leave-one-out' is not implemented in v0.1; use 'isolated'")`.

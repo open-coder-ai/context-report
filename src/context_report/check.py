@@ -28,8 +28,9 @@ from context_report.produce.cost import context_tokens_row
 from context_report.produce.findings import PROBLEM, Checked, Finding, problem, warning
 from context_report.produce.parts import parts_of, uncounted
 from context_report.produce.reachability import HookError, run_attempts, start_folders
-from context_report.produce.run import parse_env, scoped_environ
-from context_report.produce.workdir import workdir
+from context_report.produce.run import parse_env
+from context_report.produce.started import is_misspelled
+from context_report.produce.workdir import hook_environ, scoped_environ, workdir
 from context_report.terminal import emit, printable
 
 _FOLDER = {
@@ -68,7 +69,10 @@ def _run_one(
     folders = start_folders(target, hook.event)
     label = f"{hook.event} hook {hook.index + 1}"
     try:
-        runs = run_attempts(hook.command, plugin, payload=payload, folders=folders, argv=hook.argv)
+        with hook_environ(hook):
+            runs = run_attempts(
+                hook.command, plugin, payload=payload, folders=folders, argv=hook.argv
+            )
     except HookError:
         why = "it did not finish in 10 seconds or could not be run"
         found = warning(hook.source, f"{label}: {why}", "run it by hand to see what it waits for")
@@ -80,9 +84,19 @@ def _run_one(
         detail = f"it does not start from {where}" + (f" ({said})" if said else "")
         var = (discover.layout(target) or {}).get("root_var", "PLUGIN_ROOT")
         fix = f"name its script through ${{{var}}} and check that the script is in the plugin"
+        if lost[0].missing and "/" not in lost[0].missing and len(lost) == len(folders):
+            fix = f"install `{lost[0].missing}`, or bring it with the plugin"
         found = problem(hook.source, f"{label} can't start: {detail}", fix)
         return {"status": static.BROKEN, "detail": detail}, found
-    failed = next((r for r in runs if r.exit_code not in (0, payloads.REFUSES)), None)
+    failed = next(
+        (
+            r
+            for r in runs
+            if r.exit_code not in (0, payloads.REFUSES)
+            or is_misspelled(r.exit_code, r.stderr, hook.command, hook.argv)
+        ),
+        None,
+    )
     if failed:
         said = _last_line(failed.stderr)
         detail = f"it started, then ended with exit code {failed.exit_code}" + f": {said}" * bool(
@@ -108,7 +122,12 @@ def _check_hooks(
             detail = f"`{h.event}` is not an event {target} is known to have"
             status = static.BROKEN if never else static.UNKNOWN
             statuses[h.hook_id] = {"status": status, "detail": detail}
-    unbroken = [h for h in hooks if statuses[h.hook_id]["status"] != static.BROKEN]
+    setting = "${" + str((discover.layout(target) or {}).get("user_settings")) + "."
+    unbroken = [
+        h
+        for h in hooks
+        if statuses[h.hook_id]["status"] != static.BROKEN and setting not in h.command
+    ]
     found: list[Finding] = []
     if run and unbroken:
         with workdir(plugin, target) as work, scoped_environ({**work.variables, **env}):

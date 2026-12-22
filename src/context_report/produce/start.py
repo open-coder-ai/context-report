@@ -11,6 +11,8 @@ import subprocess
 from pathlib import Path
 
 NOT_FOUND, NOT_EXECUTABLE = 127, 126
+#: Begins the error text when the system itself did not start the program: no process spoke.
+REFUSED_BY_SYSTEM = "not started: "
 _CLIENT_VARIABLE = re.compile(r"\$\{(\w*PLUGIN_ROOT|\w*PLUGIN_DATA|CLAUDE_PROJECT_DIR)\}")
 _GRACE_S = 5.0
 
@@ -68,11 +70,17 @@ def start_hook(
             start_new_session=True,
         )
     except FileNotFoundError as exc:
-        return subprocess.CompletedProcess(target, NOT_FOUND, "", f"{exc.filename}: not found")
+        return subprocess.CompletedProcess(
+            target, NOT_FOUND, "", f"{REFUSED_BY_SYSTEM}{exc.filename} not found"
+        )
     except ValueError:  # a NUL, or half a character: no program can be given either
-        return subprocess.CompletedProcess(target, NOT_EXECUTABLE, "", "not a usable command")
+        return subprocess.CompletedProcess(
+            target, NOT_EXECUTABLE, "", f"{REFUSED_BY_SYSTEM}not a usable command"
+        )
     except OSError as exc:  # no execute bit, or a file the system does not know how to run
-        return subprocess.CompletedProcess(target, NOT_EXECUTABLE, "", str(exc.strerror))
+        return subprocess.CompletedProcess(
+            target, NOT_EXECUTABLE, "", f"{REFUSED_BY_SYSTEM}{exc.strerror}"
+        )
     try:
         out, err = proc.communicate(stdin.encode("utf-8", "replace"), timeout=timeout)
     except subprocess.TimeoutExpired:

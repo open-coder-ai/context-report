@@ -87,6 +87,7 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
     control_payload: dict | None = None,
     argv: tuple[str, ...] | None = None,
     blocks_on_failure: bool = False,
+    named: str | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:
     """Run the guard against malformed stdin -- measurable without a client.
@@ -97,6 +98,7 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
     exit 0 there is expected and is not itself evidence of an early exit.
     """
     artifact_root = Path(artifact_root)
+    named = named or command  # how the row writes it, without this machine's folders
     values: dict[str, dict[str, object]] = {}
     cases = malformed_cases(control_payload)
     for case, stdin_text in cases.items():
@@ -107,7 +109,7 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
                 MALFORMED_OUTPUT_ATTRIBUTE,
                 ERROR,
                 f"case {case!r}: the command {why_it_failed(exc)}",
-                inputs=(command, hashed_cases(control_payload), target),
+                inputs=(named, hashed_cases(control_payload), target),
                 binding=binding,
             )
         stderr = proc.stderr or ""
@@ -127,9 +129,9 @@ def malformed_output_row(  # noqa: PLR0913 -- keyword-only; the probe's whole co
         basis=RE_DERIVABLE,
         result=PASSED,
         input_hash=input_hash(
-            *binding, MALFORMED_OUTPUT_ATTRIBUTE, command, hashed_cases(control_payload), target
+            *binding, MALFORMED_OUTPUT_ATTRIBUTE, named, hashed_cases(control_payload), target
         ),
-        conditions={"cwd": "root", "command": command, "cases": list(cases), "target": target},
+        conditions={"cwd": "root", "command": named, "cases": list(cases), "target": target},
         values=values,
         reasoning=malformed_reasoning(target),
     )
