@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>$name: context-report</title>
+<style>
+$style</style>
+</head>
+<body>
+<main>
+<header class="sky">
+<div class="bar"><span class="mark"><svg viewBox="0 0 32 32" width="20" height="20" fill="none" stroke="#e6c374" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 2v7m12-7v7M5 9h22v5a11 11 0 0 1-22 0Z M16 25v5"/></svg></span><span class="brand">context-report</span><span class="word">check</span></div>
+<div class="answer"><p class="kicker">$name</p>
+<span class="verdict $look">$verdict</span>
+<h1>$headline</h1>
+<p class="counts">$counts</p></div>
+</header>
+<div class="two">
+<nav class="side card" aria-label="Contents"><ul class="toc">$toc</ul>$key</nav>
+<article class="card">$sections</article>
+</div>
+<div class="foot">
+<div>$did</div>
+<div>context-report $version · rules $rules.$old</div>
+</div>
+</main>
+</body>
+</html>

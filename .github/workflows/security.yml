@@ -5,10 +5,10 @@ name: Security checks
 # dangerous triggers); actionlint checks workflow correctness; semgrep scans the Python
 # source with a general ruleset.
 #
-# Mirrors chock's security.yml, minus the shellcheck job: this repo carries no shell
-# scripts of its own (the .sh files under .agents/policies/ are chock catalog content,
-# already linted by the catalog's own CI) -- `git grep` for a shell shebang here finds
-# nothing to check.
+# Mirrors chock's security.yml, minus the shellcheck job: the only shell script of this
+# repo's own, docs/quickstart.sh, is generated from the README and run by quickstart.yml
+# (the .sh files under .agents/policies/ are chock catalog content, already linted by the
+# catalog's own CI). actionlint runs shellcheck on the scripts inside the workflows.
 
 on:
   push:

@@ -49,9 +49,20 @@ def test_stdout_decision_reads_hook_json_deny() -> None:
     assert payloads.is_deny("claude_code", None) is False
 
 
-def test_stdout_decision_tolerates_a_human_line_before_the_json() -> None:
+def test_an_answer_with_words_around_it_is_plain_text_to_the_agent() -> None:
+    """https://code.claude.com/docs/en/hooks: "print that object with nothing else on stdout". It
+    was read as a refusal, so a guard that lets everything through was reported as safe."""
     out = "BLOCKED: nope\n" + json.dumps({"decision": "block"})
-    assert payloads.stdout_decision("claude_code", out) == "block"
+    assert payloads.stdout_decision("claude_code", out) is None
+    assert payloads.lets_through("claude_code", 0, out) is True
+
+
+def test_copilot_takes_progress_lines_before_the_answer() -> None:
+    """https://code.visualstudio.com/docs/agent-customization/hooks"""
+    deny = json.dumps({"permissionDecision": "deny"})
+    out = json.dumps({"progress": "checking"}) + "\n" + deny
+    assert payloads.stdout_decision("copilot", out) == "deny"
+    assert payloads.stdout_decision("copilot", "checking\n" + deny) is None
 
 
 def test_stdout_decision_is_none_for_silence_or_prose() -> None:

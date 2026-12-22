@@ -13,15 +13,15 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-from context_report.produce.discover import Hook, layout, starts_in_plugin
+from context_report.produce.discover import Hook, layout, starts_in_plugin, user_setting
 from context_report.produce.findings import Finding, problem
-from context_report.produce.paths import file_inside, inside, why_not
+from context_report.produce.paths import file_inside, holds_something, inside, why_not
 
 STARTS, BROKEN, UNKNOWN = "starts", "broken", "unknown"
 
 #: Programs whose first plain argument is the script they run.
 _INTERPRETERS = re.compile(
-    r"(?:python[\d.]*|node|nodejs|bun|deno|bash|sh|zsh|dash|ksh|fish|ruby|perl|php|pwsh|tsx)"
+    r"(?:python[\d.]*|node|nodejs|bun|deno|bash|sh|zsh|dash|ksh|fish|ruby|perl|php|pwsh|tsx|uv)"
     r"(?:\.exe)?"
 )
 #: Interpreter switches that take no value and leave the script as the next word.
@@ -31,6 +31,8 @@ _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*", re.DOTALL)
 #: Syntax that makes a command more than one program with arguments.
 _SHELL_SYNTAX = re.compile(r"[;|&<>()\n]")
 _SUBSTITUTION = re.compile(r"\$\(|`")
+#: An ending that hides how the command went, and changes nothing about whether it starts.
+_ENDING = re.compile(r"\s*(?:\|\|\s*(?:true|:|exit 0)|\d?>>?\s*(?:/dev/null|&\d))\s*;?\s*\Z")
 #: What ends or escapes, by where the reader is: outside quotes, or inside either kind. A backslash
 #: means nothing inside single quotes.
 _QUOTE_MARKS = {
@@ -79,23 +81,40 @@ def _unquoted(command: str) -> str:
     return "".join(out) + ("" if quote else command[start:])
 
 
+def _shown(hook: Hook) -> str:
+    """The command without an ending such as `2>/dev/null || true`."""
+    command = hook.command
+    while hook.argv is None and (ending := _ENDING.search(command[-200:])):
+        command = command[: len(command) - len(ending.group())]
+    return command
+
+
 def _is_compound(hook: Hook) -> bool:
     """More than one program with arguments, so only a shell can say what it does."""
     if hook.argv is not None:
         return False
-    return bool(_SHELL_SYNTAX.search(_unquoted(hook.command)) or _SUBSTITUTION.search(hook.command))
+    command = _shown(hook)
+    return bool(_SHELL_SYNTAX.search(_unquoted(command)) or _SUBSTITUTION.search(command))
 
 
-def _script_argument(args: list[str]) -> str | None:
+def _script_argument(args: list[str], interpreter: str) -> str | None:
     """The script an interpreter would run; None when an option such as `-c` decides instead."""
     rest = [a for a in args if a not in _HARMLESS_OPTIONS]
+    if interpreter == "uv" and rest[:1] != ["run"]:
+        return None
+    if rest[:1] == ["run"]:  # `bun run x.ts` names a file; `bun run build` a script of package.json
+        named = [a for a in rest[1:] if not a.startswith("-")][:1]
+        return named[0] if named and named[0].endswith((*_OTHER_SUFFIXES, ".py")) else None
     if not rest or rest[0].startswith("-") or rest[0] in _SUBCOMMANDS:
         return None
     return rest[0]
 
 
-def _not_runnable(script: Path, name: str) -> tuple[str, str] | None:
-    """Why the system would refuse to start this file directly, and the fix; None if it starts."""
+def _not_runnable(script: Path, name: str, *, by_shell: bool) -> tuple[str, str] | None:
+    """Why the system would refuse to start this file directly, and the fix; None if it starts.
+
+    A shell runs a file without a `#!` line itself; started directly, nothing does.
+    """
     if os.name != "nt" and not script.stat().st_mode & _EXEC_BITS:
         return (
             f"{name} has no execute permission",
@@ -103,11 +122,16 @@ def _not_runnable(script: Path, name: str) -> tuple[str, str] | None:
             "or name an interpreter in the command",
         )
     with script.open("rb") as f:
-        first = f.readline(256)
+        first = f.read(256).split(b"\n")[0] + b"\n"
     if first.startswith(b"#!") and first.endswith(b"\r\n"):
         return (
             f"{name} has Windows line endings, so its `#!` line names no program",
             "save the script with LF line endings",
+        )
+    if not by_shell and not first.startswith(b"#!") and b"\0" not in first:
+        return (
+            f"{name} has no `#!` line, so the system does not know what runs it",
+            "start the script with one, such as `#!/bin/sh`",
         )
     return None
 
@@ -126,21 +150,26 @@ def _with_known_suffix(script: Path, interpreter: str) -> bool:
     if interpreter not in _NODE_LIKE:
         return False
     suffixes = _NODE_SUFFIXES if interpreter in ("node", "nodejs") else _OTHER_SUFFIXES
-    return any(script.with_name(script.name + s).is_file() for s in suffixes)
+    return any(file_inside(script.parent, script.name + s) for s in suffixes)
 
 
 def _in_plugin(hook: Hook, subject: Path, relative: str, interpreter: str | None) -> Resolution:
     """A script named through the plugin's own root variable, run directly or by `interpreter`."""
+    if "$" in relative:
+        return _unknown(f"`{relative}` depends on a variable this check does not know")
     script = inside(subject, relative)
     name = script.relative_to(subject.resolve()).as_posix() if script else relative
     if script is None:
         fault = (f"its script {why_not(subject, relative)}", "put the script in the plugin")
-    elif not script.exists() and not (interpreter and _with_known_suffix(script, interpreter)):
+    elif not holds_something(script) and not (
+        interpreter and _with_known_suffix(script, interpreter)
+    ):
         fault = (f"{name} does not exist", "add the script or correct its path")
     elif script.is_dir() and not (interpreter and _is_program_folder(script, interpreter)):
         fault = (f"{name} is a folder, not a script", "name the script itself")
     else:
-        fault = None if interpreter else _not_runnable(script, name)
+        by_shell = hook.argv is None
+        fault = None if interpreter else _not_runnable(script, name, by_shell=by_shell)
     return _broken(hook, *fault) if fault else Resolution(STARTS, f"{name} is in the plugin")
 
 
@@ -180,7 +209,7 @@ def _words(hook: Hook, root_vars: list[str]) -> list[str]:
     if hook.argv is not None:
         return [rooted(w) for w in hook.argv]
     try:
-        words = shlex.split(rooted(hook.command))
+        words = shlex.split(rooted(_shown(hook)))
     except ValueError:  # an unclosed quote
         return []
     while words and _ASSIGNMENT.fullmatch(words[0]):
@@ -188,9 +217,29 @@ def _words(hook: Hook, root_vars: list[str]) -> list[str]:
     return words
 
 
-def resolve(hook: Hook, subject: Path, target: str) -> Resolution:
+def splits_on_a_space(hook: Hook, target: str) -> bool:
+    """Whether the shell would cut the plugin's folder in two if its path held a space."""
+    if hook.argv is not None or len(hook.command) > _LONGEST_COMMAND:
+        return False
+    names = "|".join(map(re.escape, (layout(target) or {}).get("root_vars", [])))
+    bare = _unquoted(hook.command) if names else ""
+    return bool(names and re.search(rf"\$(?:\{{(?:{names})\}}|(?:{names})(?![A-Za-z0-9_]))", bare))
+
+
+def resolve(  # noqa: PLR0911 -- one return per kind of command
+    hook: Hook, subject: Path, target: str
+) -> Resolution:
     """Whether `hook` can start from any folder, as far as the plugin's own files can tell."""
     info = layout(target) or {}
+    setting = user_setting(target)
+    if setting in hook.command:
+        if hook.argv is None:
+            return _broken(
+                hook,
+                f"{target} refuses a shell command that holds a user setting (`{setting}...}}`)",
+                "give the program in `command` and the setting in `args`",
+            )
+        return _unknown("it needs a setting that the user gives")
     if len(hook.command) > _LONGEST_COMMAND:
         return _unknown("its command is too long to judge by reading")
     if _is_compound(hook):
@@ -201,7 +250,7 @@ def resolve(hook: Hook, subject: Path, target: str) -> Resolution:
     program = words[0]
     base_name = program.rsplit("/", 1)[-1].removesuffix(".exe")
     interpreter = base_name if _INTERPRETERS.fullmatch(base_name) else None
-    script = _script_argument(words[1:]) if interpreter else program
+    script = _script_argument(words[1:], interpreter) if interpreter else program
     if script is None:
         return _unknown(f"what `{program}` runs is decided by its options")
     relative = None

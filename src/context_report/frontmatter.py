@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any
 
 import yaml
@@ -11,6 +12,8 @@ _FRONTMATTER = re.compile(
     r"\A\ufeff?---[ \t]*\r?\n(?:(.*?)\r?\n)??---[ \t]*(?:\r?\n(.*))?\Z", re.DOTALL
 )
 _SIMPLE_FIELD = re.compile(r"^([A-Za-z_][\w-]*):(.*)$", re.MULTILINE)
+#: Longer than any real block; reading YAML takes long.
+_MAX_LENGTH = 20_000
 #: Deeper brackets than any real block has; a fixed limit, so every Python version agrees.
 _MAX_DEPTH = 100
 #: What PyYAML lets through on hostile input: a bad date or number, an unknown tag's constructor,
@@ -63,14 +66,10 @@ def _depth(block: str) -> int:
     return deepest
 
 
-def split(text: str) -> tuple[dict[str, Any], str]:
-    """The block between the first two `---` lines as a mapping, and the text after it."""
-    match = _FRONTMATTER.match(text)
-    if not match:
-        raise FrontmatterError("missing '---' frontmatter block")
-    block = match.group(1) or ""
-    if _depth(block) > _MAX_DEPTH:
-        raise FrontmatterError("malformed frontmatter: brackets too deep to read")
+@lru_cache(maxsize=1024)
+def _mapping(block: str) -> dict[str, Any]:
+    """The block's fields. Remembered, as several parts of a check read the same file: not to be
+    changed by who gets it."""
     try:
         meta = yaml.load(block, Loader=_Loader)  # noqa: S506 (SafeLoader subclass)
     except _YAML_FAILURES as exc:
@@ -83,6 +82,20 @@ def split(text: str) -> tuple[dict[str, Any], str]:
         meta = {}
     if not isinstance(meta, dict):
         raise FrontmatterError("frontmatter must be a YAML mapping")
+    return meta
+
+
+def split(text: str) -> tuple[dict[str, Any], str]:
+    """The block between the first two `---` lines as a mapping, and the text after it."""
+    match = _FRONTMATTER.match(text)
+    if not match:
+        raise FrontmatterError("missing '---' frontmatter block")
+    block = match.group(1) or ""
+    if len(block) > _MAX_LENGTH:
+        raise FrontmatterError("malformed frontmatter: longer than 20,000 characters")
+    if _depth(block) > _MAX_DEPTH:
+        raise FrontmatterError("malformed frontmatter: brackets too deep to read")
+    meta = _mapping(block)
     return meta, match.group(2) or ""
 
 

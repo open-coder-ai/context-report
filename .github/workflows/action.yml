@@ -1,0 +1,49 @@
+name: Action
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions: {}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Runs this repository's own action.yml the way a plugin author's workflow does, on a plugin that
+  # works and on one that does not. The error it shows on the broken fixture is the expected result.
+  action:
+    name: The action works (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # Reads the checkout; writes nothing.
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      # `./` and not `$/`: actionlint 1.7.12 does not know the newer form. What zizmor warns of, a
+      # step that puts another action there, cannot happen: only this repository is checked out.
+      - name: A sound plugin passes, its hook started
+        uses: ./  # zizmor: ignore[self-repository]
+        with:
+          path: tests/fixtures/action/sound
+          run: 'true'
+          strict: 'true'
+      - name: A broken plugin fails (expected)
+        id: broken
+        continue-on-error: true
+        uses: ./  # zizmor: ignore[self-repository]
+        with:
+          path: tests/fixtures/action/broken
+      - name: The failure is the one expected
+        env:
+          OUTCOME: ${{ steps.broken.outcome }}
+          PROBLEMS: ${{ steps.broken.outputs.problems }}
+          WARNINGS: ${{ steps.broken.outputs.warnings }}
+        run: |
+          echo "outcome=$OUTCOME problems=$PROBLEMS warnings=$WARNINGS"
+          test "$OUTCOME" = failure
+          test "$PROBLEMS" = 1
+          test "$WARNINGS" = 0

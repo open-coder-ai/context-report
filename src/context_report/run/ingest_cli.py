@@ -20,7 +20,7 @@ RESULT_BYPRODUCT_NAME = "aggregate-result.json"
 def add_ingest_eval_parser(subparsers: Any) -> None:
     p = subparsers.add_parser(
         "ingest-eval",
-        help="ingest a `claude plugin eval --ablation with-without` result as an efficacy row",
+        help="turn a `claude plugin eval --ablation with-without` result into a report",
     )
     p.add_argument("result", help="path to the vendor's aggregate-result.json")
     p.add_argument("--subject", required=True, help="artifact path (file or directory)")

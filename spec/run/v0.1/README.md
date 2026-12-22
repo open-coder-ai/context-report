@@ -63,7 +63,7 @@ It is metadata only — how an artifact actually works (what a plugin's hooks ar
   subjects installed together, each ablated in turn while the others stay in place. v0.1's schema
   accepts `"leave-one-out"` but does not implement it; a manifest naming it today has nothing that
   runs it.
-- **`judge`** — `null`, or a `{provider, id}` model reference (same two providers): the one model that grades every
+- **`judge`** — `null`, or a `{provider, id}` model reference (same three providers): the one model that grades every
   recorded transcript, for every subject model, in this run. Holding the judge fixed while subject
   models vary is what makes an efficacy comparison across models fair — see "Two models, not one"
   in the attestation attribute registry. `null` means no model grades anything; a rule with a
@@ -138,10 +138,8 @@ by a body; a missing or malformed frontmatter block is a manifest error naming t
 
 **The `criteria["*"]` key is an extension of `cards_for`'s consumer contract**
 (`src/context_report/run/cards.py`): it means "the default criterion for every rule of this
-task's named subjects that has no more specific entry". `cards_for` does not read it as of this
-writing — it resolves a scenario's criterion as `task.criteria.get(rule.id, rule.text)` — so an
-eval case with `llm` graders but no `rule:` tags gets the rule's own text as its criterion until
-`cards_for` is extended to fall back to `criteria.get("*")` before `rule.text`.
+task's named subjects that has no more specific entry". A rule without either is graded by its own
+text.
 
 ## What this manifest deliberately does not contain
 

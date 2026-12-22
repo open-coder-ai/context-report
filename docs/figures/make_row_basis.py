@@ -35,7 +35,7 @@ CLAIMED = "claimed"
 # dependencies (jsonschema, pyyaml) at figure-generation time.
 NOT_MEASURED = frozenset({"NotAvailable", "Error", "NotApplicable"})
 
-W, H = 700, 320
+W, H = 700, 250
 MARGIN = 16
 BAR_MAX_W = W - 2 * MARGIN
 MIN_INSIDE_LABEL_W = 24  # narrower than this, the count goes outside the bar instead
@@ -100,9 +100,9 @@ def _categorise(rows: list[tuple[str, str, str]]) -> dict[str, list[str]]:
 
 
 BARS = [
-    ("recomputed", "recomputed from the artifact", "re-derivable, and a real result was measured"),
-    ("claimed", "the author's claim", "basis: claimed -- not independently checked this run"),
-    ("absence", "not measured this run", "re-derivable in principle; NotAvailable/Error here"),
+    ("recomputed", "Measured: anyone can recompute it", "re-derivable, with a result"),
+    ("claimed", "The author's word", "claimed: it cannot be recomputed"),
+    ("absence", "Not measured", "the row says so, and why"),
 ]
 
 
@@ -119,7 +119,7 @@ def _hatch_id(name: str) -> str:
 def render(t: dict, name: str, buckets: dict[str, list[str]]) -> str:
     total = sum(len(v) for v in buckets.values())
     max_n = max(len(v) for v in buckets.values())
-    row_block = 72
+    row_block = 66
     bar_h = 20
 
     svg = p.open_svg(
@@ -145,13 +145,13 @@ def render(t: dict, name: str, buckets: dict[str, list[str]]) -> str:
     svg += p.text(
         MARGIN,
         26,
-        f"report.json from the README's quickstart, run fresh -- {total} rows total",
+        f"The {total} rows of the report that the quickstart makes",
         t["gold"],
         14,
         weight="700",
     )
 
-    y = 48
+    y = 52
     for key, label, sublabel in BARS:
         n = len(buckets[key])
         bar_w = (n / max_n) * BAR_MAX_W if max_n else 0
@@ -178,15 +178,6 @@ def render(t: dict, name: str, buckets: dict[str, list[str]]) -> str:
                 MARGIN + bar_w + 8, by + bar_h / 2 + 4, str(n), t["text"], 12, weight="600"
             )
         y += row_block
-
-    svg += p.text(
-        MARGIN,
-        H - 14,
-        "ordered by strength of evidence: recomputed > claimed > not measured "
-        "(absence, not a lower grade)",
-        t["secondary"],
-        12,
-    )
 
     return svg + p.close_svg()
 

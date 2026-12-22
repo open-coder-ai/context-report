@@ -2,7 +2,7 @@
   <title id="t">Catalog plugin status: 18 plugins by 4 measured attributes</title>
   <desc id="d">A grid of 18 public Claude Code plugins by reachability, malformed-input handling, latency and context tokens, one cell per statement's result. Three plugins fail reachability outright; every plugin that measures malformed-input handling passes it; cells marked not-applicable (dash, neutral grey) mean the row does not apply to that plugin, not that it scored low.</desc>
   <rect width="700" height="536" fill="#0B1220"/>
-  <text x="16" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#FFDF99" text-anchor="start">one cell per statement's result, from the 18-plugin catalog sample</text>
+  <text x="16" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#FFDF99" text-anchor="start">18 public Claude Code plugins, one cell per result</text>
   <text x="290" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle">reachability</text>
   <text x="398" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle">malformed</text>
   <text x="398" y="60" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle">input</text>

@@ -1,0 +1,194 @@
+{
+ "_comment": "What agentseam says of the same four agents: a second reader of the vendors' pages, copied from its data at this commit. Refresh it from a newer agentseam; never edit it to agree.",
+ "repository": "https://github.com/open-coder-ai/agentseam",
+ "commit": "37e685890dcd780ef43529cc01f8e24a1629217b",
+ "agents": {
+  "claude_code": {
+   "events": [
+    "FileChanged",
+    "InstructionsLoaded",
+    "PostToolUse",
+    "PostToolUseFailure",
+    "PreCompact",
+    "PreSkillShellCommand",
+    "PreToolUse",
+    "SessionEnd",
+    "SessionStart",
+    "Stop",
+    "SubagentStart",
+    "SubagentStop",
+    "UserPromptSubmit"
+   ],
+   "fields": {
+    "command": [
+     "tool_input.command"
+    ],
+    "cwd": [
+     "cwd"
+    ],
+    "session_id": [
+     "session_id"
+    ],
+    "tool": [
+     "tool_name"
+    ]
+   },
+   "shell_tools": [
+    "Bash",
+    "PowerShell"
+   ],
+   "needs_trust": false,
+   "manifest": ".claude-plugin/plugin.json",
+   "plugin_root": [
+    "${CLAUDE_PLUGIN_ROOT}"
+   ],
+   "hooks_file": "hooks/hooks.json",
+   "evidence": {
+    "events": "2026-12-21",
+    "verdicts": "2026-12-21"
+   }
+  },
+  "codex_cli": {
+   "events": [
+    "PostToolUse",
+    "PreCompact",
+    "PreToolUse",
+    "SessionEnd",
+    "SessionStart",
+    "Stop",
+    "SubagentStart",
+    "SubagentStop",
+    "UserPromptSubmit"
+   ],
+   "fields": {
+    "command": [
+     "tool_input.command"
+    ],
+    "cwd": [
+     "cwd"
+    ],
+    "session_id": [
+     "session_id"
+    ],
+    "tool": [
+     "tool_name"
+    ]
+   },
+   "shell_tools": [
+    "Bash"
+   ],
+   "needs_trust": true,
+   "manifest": ".codex-plugin/plugin.json",
+   "plugin_root": [
+    "${PLUGIN_ROOT}",
+    "${CLAUDE_PLUGIN_ROOT}"
+   ],
+   "hooks_file": "hooks/hooks.json",
+   "evidence": {
+    "events": "2026-12-21",
+    "verdicts": "2026-12-21"
+   }
+  },
+  "copilot": {
+   "events": [
+    "PostToolUse",
+    "PreToolUse",
+    "SessionStart",
+    "Stop",
+    "SubagentStart",
+    "SubagentStop",
+    "UserPromptSubmit",
+    "agentStop",
+    "postToolUse",
+    "preToolUse",
+    "sessionEnd",
+    "sessionStart",
+    "subagentStop",
+    "userPromptSubmitted"
+   ],
+   "fields": {
+    "command": [
+     "tool_input.command"
+    ],
+    "cwd": [
+     "cwd"
+    ],
+    "session_id": [
+     "session_id",
+     "sessionId"
+    ],
+    "tool": [
+     "tool_name",
+     "toolName"
+    ],
+    "tool_input": [
+     "tool_input",
+     "toolArgs"
+    ]
+   },
+   "shell_tools": [
+    "bash",
+    "powershell",
+    "Bash"
+   ],
+   "needs_trust": false,
+   "manifest": "plugin.json",
+   "plugin_root": [
+    "${PLUGIN_ROOT}"
+   ],
+   "hooks_file": "com.github.copilot/hooks/hooks.json",
+   "evidence": {
+    "events": "2026-09-28",
+    "verdicts": "2026-09-28"
+   }
+  },
+  "cursor": {
+   "events": [
+    "afterFileEdit",
+    "afterMCPExecution",
+    "afterShellExecution",
+    "afterTabFileEdit",
+    "beforeMCPExecution",
+    "beforeReadFile",
+    "beforeShellExecution",
+    "beforeSubmitPrompt",
+    "beforeTabFileRead",
+    "postToolUse",
+    "postToolUseFailure",
+    "preCompact",
+    "preToolUse",
+    "sessionEnd",
+    "sessionStart",
+    "stop",
+    "subagentStart",
+    "subagentStop"
+   ],
+   "fields": {
+    "command": [
+     "command",
+     "tool_input.command"
+    ],
+    "cwd": [
+     "cwd"
+    ],
+    "session_id": [
+     "conversation_id"
+    ],
+    "tool": [
+     "tool_name"
+    ]
+   },
+   "shell_tools": [],
+   "needs_trust": false,
+   "manifest": ".cursor-plugin/plugin.json",
+   "plugin_root": [
+    "${CURSOR_PLUGIN_ROOT}"
+   ],
+   "hooks_file": "hooks/hooks.json",
+   "evidence": {
+    "events": "2026-12-21",
+    "verdicts": "2026-12-21"
+   }
+  }
+ }
+}

@@ -15,6 +15,10 @@ _CLIENT_VARIABLE = re.compile(r"\$\{(\w*PLUGIN_ROOT|\w*PLUGIN_DATA|CLAUDE_PROJEC
 _GRACE_S = 5.0
 
 
+class NotStarted(subprocess.CompletedProcess[str]):
+    """The system itself refused to start the program, so none of the text is the program's."""
+
+
 def why_it_failed(exc: Exception) -> str:
     """A hook that could not be measured, in words that are the same on every machine."""
     if isinstance(exc, subprocess.TimeoutExpired):
@@ -68,11 +72,11 @@ def start_hook(
             start_new_session=True,
         )
     except FileNotFoundError as exc:
-        return subprocess.CompletedProcess(target, NOT_FOUND, "", f"{exc.filename}: not found")
+        return NotStarted(target, NOT_FOUND, "", f"{exc.filename}: not found")
     except ValueError:  # a NUL, or half a character: no program can be given either
-        return subprocess.CompletedProcess(target, NOT_EXECUTABLE, "", "not a usable command")
+        return NotStarted(target, NOT_EXECUTABLE, "", "not a usable command")
     except OSError as exc:  # no execute bit, or a file the system does not know how to run
-        return subprocess.CompletedProcess(target, NOT_EXECUTABLE, "", str(exc.strerror))
+        return NotStarted(target, NOT_EXECUTABLE, "", str(exc.strerror))
     try:
         out, err = proc.communicate(stdin.encode("utf-8", "replace"), timeout=timeout)
     except subprocess.TimeoutExpired:

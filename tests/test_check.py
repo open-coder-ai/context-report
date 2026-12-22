@@ -34,7 +34,7 @@ def _script(plugin: Path, name: str, body: str) -> None:
 
 
 def test_a_sound_plugin_exits_zero(tmp_path: Path, capsys) -> None:
-    plugin = _plugin(tmp_path / "p", "${CLAUDE_PLUGIN_ROOT}/ok.sh")
+    plugin = _plugin(tmp_path / "p", '"${CLAUDE_PLUGIN_ROOT}/ok.sh"')
     _script(plugin, "ok.sh", "exit 0\n")
     assert main(["check", str(plugin)]) == 0
     out = capsys.readouterr().out
@@ -59,7 +59,7 @@ def test_nothing_runs_unless_asked(tmp_path: Path) -> None:
     assert before.hooks["SessionStart:0"]["status"] == "unknown"
     assert not marker.exists()
     after = check(plugin, run=True)
-    assert after.hooks["SessionStart:0"]["status"] == "starts"
+    assert after.hooks["SessionStart:0"]["status"] == "ran"
     assert marker.exists()
 
 
@@ -76,7 +76,7 @@ def test_run_uses_a_copy_so_the_plugin_is_left_as_it_was(tmp_path: Path) -> None
     plugin = _plugin(tmp_path / "p", "${CLAUDE_PLUGIN_ROOT}/w.sh", event="SessionStart")
     _script(plugin, "w.sh", 'echo x > "$CLAUDE_PLUGIN_ROOT/written"\n')
     before = digest_path(plugin)
-    assert check(plugin, run=True).hooks["SessionStart:0"]["status"] == "starts"
+    assert check(plugin, run=True).hooks["SessionStart:0"]["status"] == "ran"
     assert digest_path(plugin) == before
 
 

@@ -1,0 +1,906 @@
+{
+ "_comment": "What each vendor's own page, or its own validator, says of a small plugin. Written from the page, before the rule it tests: do not change an expectation to fit the code. Read 2026-12-22.",
+ "cases": [
+  {
+   "id": "codex-mcp-hook-needs-server-and-tool",
+   "agent": "codex_cli",
+   "source": "https://developers.openai.com/codex/hooks",
+   "says": "`server` Required name of an already-connected MCP server. `tool` Required name of a tool exposed by that server.",
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "PreToolUse": [
+       {
+        "hooks": [
+         {
+          "type": "mcp_tool"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "problem": "without `server`, `tool`"
+   }
+  },
+  {
+   "id": "codex-mcp-hook-with-both",
+   "agent": "codex_cli",
+   "source": "https://developers.openai.com/codex/hooks",
+   "says": "`server` Required name of an already-connected MCP server. `tool` Required name of a tool exposed by that server.",
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "p"
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "PostToolUse": [
+       {
+        "hooks": [
+         {
+          "type": "mcp_tool",
+          "server": "scanner",
+          "tool": "scan_patch"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "clean": true
+   }
+  },
+  {
+   "id": "claude-agents-may-not-be-a-folder",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/plugins-reference",
+   "says": "Agent .md files. Directories aren't accepted. Replaces the default agents/ scan.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     },
+     "agents": [
+      "./custom/"
+     ]
+    },
+    "custom/r.md": "---\nname: a\ndescription: Reviews code.\n---\nReview.\n"
+   },
+   "expect": {
+    "problem": "only files are accepted"
+   },
+   "claude_validate": "error"
+  },
+  {
+   "id": "claude-agents-as-files",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/plugins-reference",
+   "says": "Agent .md files. Directories aren't accepted. Replaces the default agents/ scan.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     },
+     "agents": [
+      "./custom/r.md"
+     ]
+    },
+    "custom/r.md": "---\nname: a\ndescription: Reviews code.\n---\nReview.\n"
+   },
+   "expect": {
+    "clean": true
+   },
+   "claude_validate": "ok"
+  },
+  {
+   "id": "copilot-reads-both-spellings",
+   "agent": "copilot",
+   "source": "https://docs.github.com/en/copilot/reference/hooks-reference",
+   "says": "camelCase format: configure the event name in camelCase. VS Code compatible format: configure the event name in PascalCase.",
+   "files": {
+    "plugin.json": {
+     "name": "p"
+    },
+    "hooks.json": {
+     "version": 1,
+     "hooks": {
+      "preToolUse": [
+       {
+        "type": "command",
+        "bash": "true"
+       }
+      ],
+      "PreToolUse": [
+       {
+        "type": "command",
+        "bash": "true"
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "clean": true,
+    "hooks": [
+     "preToolUse:0",
+     "PreToolUse:0"
+    ]
+   }
+  },
+  {
+   "id": "codex-reads-hooks-from-its-extension",
+   "agent": "codex_cli",
+   "source": "https://developers.openai.com/plugins/build/plugins",
+   "says": "To override that default, define `hooks` inside `extensions.com.openai` in root `plugin.json`.",
+   "files": {
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "extensions": {
+      "com.openai": {
+       "hooks": "./hooks/x.json"
+      }
+     }
+    },
+    "hooks/x.json": {
+     "hooks": {
+      "SessionStart": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "clean": true,
+    "hooks": [
+     "SessionStart:0"
+    ],
+    "targets": [
+     "codex_cli",
+     "copilot",
+     "cursor"
+    ]
+   }
+  },
+  {
+   "id": "codex-extension-replaces-the-default-file",
+   "agent": "codex_cli",
+   "source": "https://developers.openai.com/plugins/build/plugins",
+   "says": "An explicit value replaces default-file discovery; it doesn't add to `hooks/hooks.json`.",
+   "files": {
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "extensions": {
+      "com.openai": {
+       "hooks": "./hooks/x.json"
+      }
+     }
+    },
+    "hooks/x.json": {
+     "hooks": {
+      "SessionStart": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "Stop": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "hooks": [
+     "SessionStart:0"
+    ]
+   }
+  },
+  {
+   "id": "codex-default-file-without-an-explicit-value",
+   "agent": "codex_cli",
+   "source": "https://developers.openai.com/plugins/build/plugins",
+   "says": "Codex discovers `hooks/hooks.json` by default when the selected OpenAI extension or compatibility manifest doesn't define `hooks`.",
+   "files": {
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "extensions": {
+      "com.openai": {
+       "interface": {}
+      }
+     }
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "Stop": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "clean": true,
+    "hooks": [
+     "Stop:0"
+    ]
+   }
+  },
+  {
+   "id": "codex-extension-stands-in-for-the-overlay",
+   "agent": "codex_cli",
+   "source": "https://developers.openai.com/plugins/build/plugins",
+   "says": "When `extensions.com.openai` is an object, it replaces the entire `.codex-plugin/plugin.json` overlay; the two aren't merged.",
+   "files": {
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "extensions": {
+      "com.openai": {}
+     }
+    },
+    ".codex-plugin/plugin.json": {
+     "name": "p",
+     "hooks": "./hooks/x.json"
+    },
+    "hooks/x.json": {
+     "hooks": {
+      "SessionStart": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "Stop": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "hooks": [
+     "Stop:0"
+    ]
+   }
+  },
+  {
+   "id": "codex-overlay-when-there-is-no-extension",
+   "agent": "codex_cli",
+   "source": "https://developers.openai.com/plugins/build/plugins",
+   "says": "If the inline object is absent, the compatibility overlay supplies those settings.",
+   "files": {
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d"
+    },
+    ".codex-plugin/plugin.json": {
+     "name": "p",
+     "hooks": "./hooks/x.json"
+    },
+    "hooks/x.json": {
+     "hooks": {
+      "SessionStart": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "Stop": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "hooks": [
+     "SessionStart:0"
+    ]
+   }
+  },
+  {
+   "id": "cursor-loads-an-open-plugin",
+   "agent": "cursor",
+   "source": "https://cursor.com/docs/reference/plugins",
+   "says": "Agent Plugins (open standard): `plugin.json` at the plugin root. Components: Skills, MCP servers.",
+   "files": {
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d"
+    },
+    "skills/s/SKILL.md": "---\nname: s\ndescription: Does a thing when asked.\n---\nBody\n"
+   },
+   "expect": {
+    "clean": true,
+    "targets": [
+     "codex_cli",
+     "copilot",
+     "cursor"
+    ]
+   }
+  },
+  {
+   "id": "cursor-ignores-hooks-of-an-open-plugin",
+   "agent": "cursor",
+   "source": "https://cursor.com/docs/reference/plugins",
+   "says": "Agent Plugins (open standard): `plugin.json` at the plugin root. Components: Skills, MCP servers.",
+   "files": {
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d"
+    },
+    "hooks/hooks.json": {
+     "version": 1,
+     "hooks": {
+      "stop": [
+       {
+        "command": "true"
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "warning": "is not loaded: cursor reads only skills and MCP servers",
+    "hooks": []
+   }
+  },
+  {
+   "id": "cursor-needs-a-manifest",
+   "agent": "cursor",
+   "source": "https://cursor.com/docs/reference/plugins",
+   "says": "Every Plugin requires a `.cursor-plugin/plugin.json` manifest file.",
+   "files": {
+    "skills/s/SKILL.md": "---\nname: s\ndescription: Does a thing when asked.\n---\nBody\n"
+   },
+   "expect": {
+    "problem": "is missing, and cursor loads no plugin without it"
+   }
+  },
+  {
+   "id": "copilot-legacy-manifest-order",
+   "agent": "copilot",
+   "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference",
+   "says": "Legacy plugins: `.plugin/plugin.json`, `plugin.json`, `.github/plugin/plugin.json`, or `.claude-plugin/plugin.json` (checked in this order).",
+   "files": {
+    ".plugin/plugin.json": {
+     "name": "first"
+    },
+    "plugin.json": {
+     "description": "no name"
+    }
+   },
+   "expect": {
+    "clean": true
+   }
+  },
+  {
+   "id": "copilot-open-manifest-goes-first",
+   "agent": "copilot",
+   "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference",
+   "says": "A root manifest targeting Agent Plugins takes precedence over `.plugin/plugin.json` and `.claude-plugin/plugin.json`.",
+   "files": {
+    ".plugin/plugin.json": {
+     "description": "no name"
+    },
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d"
+    }
+   },
+   "expect": {
+    "clean": true
+   }
+  },
+  {
+   "id": "claude-paths-start-with-dot-slash",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/plugins-reference",
+   "says": "Every component path in a manifest is relative to the plugin root and must start with `./`. A path such as `commands/foo.md` fails validation.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     },
+     "commands": [
+      "extra/a.md"
+     ]
+    },
+    "extra/a.md": "---\ndescription: d\n---\nx\n"
+   },
+   "expect": {
+    "problem": "does not start with ./"
+   },
+   "claude_validate": "error"
+  },
+  {
+   "id": "claude-skills-may-be-a-dot",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/plugins-reference",
+   "says": "`skills`: also accepts `\".\"`. Both `\".\"` and `\"./\"` denote the plugin root.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     },
+     "skills": "."
+    },
+    "SKILL.md": "---\nname: s\ndescription: Does a thing when asked.\n---\nBody\n"
+   },
+   "expect": {
+    "clean": true
+   },
+   "claude_validate": "ok"
+  },
+  {
+   "id": "claude-hooks-path-starts-with-dot-slash",
+   "agent": "claude_code",
+   "source": "https://code.claude.com/docs/en/plugins-reference",
+   "says": "Every component path in a manifest is relative to the plugin root and must start with `./`.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     },
+     "hooks": "extra.json"
+    },
+    "extra.json": {
+     "hooks": {
+      "Stop": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "problem": "does not start with ./"
+   },
+   "claude_validate": "error"
+  },
+  {
+   "id": "claude-command-map-to-a-missing-file",
+   "agent": "claude_code",
+   "source": "`claude plugin validate` 2.1.355",
+   "says": "commands.a.source: Path not found: ./extra/gone.md. The runtime loader will report this as a load failure.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     },
+     "commands": {
+      "a": {
+       "source": "./extra/gone.md"
+      }
+     }
+    }
+   },
+   "expect": {
+    "problem": "which does not exist"
+   },
+   "claude_validate": "error"
+  },
+  {
+   "id": "claude-args-must-be-a-list",
+   "agent": "claude_code",
+   "source": "`claude plugin validate` 2.1.355",
+   "says": "Invalid command hook (args: Invalid input: expected array, received string)",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     }
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "PreToolUse": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true",
+          "args": "--flag"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "problem": "`args` that is not a list"
+   },
+   "claude_validate": "error"
+  },
+  {
+   "id": "claude-mcp-hook-needs-server-and-tool",
+   "agent": "claude_code",
+   "source": "`claude plugin validate` 2.1.355",
+   "says": "Invalid mcp_tool hook (server: expected string, received undefined; tool: expected string, received undefined)",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     }
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "PreToolUse": [
+       {
+        "hooks": [
+         {
+          "type": "mcp_tool"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "problem": "without `server`, `tool`"
+   },
+   "claude_validate": "error"
+  },
+  {
+   "id": "claude-mcp-server-without-a-command",
+   "agent": "claude_code",
+   "source": "`claude plugin validate` 2.1.355",
+   "says": "mcpServers.a.command: expected string, received undefined. The plugin loader drops this server at load.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     }
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "a": {}
+     }
+    }
+   },
+   "expect": {
+    "problem": "has no `command` and no `url`"
+   },
+   "claude_validate": "error"
+  },
+  {
+   "id": "claude-mcp-servers-with-nothing-around-them",
+   "agent": "claude_code",
+   "source": "`claude plugin validate` 2.1.355",
+   "says": "Provides: mcpServers: a stdio node []",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     }
+    },
+    ".mcp.json": {
+     "a": {
+      "command": "node"
+     }
+    }
+   },
+   "expect": {
+    "clean": true
+   },
+   "claude_validate": "ok"
+  },
+  {
+   "id": "claude-mcp-server-by-address",
+   "agent": "claude_code",
+   "source": "`claude plugin validate` 2.1.355",
+   "says": "Provides: mcpServers: a http https://example.com/",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     }
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "a": {
+       "type": "http",
+       "url": "https://example.com"
+      }
+     }
+    }
+   },
+   "expect": {
+    "clean": true
+   },
+   "claude_validate": "ok"
+  },
+  {
+   "id": "claude-declared-mcp-file-is-missing",
+   "agent": "claude_code",
+   "source": "`claude plugin validate` 2.1.355",
+   "says": "mcpServers: Path not found: ./gone.json. The plugin loader skips a missing MCP servers file without reporting it.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     },
+     "mcpServers": "./gone.json"
+    }
+   },
+   "expect": {
+    "problem": "which does not exist"
+   },
+   "claude_validate": "error"
+  },
+  {
+   "id": "claude-reads-a-colon-in-a-description",
+   "agent": "claude_code",
+   "source": "`claude plugin validate` 2.1.355",
+   "says": "Provides: skills: p:s",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     }
+    },
+    "skills/s/SKILL.md": "---\nname: s\ndescription: Use when: the user asks\n---\nBody\n"
+   },
+   "expect": {
+    "clean": true
+   },
+   "claude_validate": "ok"
+  },
+  {
+   "id": "claude-reads-brackets-in-an-argument-hint",
+   "agent": "claude_code",
+   "source": "`claude plugin validate` 2.1.355",
+   "says": "Provides: commands: p:a",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     }
+    },
+    "commands/a.md": "---\ndescription: d\nargument-hint: [system] [--source <path>]\n---\nx\n"
+   },
+   "expect": {
+    "clean": true
+   },
+   "claude_validate": "ok"
+  },
+  {
+   "id": "claude-warns-of-a-root-without-quotes",
+   "agent": "claude_code",
+   "source": "`claude plugin validate` 2.1.355",
+   "says": "Shell command uses the plugin root without quotes. If the expanded path contains a space the command can split into several words and fail.",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     }
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "Stop": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "sh ${CLAUDE_PLUGIN_ROOT}/a.sh"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "a.sh": "exit 0\n"
+   },
+   "expect": {
+    "warning": "without quotes"
+   },
+   "claude_validate": "ok"
+  },
+  {
+   "id": "claude-unknown-event",
+   "agent": "claude_code",
+   "source": "`claude plugin validate` 2.1.355",
+   "says": "hooks.PostToolUze: unknown hook event; entry ignored at runtime",
+   "files": {
+    ".claude-plugin/plugin.json": {
+     "name": "p",
+     "version": "1.0.0",
+     "description": "d",
+     "author": {
+      "name": "x"
+     }
+    },
+    "hooks/hooks.json": {
+     "hooks": {
+      "PostToolUze": [
+       {
+        "hooks": [
+         {
+          "type": "command",
+          "command": "true"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "problem": "is not a claude_code event"
+   },
+   "claude_validate": "ok"
+  }
+ ],
+ "marketplaces": [
+  {
+   "id": "claude",
+   "source": "https://code.claude.com/docs/en/plugins/marketplace-reference",
+   "says": "A directory inside the marketplace, resolved from the marketplace root. Must start with `./`.",
+   "listing": ".claude-plugin/marketplace.json",
+   "entry": "./plugins/p",
+   "manifest": ".claude-plugin/plugin.json",
+   "refused": "plugins/p"
+  },
+  {
+   "id": "codex",
+   "source": "https://developers.openai.com/plugins/build/plugins",
+   "says": "Add a marketplace file at `$REPO_ROOT/.agents/plugins/marketplace.json`; point each `source.path` at the plugin folder with a `./`-prefixed path.",
+   "listing": ".agents/plugins/marketplace.json",
+   "entry": {
+    "source": "local",
+    "path": "./plugins/p"
+   },
+   "manifest": ".codex-plugin/plugin.json"
+  },
+  {
+   "id": "copilot",
+   "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference",
+   "says": "saving it to the `.github/plugin/` directory of the repository. It is not necessary to use `./` at the start of the path.",
+   "listing": ".github/plugin/marketplace.json",
+   "entry": "plugins/p",
+   "manifest": ".plugin/plugin.json"
+  },
+  {
+   "id": "cursor",
+   "source": "https://cursor.com/docs/reference/plugins",
+   "says": "Place it at `.cursor-plugin/marketplace.json` in the repository root. \"source\": \"plugin-one\"",
+   "listing": ".cursor-plugin/marketplace.json",
+   "entry": "p",
+   "manifest": ".cursor-plugin/plugin.json"
+  }
+ ]
+}

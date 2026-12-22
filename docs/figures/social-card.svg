@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t d">
   <title id="t">context-report</title>
-  <desc id="d">context-report: an open report of whether an agent context artifact actually works. 4 of 11 rows recomputed from the artifact, fresh.</desc>
-  <rect width="1280" height="640" fill="#0B1220"/>
+  <desc id="d">context-report. Does your plugin really run? 3 of 18 public plugins we measured had hooks that never run.</desc>
+  <style>.sans{font-family:Arial,"Helvetica Neue",Helvetica,sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}</style>
   <defs><radialGradient id="night" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 640) scale(1049.6 448)"><stop offset="0" stop-color="#2C4A84" stop-opacity="1"/><stop offset="0.66" stop-color="#101C40" stop-opacity="1"/><stop offset="1" stop-color="#020417" stop-opacity="1"/></radialGradient><radialGradient id="sun" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 570) scale(448 90)"><stop offset="0.04" stop-color="#FFF9DB" stop-opacity="1"/><stop offset="0.16" stop-color="#FFCD83" stop-opacity="1"/><stop offset="0.4" stop-color="#B77150" stop-opacity="0.4"/><stop offset="0.78" stop-color="#B77150" stop-opacity="0"/></radialGradient><radialGradient id="earth" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 570) scale(652.8 56)"><stop offset="0" stop-color="#FFFBE6" stop-opacity="1"/><stop offset="0.1" stop-color="#F4B568" stop-opacity="1"/><stop offset="0.27" stop-color="#638FDC" stop-opacity="1"/><stop offset="0.52" stop-color="#244276" stop-opacity="1"/><stop offset="1" stop-color="#070F29" stop-opacity="1"/></radialGradient><clipPath id="card"><rect width="1280" height="640"/></clipPath></defs>
   <g clip-path="url(#card)"><rect width="1280" height="640" fill="url(#night)"/>
   <circle cx="51.2" cy="51.2" r="1.6" fill="#FFFFFF" opacity="0.6"/>
@@ -22,8 +22,11 @@
   <rect width="1280" height="640" fill="url(#sun)"/>
   <ellipse cx="640" cy="700" rx="1088" ry="130" fill="url(#earth)" stroke="#7AB4FF" stroke-width="2"/>
   </g>
-  <text x="72" y="250" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="88" font-weight="700" fill="#FFFFFF" text-anchor="start">context-report</text>
-  <text x="74" y="318" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="32" font-weight="400" fill="#D0DCF2" text-anchor="start">an open report of whether an agent context artifact actually works</text>
-  <rect x="74" y="372" width="760" height="2" rx="0" fill="#2C3A57"/>
-  <text x="74" y="434" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="32" font-weight="600" fill="#FFDF99" text-anchor="start">4 of 11 rows recomputed from the artifact, fresh</text>
+  <rect x="96" y="92" width="64" height="64" rx="16.8421" fill="#0d1626" stroke="#8a7440" stroke-width="1.2"/>
+  <path transform="translate(108.8 104.8) scale(1.2)" d="M10 2v7m12-7v7M5 9h22v5a11 11 0 0 1-22 0Z M16 25v5" fill="none" stroke="#e6c374" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="180" y="137" class="sans" font-size="40" font-weight="700" letter-spacing="-1" fill="#fff">context-report</text>
+  <text x="96" y="268" class="sans" font-size="88" font-weight="700" letter-spacing="-2.6" fill="#fff">Does your plugin</text>
+  <text x="96" y="360" class="sans" font-size="88" font-weight="700" letter-spacing="-2.6" fill="#FFDF99">really run?</text>
+  <text x="96" y="432" class="sans" font-size="30" fill="#D0DCF2">Finds what is broken in an agent plugin, and tells you the fix.</text>
+  <text x="96" y="490" class="mono" font-size="26" fill="#FFDF99">3 of 18 public plugins we measured had hooks that never run</text>
 </svg>

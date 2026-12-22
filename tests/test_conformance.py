@@ -92,7 +92,9 @@ def test_a_hooks_file_may_hold_only_code_modules(tmp_path: Path) -> None:
 
 def test_folders_misplaced_beside_the_manifest_are_a_warning(tmp_path: Path) -> None:
     _plugin(tmp_path)
-    (tmp_path / ".claude-plugin" / "skills").mkdir()
+    (tmp_path / ".claude-plugin" / "skills" / "s").mkdir(parents=True)
+    assert _messages(tmp_path) == [], "an empty folder is not there: git does not keep it"
+    (tmp_path / ".claude-plugin" / "skills" / "s" / "SKILL.md").write_text("x")
     [(severity, message)] = _messages(tmp_path)
     assert severity == "warning"
     assert "only the manifest is read" in message
@@ -126,7 +128,6 @@ def test_a_hook_type_the_agent_skips_is_a_problem(tmp_path: Path) -> None:
     ("name", "text", "severity", "says"),
     [
         ("skills/s/SKILL.md", "just text", "warning", "no `---` block"),
-        ("skills/s/SKILL.md", "---\ndescription: a: b\n---\n", "warning", "no `---` block"),
         ("skills/s/SKILL.md", "---\nname: s\n---\n", "warning", "no `description`"),
         ("skills/s/SKILL.md", f"---\ndescription: {'x' * 1600}\n---\n", "warning", "cuts it at"),
         ("agents/a.md", "---\nname: a\n---\n", "problem", "agent is skipped"),

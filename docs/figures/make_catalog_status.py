@@ -100,7 +100,7 @@ def render(t: dict, name: str) -> str:  # noqa: ARG001 -- write_pair's render(t,
     svg += p.text(
         MARGIN,
         26,
-        "one cell per statement's result, from the 18-plugin catalog sample",
+        f"{n} public Claude Code plugins, one cell per result",
         t["gold"],
         14,
         weight="700",
