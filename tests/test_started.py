@@ -100,6 +100,13 @@ def _plugin(root: Path, files: dict[str, str], event: str = "Stop", **handler: A
             "python3 /p/my\\ gone.py",
             "/p/my gone.py",
         ),
+        (
+            127,
+            "/usr/bin/env: \u2018gone\u2019: No such file or directory\n"
+            "/usr/bin/env: use -[v]S to pass options in shebang lines",
+            "/p/h.sh",
+            "gone",
+        ),
         # a name put together by the shell is in the plugin, if not in the command
         (2, "sh: 0: cannot open /p/gone.sh: No such file", 'f=gone; sh "/p/$f.sh"', "/p/gone.sh"),
         (2, "sh: 1: cd: can't cd to /p/gone", "cd /p/gone && ./h.sh", "/p/gone"),

@@ -53,7 +53,8 @@ _BY_INTERPRETER = tuple(
     )
 )
 _BY_ENV = re.compile(
-    r"^(?:\S*/)?env: ['\u2018]?(?P<name>.+?)['\u2019]?: No such file or directory\s*$"
+    r"^(?:\S*/)?env: ['\u2018]?(?P<name>.+?)['\u2019]?: No such file or directory\s*$",
+    re.M,  # some versions add a line of advice
 )
 _SYNTAX = re.compile(
     rf"^(?P<who>{_SHELL}|\S+):(?: -c:)? (?:line )?\d+: "
