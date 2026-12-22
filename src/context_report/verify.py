@@ -8,6 +8,10 @@ from typing import Any, Protocol
 from context_report.rows import CLAIMED, NOT_MEASURED, RE_DERIVABLE, STATEMENT_TYPE
 from context_report.statement import digest_path, now_utc, validate
 
+_OUTPUT_TEXT = frozenset({"stderr_first_line", "stdout_first_line"})
+#: The rows that hold what a hook printed.
+_PRINTS = frozenset({"reachability", "fault.malformedOutput"})
+
 SVR_PREDICATE_TYPE = "https://in-toto.io/attestation/svr/v0.2"
 
 
@@ -52,20 +56,22 @@ def verify_statement(stmt: dict[str, Any], *, subject_path: str | None = None) -
     subject_digest_matches: bool | None = None
     if subject_path is not None:
         try:
-            expected = stmt["subject"][0]["digest"]["sha256"]
-        except (KeyError, IndexError, TypeError):
+            (only,) = stmt["subject"]  # a second one would go unchecked
+            expected = only["digest"]["sha256"]
+        except (KeyError, TypeError, ValueError):
             expected = None
         subject_digest_matches = expected is not None and digest_path(subject_path) == expected
 
-    attributes = stmt.get("predicate", {}).get("attributes", [])
+    predicate = stmt.get("predicate") if isinstance(stmt, dict) else None
+    attributes = predicate.get("attributes") if isinstance(predicate, dict) else None
     row_summaries = [
         RowSummary(
-            attribute=a.get("attribute", ""),
-            basis=a.get("basis", ""),
-            result=a.get("result", ""),
+            attribute=str(a.get("attribute", "")),
+            basis=str(a.get("basis", "")),
+            result=str(a.get("result", "")),
             has_input_hash=bool(a.get("inputHash")),
         )
-        for a in attributes
+        for a in (attributes if isinstance(attributes, list) else [])
         if isinstance(a, dict)
     ]
     claimed = [r.attribute for r in row_summaries if r.basis == CLAIMED]
@@ -103,17 +109,65 @@ class Diff:
     reported_row: dict[str, Any]
     recomputed_row: dict[str, Any]
     matches: bool
+    #: What the row holds that differs or cannot be derived, and so was not judged.
+    not_compared: tuple[str, ...] = ()
 
 
 def _measurements_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
-    """Exact match, unless the row is environmentSensitive: then unit and n >= 1 on both sides."""
+    """Exact match, unless the row is environmentSensitive: then unit and n >= 1 on both sides.
+
+    The recomputed row says which it is: a report cannot loosen its own check.
+    """
     reported_m, recomputed_m = reported.get("measurement"), recomputed.get("measurement")
     if reported_m is None or recomputed_m is None:
         return False
-    if reported.get("environmentSensitive") is not True:
+    if recomputed.get("environmentSensitive") is not True:
         return reported_m == recomputed_m
     same_unit = reported_m.get("unit") == recomputed_m.get("unit")
     return same_unit and reported_m.get("n", 0) >= 1 and recomputed_m.get("n", 0) >= 1
+
+
+def _masked(value: Any) -> Any:
+    """`value` with the first lines a hook printed blanked: they may hold a path, time or pid."""
+    if isinstance(value, dict):
+        return {k: "" if k in _OUTPUT_TEXT else _masked(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_masked(v) for v in value]
+    return value
+
+
+def _comparable_values(row: dict[str, Any], recomputed: dict[str, Any]) -> Any:
+    """A row's `values` as far as they must be equal: no printed text, and no timings."""
+    values = row.get("values")
+    if recomputed.get("environmentSensitive") is True and isinstance(values, dict):
+        return {**values, "perHook": sorted(values.get("perHook") or {})}
+    return _masked(values) if recomputed.get("attribute") in _PRINTS else values
+
+
+def _account_matches(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
+    """What the row says about itself: how it was measured, why it came out so, and how often."""
+    same = ("conditions", "reasoning", "environmentSensitive")
+    if any(reported.get(k) != recomputed.get(k) for k in same):
+        return False
+    if any(k in reported and k not in recomputed for k in ("estimate", "environment")):
+        return False
+    samples = (reported.get("measurement") or {}).get("n")
+    promised = (reported.get("conditions") or {}).get("n", samples)
+    return samples is None or samples == promised
+
+
+def _not_compared(reported: dict[str, Any], recomputed: dict[str, Any]) -> tuple[str, ...]:
+    """What still rests on the author's word in a row that matches, so a reader can be told."""
+    out = []
+    if reported.get("evidence"):
+        out.append("its evidence links")
+    if reported.get("environment") != recomputed.get("environment"):
+        out.append("its environment")
+    if recomputed.get("environmentSensitive") is True:
+        out.append("its times")
+    elif reported.get("values") != recomputed.get("values"):
+        out.append("the text the hook printed")
+    return tuple(out)
 
 
 def _rows_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
@@ -125,7 +179,11 @@ def _rows_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
     """
     if reported.get("result") != recomputed.get("result"):
         return False
-    if reported.get("values") != recomputed.get("values"):
+    if "inputHash" in recomputed and reported.get("inputHash") != recomputed["inputHash"]:
+        return False
+    if _comparable_values(reported, recomputed) != _comparable_values(recomputed, recomputed):
+        return False
+    if "inputHash" in recomputed and not _account_matches(reported, recomputed):
         return False
     if "measurement" in reported or "measurement" in recomputed:
         return _measurements_match(reported, recomputed)
@@ -153,6 +211,7 @@ def recompute_rows(
                         reported_row=row,
                         recomputed_row=recomputed,
                         matches=_rows_match(row, recomputed),
+                        not_compared=_not_compared(row, recomputed),
                     )
                 )
                 break

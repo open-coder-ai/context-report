@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from context_report.efficacy.core import RuleCard, Scenario
 from context_report.efficacy.rules import extract_all
-from context_report.produce.cost import injected_text_paths
+from context_report.produce.parts import AGENT, COMMAND, parts_of
 from context_report.run.manifest import Manifest, ManifestError, Subject
 
 
@@ -47,7 +47,10 @@ def _rules_of(subject: Subject, manifest: Manifest) -> list:
     The extractor is a heuristic; a case author who tags `rule:<id>` for a block it read as
     description knows better, and that block becomes a rule for this run, in source order.
     """
-    found = extract_all(injected_text_paths(subject.path, subject.kind))
+    parts = parts_of(subject.path, subject.kind, manifest.target.name)
+    if subject.kind == "plugin":  # a command's or an agent's text binds only whoever invokes it
+        parts = [p for p in parts if p.kind not in (AGENT, COMMAND)]
+    found = extract_all([p.path for p in parts])
     named = {rid for task in manifest.tasks_for(subject.id) for rid in task.rules}
     known = {r.id for r in found.rules}
     promoted = [c for c in found.candidates if c.id in named and c.id not in known]

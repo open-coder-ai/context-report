@@ -19,9 +19,11 @@ EXAMPLE = json.loads(
 def test_all_lists_the_intended_surface():
     assert context_report.__all__ == [
         "__version__",
+        "check",
         "history_markdown",
         "load_manifest",
         "produce_statement",
+        "recompute",
         "render_history",
         "render_table",
         "resolve_run_dir",

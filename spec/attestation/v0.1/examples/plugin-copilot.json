@@ -13,7 +13,7 @@
     "target": {"name": "copilot", "annotations": {"clientVersion": "1.104"}},
     "producer": {
       "id": "https://github.com/acme/my-plugin/.github/workflows/context-report.yml@refs/tags/v1.4.0",
-      "version": {"context-report": "0.1.0"}
+      "version": {"context-report": "0.3.0"}
     },
     "metadata": {
       "invocationId": "https://github.com/acme/my-plugin/actions/runs/123456",
@@ -24,7 +24,7 @@
       {"name": "context-report.config.json", "digest": {"sha256": "aa0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8000"}}
     ],
     "resolvedDependencies": [
-      {"uri": "pkg:pypi/context-report@0.1.0", "digest": {"sha256": "bb0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8001"}}
+      {"uri": "pkg:pypi/context-report@0.3.0", "digest": {"sha256": "bb0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8001"}}
     ],
     "attributes": [
       {
@@ -32,7 +32,8 @@
         "basis": "re-derivable",
         "result": "PASSED",
         "inputHash": "sha256:cc0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8002",
-        "conditions": {"cwdTested": ["/", "/src", "/src/deep"]},
+        "conditions": {"cwdTested": ["root", "nested", "parent", "outside"]},
+        "values": {"reachable_from": ["root", "nested", "parent", "outside"], "unreachable_from": []},
         "evidence": [{"name": "reachability.log", "digest": {"sha256": "dd0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8003"}}]
       },
       {
@@ -56,7 +57,7 @@
         "result": "PASSED",
         "inputHash": "sha256:110c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8006",
         "environmentSensitive": true,
-        "environment": {"runner": "ubuntu-24.04", "cpu": "x86_64"},
+        "environment": {"platform": "Linux-6.8-x86_64", "python": "3.12.8", "cpu_count": 4},
         "measurement": {"unit": "ms", "n": 200, "percentiles": {"50": 143, "95": 210, "99": 380}, "min": 98, "max": 512, "mean": 151, "stddev": 44}
       },
       {

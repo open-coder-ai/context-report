@@ -1,0 +1,12 @@
+{
+  "name": "context-report",
+  "version": "0.3.0",
+  "description": "Finds what is broken in an agent plugin and fixes it, and can start its hooks to see if they really run.",
+  "author": {
+    "name": "open-coder-ai"
+  },
+  "homepage": "https://github.com/open-coder-ai/context-report",
+  "repository": "https://github.com/open-coder-ai/context-report",
+  "license": "Apache-2.0",
+  "agents": "copilot/agents/"
+}

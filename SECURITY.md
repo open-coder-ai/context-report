@@ -4,11 +4,11 @@
 
 | Version | Supported |
 |---|---|
-| 0.1.x (latest) | yes |
+| 0.3.x (latest) | yes |
 | older | no |
 
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0. Only
-the latest `0.1.x` release is supported.
+the latest `0.3.x` release is supported.
 
 ## Reporting a vulnerability
 
@@ -28,6 +28,18 @@ Confirmed vulnerabilities are fixed in a patch release and credited to the
 reporter unless they prefer otherwise.
 
 ## Threat model
+
+### Some commands run the plugin's own code
+
+`check --run`, `produce`, `verify --run-hooks` and `run` start the hooks of the plugin they are given, with
+your permissions. They do so in a copy, with the variables of a GitHub runner taken away, so that a hook
+cannot change the plugin or the next step of a workflow by accident. That is **not a sandbox**: a hook can
+still read your files and use the network. For a plugin you do not trust, use a container without secrets.
+Every other command only reads files; code that runs without one of these four is a vulnerability.
+
+The GitHub Action refuses `run: true` on every event except `push`, `pull_request`, `merge_group`,
+`schedule` and `workflow_dispatch`. Text from the plugin that a workflow runner would obey, or that would
+forge a line of `verify`, is a vulnerability too.
 
 The spec's central honesty claim is the `basis` field (`re-derivable` vs.
 `claimed`) and the `inputHash` that backs a `re-derivable` row. The two limits

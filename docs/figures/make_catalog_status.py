@@ -28,11 +28,17 @@ ATTRS = [
 ]
 
 # Every result this grid actually contains (verified against the committed statements): PASSED,
-# FAILED and Error are three distinct, evidence-bearing outcomes -- the ENFORCEMENT ramp's three
-# steps, ordered here from least to most cause for concern. NotApplicable is not a fourth grade of
-# that ramp: it means the row does not apply (e.g. "declares no hooks"), which is absence of
-# evidence, so it is always NEUTRAL, never a ramp colour.
-GLYPHS = {"PASSED": "P", "Error": "E", "FAILED": "F", "NotApplicable": "-"}
+# FAILED and Error are three distinct, evidence-bearing outcomes, so each takes the palette's
+# colour for that meaning (good, bad, cannot tell) and says it with a sign and a word.
+# NotApplicable means the row does not apply (e.g. "declares no hooks"), which is absence of
+# evidence, so it is always NEUTRAL.
+WORDS = {
+    "PASSED": "✓ passed",
+    "Error": "? error",
+    "FAILED": "\N{MULTIPLICATION SIGN} failed",
+    "NotApplicable": "\N{EN DASH} n/a",
+}
+MEANING = {"PASSED": p.GOOD, "Error": p.UNSURE, "FAILED": p.BAD}
 RESULT_ORDER = ["PASSED", "Error", "FAILED", "NotApplicable"]
 
 W = 700
@@ -64,16 +70,12 @@ def _load_plugins() -> list[dict]:
 
 
 def _cell_colour(result: str, t: dict) -> str:
-    if result == "NotApplicable":
-        return t["neutral"]
-    return t["enforcement"][RESULT_ORDER.index(result)]
+    return MEANING[result]["fill"] if result in MEANING else t["neutral"]
 
 
 def _cell_text_colour(result: str, t: dict) -> str:
-    """Dark glyph on a light fill, light glyph on a dark fill; NEUTRAL always reads as text."""
-    if result in ("Error", "FAILED"):
-        return t["surface"]
-    return t["text"]
+    """Each meaning has its own letters on its own fill; NEUTRAL takes quiet ones."""
+    return MEANING[result]["text"] if result in MEANING else t["secondary"]
 
 
 def render(t: dict, name: str) -> str:  # noqa: ARG001 -- write_pair's render(t, name) contract
@@ -81,7 +83,7 @@ def render(t: dict, name: str) -> str:  # noqa: ARG001 -- write_pair's render(t,
     n = len(plugins)
     grid_bottom = GRID_TOP + n * ROW_H
     legend_y = grid_bottom + 28
-    height = legend_y + 24
+    height = legend_y + 32
 
     svg = p.open_svg(
         W,
@@ -98,9 +100,10 @@ def render(t: dict, name: str) -> str:  # noqa: ARG001 -- write_pair's render(t,
     svg += p.text(
         MARGIN,
         26,
-        "one cell per statement's result, from the 18-plugin catalog sample",
-        t["secondary"],
-        12,
+        f"{n} public Claude Code plugins, one cell per result",
+        t["gold"],
+        14,
+        weight="700",
     )
 
     for col, (_attr, label) in enumerate(ATTRS):
@@ -108,7 +111,7 @@ def render(t: dict, name: str) -> str:  # noqa: ARG001 -- write_pair's render(t,
         lines = label.split("\n")
         y0 = HEADER_TOP + 14 if len(lines) == 1 else HEADER_TOP + 6
         for i, line in enumerate(lines):
-            svg += p.text(cx, y0 + i * 14, line, t["text"], 11, weight="600", anchor="middle")
+            svg += p.text(cx, y0 + i * 14, line, t["text"], 13, weight="600", anchor="middle")
 
     for row, plugin in enumerate(plugins):
         y = GRID_TOP + row * ROW_H
@@ -117,7 +120,7 @@ def render(t: dict, name: str) -> str:  # noqa: ARG001 -- write_pair's render(t,
             y + ROW_H / 2 + 4,
             plugin["plugin"],
             t["text"],
-            10,
+            11.5,
             p.MONO,
         )
         for col, (attr, _label) in enumerate(ATTRS):
@@ -128,40 +131,33 @@ def render(t: dict, name: str) -> str:  # noqa: ARG001 -- write_pair's render(t,
             svg += p.text(
                 x + (COL_W - 2 * p.GAP) / 2,
                 y + ROW_H / 2 + 4,
-                GLYPHS[result],
+                WORDS[result],
                 _cell_text_colour(result, t),
-                10,
+                12,
                 weight="600",
                 anchor="middle",
             )
 
-    entries = [
-        (
-            r,
-            {
-                "PASSED": "PASSED",
-                "Error": "Error",
-                "FAILED": "FAILED",
-                "NotApplicable": "n/a (not applicable)",
-            }[r],
-        )
-        for r in RESULT_ORDER
-    ]
+    entries = {
+        "PASSED": "row passed",
+        "Error": "could not tell",
+        "FAILED": "row failed",
+        "NotApplicable": "does not apply",
+    }
     entry_w = (W - 2 * MARGIN) / len(entries)
-    for i, (result, label) in enumerate(entries):
+    for i, result in enumerate(RESULT_ORDER):
         x = MARGIN + i * entry_w
-        fill = _cell_colour(result, t)
-        svg += p.box(x, legend_y, 16, 16, fill, rx=3)
+        svg += p.box(x, legend_y, 72, 20, _cell_colour(result, t), rx=3)
         svg += p.text(
-            x + 8,
-            legend_y + 12,
-            GLYPHS[result],
+            x + 36,
+            legend_y + 14,
+            WORDS[result],
             _cell_text_colour(result, t),
-            9,
+            12,
             weight="600",
             anchor="middle",
         )
-        svg += p.text(x + 22, legend_y + 12, label, t["secondary"], 11)
+        svg += p.text(x + 78, legend_y + 14, entries[result], t["secondary"], 12)
 
     return svg + p.close_svg()
 

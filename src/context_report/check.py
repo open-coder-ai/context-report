@@ -1,0 +1,344 @@
+"""`context-report check`: what is wrong with a plugin, skill or instruction file, and the fix.
+
+It reads files and runs nothing, unless `--run` is given.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+from context_report import annotate, page
+from context_report.locate import (
+    DEFAULT_TARGET,
+    kind_of,
+    manifest_targets,
+    marketplace_of,
+    targets_of,
+)
+from context_report.produce import discover, payloads, static
+from context_report.produce.conformance import OLD_RULES_DAYS, never_runs, rules_age, ruleset
+from context_report.produce.conformance import findings as structure_findings
+from context_report.produce.cost import context_tokens_row
+from context_report.produce.findings import PROBLEM, Checked, Finding, problem, warning
+from context_report.produce.parts import parts_of, uncounted
+from context_report.produce.reachability import HookError, run_attempts, start_folders
+from context_report.produce.run import parse_env
+from context_report.produce.workdir import hook_environ, scoped_environ, workdir
+from context_report.terminal import emit, printable
+
+_FOLDER = {
+    "root": "the plugin's folder",
+    "nested": "a folder inside the plugin",
+    "parent": "the folder above the plugin",
+    "outside": "an unrelated folder",
+}
+#: What `--run` can say of a hook, besides broken and unknown.
+RAN, FAILED = "ran", "failed"
+
+
+def _last_line(text: str) -> str:
+    """What an interpreter said last, which is where it names the error."""
+    return next((ln.strip() for ln in reversed(text.splitlines()) if ln.strip()), "")
+
+
+def _meanwhile(hook: discover.Hook, target: str, exit_code: int) -> str:
+    """What the agent does as long as this hook fails."""
+    if hook.event not in payloads.pre_tool_events(target):
+        return "an agent treats this as a hook that failed"
+    blocks = payloads.blocks_on_failure(target, hook.handler)
+    if payloads.lets_through(target, exit_code, "", blocks_on_failure=blocks):
+        return f"until it works, {target} goes ahead as if it had allowed the call"
+    return f"until it works, {target} refuses every call it is asked about"
+
+
+def _run_one(
+    hook: discover.Hook, plugin: Path, target: str
+) -> tuple[dict[str, str], Finding | None]:
+    """Start one hook from every folder its agent may start it in, and say how it went."""
+    if payloads.shape(target, hook.event):
+        payload, _ = payloads.pre_tool_payload(target, "true", cwd=str(plugin), event=hook.event)
+    else:
+        payload = payloads.event_payload(target, hook.event, cwd=str(plugin))
+    folders = start_folders(target, hook.event)
+    label = f"{hook.event} hook {hook.index + 1}"
+    try:
+        with hook_environ(hook):
+            runs = run_attempts(
+                hook.command, plugin, payload=payload, folders=folders, argv=hook.argv
+            )
+    except HookError:
+        why = "it did not finish in 10 seconds or could not be run"
+        found = warning(hook.source, f"{label}: {why}", "run it by hand to see what it waits for")
+        return {"status": static.UNKNOWN, "detail": why}, found
+    lost = [r for r in runs if not r.started]
+    if lost:
+        where = "any folder" if len(lost) == len(folders) else _FOLDER[lost[0].folder]
+        said = next(iter(lost[0].stderr.splitlines()), "")
+        detail = f"it does not start from {where}" + (f" ({said})" if said else "")
+        var = (discover.layout(target) or {}).get("root_var", "PLUGIN_ROOT")
+        fix = f"name its script through ${{{var}}} and check that the script is in the plugin"
+        if lost[0].missing and "/" not in lost[0].missing and len(lost) == len(folders):
+            fix = f"install `{lost[0].missing}`, or bring it with the plugin"
+        found = problem(hook.source, f"{label} can't start: {detail}", fix)
+        return {"status": static.BROKEN, "detail": detail}, found
+    failed = next(
+        (r for r in runs if r.exit_code not in (0, payloads.REFUSES) or r.fault),
+        None,
+    )
+    if failed:
+        said = _last_line(failed.stderr)
+        detail = f"it started, then ended with exit code {failed.exit_code}" + f": {said}" * bool(
+            said
+        )
+        fix = "run it by hand with the same input; " + _meanwhile(hook, target, failed.exit_code)
+        found = warning(hook.source, f"{label} failed: {detail}", fix)
+        return {"status": FAILED, "detail": detail}, found
+    return {"status": RAN, "detail": "it ran, whichever folder it was started from"}, None
+
+
+def _check_hooks(
+    plugin: Path, target: str, *, run: bool, env: dict[str, str]
+) -> tuple[dict[str, dict[str, str]], list[Finding]]:
+    """Each hook's status, and what running it found. What reading it finds is in `findings`."""
+    hooks = discover.discover_hooks(plugin, target)
+    statuses: dict[str, dict[str, str]] = {}
+    for h in hooks:
+        read = static.resolve(h, plugin, target)
+        statuses[h.hook_id] = {"status": read.status, "detail": read.detail}
+        never = never_runs(h.event, target)
+        if never or (never is None and read.status != static.BROKEN):
+            detail = f"`{h.event}` is not an event {target} is known to have"
+            status = static.BROKEN if never else static.UNKNOWN
+            statuses[h.hook_id] = {"status": status, "detail": detail}
+    setting = discover.user_setting(target)
+    unbroken = [
+        h
+        for h in hooks
+        if statuses[h.hook_id]["status"] != static.BROKEN and setting not in h.command
+    ]
+    found: list[Finding] = []
+    while run and unbroken:
+        with workdir(plugin, target) as work, scoped_environ({**work.variables, **env}):
+            while unbroken and work.plugin.is_dir():  # a hook may remove it: then a new copy
+                h = unbroken.pop(0)
+                statuses[h.hook_id], finding = _run_one(h, work.plugin, target)
+                if finding:
+                    found.append(finding)
+    return statuses, found
+
+
+def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
+    path: str | Path,
+    *,
+    kind: str | None = None,
+    target: str | None = None,
+    run: bool = False,
+    env: dict[str, str] | None = None,
+    listed: bool = False,
+) -> Checked:
+    """Check one artifact for one agent. Runs the plugin's own hooks only when `run` is true.
+
+    `listed` is a plugin named by a marketplace, whose entry may stand in for a manifest.
+    """
+    path = Path(path)
+    if path.name == "SKILL.md" and kind in (None, "skill"):
+        kind, path = "skill", path.parent
+    kind = kind or kind_of(path)
+    target = target or (targets_of(path)[0] if kind == "plugin" else DEFAULT_TARGET)
+    found = structure_findings(path, kind, target, listed=listed)
+    hooks: dict[str, dict[str, str]] = {}
+    manifest = None
+    if kind == "plugin":
+        manifest = discover.read_bundle(path, target).manifest
+        hooks, hook_findings = _check_hooks(path, target, run=run, env=env or {})
+        found.extend(hook_findings)
+    row = context_tokens_row(parts_of(path, kind, target, manifest), root=path, target=target)
+    if kind == "instruction-file" and not row.measurement:
+        found.append(problem(path.name, "can't be read as UTF-8 text", "save it as UTF-8"))
+    tokens = None
+    if row.measurement:
+        tokens = {
+            "alwaysOn": int(row.measurement.mean or 0),
+            "onInvoke": row.values["onInvoke"],
+            "notCounted": uncounted(path, kind, target),
+        }
+    found.sort(key=lambda f: f.severity != PROBLEM)  # problems first, otherwise in file order
+    folder = str(path if path.is_dir() else path.parent)
+    return Checked(path.resolve().name, kind, target, found, hooks, tokens, folder)
+
+
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}" + ("" if n == 1 else "s")
+
+
+#: The words for each status, in the order they are told.
+HOOK_WORDS = {
+    RAN: "ran",
+    static.STARTS: "can start",
+    FAILED: "failed",
+    static.BROKEN: "broken",
+    static.UNKNOWN: "can't be judged by reading",
+}
+
+
+def _hooks_line(hooks: dict[str, dict[str, str]], *, ran: bool) -> str:
+    tally = {s: sum(h["status"] == s for h in hooks.values()) for s in HOOK_WORDS}
+    always = (RAN if ran else static.STARTS, static.BROKEN)
+    words = {**HOOK_WORDS, static.UNKNOWN: "could not be judged"} if ran else HOOK_WORDS
+    parts = [f"{n} {words[s]}" for s, n in tally.items() if n or s in always]
+    if tally[static.UNKNOWN] and not ran:
+        parts[-1] += " (add --run to start them)"
+    return f"  Hooks    {len(hooks)} found: " + ", ".join(parts)
+
+
+def _render(c: Checked, *, ran: bool) -> str:
+    lines = [f"{printable(c.name)}: {c.kind} for {c.target}", ""]
+    for f in c.findings:
+        lines.append(f"  {f.severity.upper():8} {printable(f.path)}: {printable(f.message)}")
+        if f.detail:
+            lines.append(f"  {'':8} {printable(f.detail)}")
+        lines.append(f"  {'':8} fix: {printable(f.fix)}")
+    if c.findings:
+        lines.append("")
+    if c.hooks:
+        lines.append(_hooks_line(c.hooks, ran=ran))
+        lines.extend(
+            f"  {'':8} {printable(hook_id)}: {printable(h['detail'])}"
+            for hook_id, h in c.hooks.items()
+            if h["status"] == static.UNKNOWN
+        )
+    if c.tokens:
+        used = f", {c.tokens['onInvoke']:,} more as its parts are used" * bool(c.tokens["onInvoke"])
+        lines.append(f"  Context  about {c.tokens['alwaysOn']:,} tokens in every session{used}")
+        lines.extend(f"  {'':8} not counted: {n}" for n in c.tokens["notCounted"])
+    problems = sum(f.severity == PROBLEM for f in c.findings)
+    warnings = len(c.findings) - problems
+    lines.append(f"  Result   {_count(problems, 'problem')}, {_count(warnings, 'warning')}")
+    return "\n".join(lines) + "\n"
+
+
+def add_check_parser(subparsers: Any) -> None:
+    p = subparsers.add_parser(
+        "check",
+        help="find what is broken in a plugin, skill or instruction file, and how to fix it",
+        description="Find what is broken and how to fix it. Reads files and runs nothing, unless "
+        "--run is given. Exits 1 when it finds a problem.",
+    )
+    p.add_argument("path", nargs="?", default=".", help="the artifact, or a marketplace repository")
+    p.add_argument("--kind", choices=("plugin", "skill", "instruction-file", "subagent"))
+    p.add_argument(
+        "--target",
+        action="append",
+        choices=discover.targets(),
+        help="agent to check for; repeatable (default: every agent the plugin has a manifest for)",
+    )
+    p.add_argument(
+        "--run",
+        action="store_true",
+        help="also start every hook, in a copy of the plugin. This runs the plugin's own code with "
+        "your permissions; it is not a sandbox",
+    )
+    p.add_argument("--env", action="append", default=[], metavar="VAR=VALUE", help="used by --run")
+    p.add_argument("--strict", action="store_true", help="exit 1 on warnings too")
+    p.add_argument(
+        "--html", metavar="FILE", help="also write the result as a page to read or share"
+    )
+    form = p.add_mutually_exclusive_group()
+    form.add_argument("--json", action="store_true", dest="as_json", help="print it as JSON")
+    form.add_argument(
+        "--github",
+        action="store_true",
+        help="for a GitHub Actions step: also show each finding on its file and in the run summary",
+    )
+
+
+def _check_all(args: argparse.Namespace) -> tuple[list[Checked], list[Finding]]:
+    root = Path(args.path)
+    if not root.exists():
+        raise FileNotFoundError(f"{args.path} does not exist")
+    env = parse_env(args.env)
+    market = None if args.kind else marketplace_of(root)
+    plugins = dict(market.plugins) if market else {}
+    own = market is None or bool(discover.manifests_in(root)) or _has_parts(root)
+    listed_root = plugins.pop(root.resolve(), None)
+    paths = [*([root] if own or listed_root else []), *plugins]
+    out = []
+    for path in paths:
+        whole_skill = path.name == "SKILL.md"
+        kind = args.kind or (
+            "skill" if whole_skill else kind_of(path) if path == root else "plugin"
+        )
+        named = plugins.get(path) or listed_root or []
+        targets = args.target or [DEFAULT_TARGET]
+        if kind == "plugin" and not args.target:
+            targets = manifest_targets(path) or named or [DEFAULT_TARGET]
+        listed = bool(named)
+        out.extend(
+            check(path, kind=kind, target=t, run=args.run, env=env, listed=listed) for t in targets
+        )
+    problems = market.problems if market else []
+    if not out and not problems:
+        raise ValueError(f"{args.path} is a marketplace that keeps no plugin in this repository")
+    return out, problems
+
+
+def _has_parts(root: Path) -> bool:
+    """A marketplace's own folder may be a plugin without a manifest; its files say so."""
+    return (root / "hooks" / "hooks.json").is_file() or any(root.glob("skills/*/SKILL.md"))
+
+
+def _document(checked: list[Checked], listing: list[Finding], *, passed: bool) -> dict[str, Any]:
+    """`--json`: `passed` is what the exit code says; each `ok` means no problem in that one."""
+    return {
+        "passed": passed,
+        "rules": ruleset(),
+        "marketplace": [dataclasses.asdict(f) for f in listing],
+        "checked": [{**dataclasses.asdict(c), "ok": c.ok} for c in checked],
+    }
+
+
+def _text(checked: list[Checked], listing: list[Finding], *, ran: bool) -> str:
+    parts = [
+        f"{f.severity.upper()} {f.path}: {printable(f.message)}\n  fix: {f.fix}\n" for f in listing
+    ]
+    parts.extend(_render(c, ran=ran) for c in checked)
+    age = rules_age()
+    if age > OLD_RULES_DAYS:
+        parts.append(
+            f"The rules were read from the agents' documentation {age} days ago and may be out of "
+            "date: update context-report\n"
+        )
+    return "\n".join(parts).rstrip("\n")
+
+
+def run_check(args: argparse.Namespace) -> int:
+    try:
+        checked, listing = _check_all(args)
+    except (OSError, ValueError) as exc:
+        if args.github:  # only this: a line of its own could hold a command for the runner
+            annotate.show_error(str(exc))
+        else:
+            print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
+        return 2
+    failed = bool(listing) or any(not c.ok or (args.strict and c.findings) for c in checked)
+    if args.html:
+        try:
+            page.write(Path(args.html), checked, listing, ran=args.run)
+        except OSError as exc:
+            print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
+            return 2
+    if args.as_json:
+        print(json.dumps(_document(checked, listing, passed=not failed), indent=2))  # noqa: T201
+    elif args.github:
+        placed = [annotate.Placed(Path(args.path), f) for f in listing]
+        placed.extend(annotate.Placed(Path(c.folder), f) for c in checked for f in c.findings)
+        annotate.show(_text(checked, listing, ran=args.run), placed, os.environ)
+    else:
+        emit(_text(checked, listing, ran=args.run))
+    return 1 if failed else 0

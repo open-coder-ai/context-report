@@ -4,13 +4,22 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 
 import pytest
 
 from context_report.cli import main
 from context_report.produce.run import EXEC_ATTRIBUTES, produce_statement
-from context_report.rows import ATTRIBUTES, CLAIMED, NOT_APPLICABLE, NOT_AVAILABLE, PASSED
+from context_report.rows import (
+    ATTRIBUTES,
+    CLAIMED,
+    ERROR,
+    FAILED,
+    NOT_APPLICABLE,
+    NOT_AVAILABLE,
+    PASSED,
+)
 from context_report.statement import digest_path, validate
 
 GATE = (
@@ -144,8 +153,8 @@ def test_env_is_recorded_on_the_rows_that_ran_under_it(hook_dir: Path) -> None:
     )
     rows = _rows(stmt)
     assert rows["reachability"]["result"] == PASSED, "the variable made the script reachable"
-    assert rows["reachability"]["environment"]["env"]["MY_ROOT"] == str(hook_dir)
-    assert rows["cost.latency_ms"]["environment"]["env"]["MY_ROOT"] == str(hook_dir)
+    assert rows["reachability"]["environment"]["env"]["MY_ROOT"] == "<given>"
+    assert rows["cost.latency_ms"]["environment"]["env"]["MY_ROOT"] == "<given>"
     assert rows["reachability"]["environment"]["env"]["PYTHONDONTWRITEBYTECODE"] == "1"
 
 
@@ -169,7 +178,7 @@ def test_plugin_without_hooks_says_so(tmp_path: Path) -> None:
     stmt = produce_statement(subject=tmp_path, subject_kind="plugin", target="copilot")
     rows = _rows(stmt)
     assert rows["reachability"]["result"] == NOT_APPLICABLE
-    assert "the plugin declares no hooks" in rows["reachability"]["reasoning"]
+    assert "the plugin's hooks files declare no hook" in rows["reachability"]["reasoning"]
     assert rows["cost.context_tokens"]["result"] == PASSED
 
 
@@ -289,21 +298,26 @@ def test_plugin_discovers_hooks_and_derives_plugin_root(plugin_dir: Path) -> Non
 
     reach = rows["reachability"]
     assert reach["result"] == PASSED
-    assert set(reach["values"]["perHook"]) == {"PreToolUse:0", "PreToolUse:1"}
-    assert reach["environment"]["env"]["CLAUDE_PLUGIN_ROOT"] == str(plugin_dir)
-    for hook_values in reach["values"]["perHook"].values():
+    per_hook = reach["values"]["perHook"]
+    assert set(per_hook) == {"PreToolUse:0", "PreToolUse:1", "SessionStart:0"}
+    assert reach["environment"]["env"]["CLAUDE_PLUGIN_ROOT"] == "<subject>"
+    for hook_id in ("PreToolUse:0", "PreToolUse:1"):
+        hook_values = per_hook[hook_id]
+        assert hook_values["method"] == "run"
         assert set(hook_values["reachable_from"]) == {"root", "nested", "parent", "outside"}
     assert reach["values"]["reachable_from"] == ["root", "nested", "parent", "outside"]
     assert reach["values"]["unreachable_from"] == []
-    skipped = reach["values"]["skippedHooks"]
-    assert [s["hook_id"] for s in skipped] == ["SessionStart:0"]
-    assert skipped[0]["reason"] == "v0.1 measures pre-tool hooks only"
+    assert per_hook["SessionStart:0"]["method"] == "read", "a session-start hook is never fired"
+    assert per_hook["SessionStart:0"]["starts"] is True
+    assert "skippedHooks" not in reach["values"]
 
     fault = rows["fault.malformedOutput"]
     assert fault["result"] == PASSED
     assert set(fault["values"]["perHook"]) == {"PreToolUse:0", "PreToolUse:1"}
     assert fault["values"]["wouldAllowAny"] is True
-    assert [s["hook_id"] for s in fault["values"]["skippedHooks"]] == ["SessionStart:0"]
+    [skipped] = fault["values"]["skippedHooks"]
+    assert skipped["hook_id"] == "SessionStart:0"
+    assert "per tool call" in skipped["reason"]
 
     latency = rows["cost.latency_ms"]
     assert latency["result"] == PASSED
@@ -311,7 +325,7 @@ def test_plugin_discovers_hooks_and_derives_plugin_root(plugin_dir: Path) -> Non
     per_hook_means = [h["mean"] for h in latency["values"]["perHook"].values()]
     assert latency["measurement"]["mean"] == pytest.approx(sum(per_hook_means))
     assert latency["measurement"]["n"] == 2
-    assert latency["conditions"]["aggregation"] == "sum-across-hooks"
+    assert latency["conditions"]["aggregation"] == "sum-per-run"
     assert [s["hook_id"] for s in latency["values"]["skippedHooks"]] == ["SessionStart:0"]
 
 
@@ -349,7 +363,7 @@ def test_plugin_caller_env_overrides_discovered_root(plugin_dir: Path) -> None:
         n=2,
     )
     rows = _rows(stmt)
-    assert rows["reachability"]["environment"]["env"]["CLAUDE_PLUGIN_ROOT"] == str(other_root)
+    assert rows["reachability"]["environment"]["env"]["CLAUDE_PLUGIN_ROOT"] == "<given>"
     assert rows["reachability"]["result"] == PASSED
 
 
@@ -404,20 +418,79 @@ def test_plugin_flat_hook_entry_is_discovered(tmp_path: Path) -> None:
     stmt = produce_statement(subject=plugin, subject_kind="plugin", target="cursor", n=2)
     rows = _rows(stmt)
     assert rows["reachability"]["result"] == PASSED
-    assert rows["reachability"]["environment"]["env"]["CURSOR_PLUGIN_ROOT"] == str(plugin)
+    assert rows["reachability"]["environment"]["env"]["CURSOR_PLUGIN_ROOT"] == "<subject>"
 
 
-def test_plugin_with_hooks_but_none_pre_tool_stays_not_applicable(tmp_path: Path) -> None:
-    plugin = tmp_path / "plugin"
-    hooks_dir = plugin / "hooks"
-    hooks_dir.mkdir(parents=True)
-    hooks_json = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "true"}]}]}}
+@pytest.mark.parametrize(
+    ("command", "result", "says"),
+    [
+        ("sh ${CLAUDE_PLUGIN_ROOT}/hooks/start.sh", PASSED, ""),
+        ("sh ${CLAUDE_PLUGIN_ROOT}/gone.sh", FAILED, "gone.sh does not exist"),
+        ("true", NOT_AVAILABLE, "could be judged by reading"),
+    ],
+)
+def test_a_hook_on_another_event_is_judged_by_reading_it(
+    tmp_path: Path, command: str, result: str, says: str
+) -> None:
+    hooks_dir = tmp_path / "hooks"
+    hooks_dir.mkdir()
+    (hooks_dir / "start.sh").write_text("touch ran\n")
+    hooks_json = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": command}]}]}}
     (hooks_dir / "hooks.json").write_text(json.dumps(hooks_json))
 
-    stmt = produce_statement(subject=plugin, subject_kind="plugin", target="claude_code")
+    stmt = produce_statement(subject=tmp_path, subject_kind="plugin", target="claude_code")
+    assert validate(stmt) == []
     rows = _rows(stmt)
-    assert rows["reachability"]["result"] == NOT_APPLICABLE
-    assert "none on claude_code's pre-tool event" in rows["reachability"]["reasoning"]
+    assert rows["reachability"]["result"] == result
+    assert says in rows["reachability"].get("reasoning", "")
+    assert not list(tmp_path.rglob("ran")), "it must not have been started"
+    assert rows["cost.latency_ms"]["result"] == NOT_APPLICABLE
+    assert "none on claude_code's pre-tool event" in rows["cost.latency_ms"]["reasoning"]
+
+
+def test_an_unreadable_hooks_file_is_an_error_not_a_plugin_without_hooks(tmp_path: Path) -> None:
+    (tmp_path / "hooks").mkdir()
+    (tmp_path / "hooks" / "hooks.json").write_text('{"hooks": ')
+    stmt = produce_statement(subject=tmp_path, subject_kind="plugin", target="claude_code")
+    assert validate(stmt) == []
+    for attribute in EXEC_ATTRIBUTES:
+        row = _rows(stmt)[attribute]
+        assert row["result"] == ERROR, attribute
+        assert "hooks/hooks.json is not valid JSON" in row["reasoning"]
+    assert _rows(stmt)["conformance"]["result"] == FAILED
+
+
+def test_hook_rows_hash_the_same_wherever_the_plugin_is_checked_out(plugin_dir: Path) -> None:
+    """The payload names the plugin's folder; hashing it made these rows impossible to recompute."""
+    elsewhere = plugin_dir.parent / "another" / "place"
+    shutil.copytree(plugin_dir, elsewhere)
+    here, there = (
+        _rows(produce_statement(subject=p, subject_kind="plugin", target="claude_code", n=1))
+        for p in (plugin_dir, elsewhere)
+    )
+    for attribute in ("reachability", "fault.malformedOutput", "cost.latency_ms"):
+        assert here[attribute]["inputHash"] == there[attribute]["inputHash"], attribute
+
+
+def test_a_relative_subject_path_does_not_make_a_sound_hook_look_broken(
+    plugin_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(plugin_dir.parent)
+    subject = Path(plugin_dir.name)
+    stmt = produce_statement(subject=subject, subject_kind="plugin", target="claude_code", n=1)
+    assert _rows(stmt)["reachability"]["result"] == PASSED
+
+
+def test_a_cursor_hook_is_run_only_from_the_folder_cursor_starts_it_in(tmp_path: Path) -> None:
+    """Cursor starts a plugin's hooks in the plugin's folder, so a relative path is correct."""
+    (tmp_path / "hooks").mkdir()
+    (tmp_path / "guard.py").write_text(GATE)
+    hooks = {"beforeShellExecution": [{"command": "python3 ./guard.py"}]}
+    (tmp_path / "hooks" / "hooks.json").write_text(json.dumps({"version": 1, "hooks": hooks}))
+    stmt = produce_statement(subject=tmp_path, subject_kind="plugin", target="cursor", n=1)
+    reach = _rows(stmt)["reachability"]
+    assert reach["result"] == PASSED
+    assert reach["conditions"]["cwdTested"] == ["root"]
 
 
 def test_cli_rejects_hook_command_with_plugin_kind(plugin_dir: Path, capsys) -> None:
@@ -468,3 +541,16 @@ def test_a_python_hook_importing_a_sibling_does_not_write_pycache_into_the_subje
     )
     assert not (tmp_path / ".hooks" / "__pycache__").exists()
     assert _rows(stmt)["reachability"]["result"] == PASSED
+
+
+def test_would_allow_any_is_about_malformed_input_not_the_benign_control(plugin_dir: Path) -> None:
+    """A hook that refuses every malformed case but allows an ordinary call does not fail open."""
+    strict = "import sys, json\nd = json.loads(sys.stdin.read())\nd['tool_input']['command']\n"
+    for script in (plugin_dir / "scripts").iterdir():
+        script.write_text(strict)
+    hooks = plugin_dir / "hooks" / "hooks.json"
+    hooks.write_text(hooks.read_text().replace('"command":', '"onFailure": "block", "command":'))
+    stmt = produce_statement(subject=plugin_dir, subject_kind="plugin", target="claude_code", n=1)
+    values = _rows(stmt)["fault.malformedOutput"]["values"]
+    assert values["perHook"]["PreToolUse:0"]["control_benign"]["would_allow"] is True
+    assert values["wouldAllowAny"] is False

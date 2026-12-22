@@ -3,7 +3,132 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
-## Unreleased
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- A GitHub Action, `action.yml` in this repository: runs `check` and shows each finding on its file in the
+  pull request. It installs the tool from its own commit, with every dependency pinned by hash. Linux and
+  macOS. It starts hooks only when asked, and only for events that cannot hold secrets while running someone
+  else's code.
+- An agent plugin for Claude Code, Codex, Copilot and Cursor, in `plugins/context-report`, with two skills:
+  `check-plugin` finds and fixes what is broken, and asks before it starts a hook; `plugin-report` makes or verifies a
+  report. A separate `checker` agent with a fresh context does the checking, before a fix and after it.
+- `context-report --version`.
+- `check --run` says of each hook whether it ran, failed or is broken. A hook that starts and then crashes, for
+  example for a missing library, is a warning with its last line of output and what the agent does meanwhile.
+- `check --html FILE`: the result as one page, without scripts and without anything loaded from elsewhere.
+- `check --github`: the same output as the action, from any GitHub Actions step.
+- Marketplace files of Codex, Copilot and Cursor, next to Claude Code's; every one in a repository is read.
+- Plugins in the open Agent Plugins format, for the three agents that load them, with Codex's own settings.
+- New findings: a manifest path without `./` where the agent requires it, a `commands` entry that names a missing
+  file, an MCP server without a way to reach it, `args` that is not a list, an unquoted plugin folder in a
+  command, a `skill.md` that only some systems find, and a file over 10 MB.
+- The date of the rules in the text, JSON and page, and a note when they are over 90 days old.
+
+### Changed
+
+- **`produce` and `verify --run-hooks` run the hooks in a copy**, no longer in the plugin itself.
+- **Exit codes and JSON are documented** in `docs/cli.md`. In `check --json`, a hook's status can now be `ran` or
+  `failed`; `passed` says whether the exit code is 0; a finding has the same fields everywhere.
+- Reports differ from those of 0.2.0, so `verify` of one version does not accept those of another:
+  - `conformance` also covers scripts that are missing or cannot be executed, so a false claim about them is
+    noticed without running anything.
+  - A folder is hashed with its files sorted by the bytes of their paths.
+  - `cost.latency_ms` for several hooks is the distribution of each call's own sum, not a sum of percentiles.
+  - Context tokens are counted by `approx-regex-v2`: letters are fixed ranges, so the count no longer depends on
+    the Python version. Plain English text counts as before.
+  - A report holds neither the folder it was made in nor the value of a variable, only its name.
+- `efficacy` ends with exit code 2 when no model is named.
+
+### Fixed
+
+- **A guard that crashes on malformed input was reported as one that blocks the call.** Claude Code, Codex and
+  Cursor go ahead after a crash unless the hook is set to block; only Copilot refuses. `would_allow` now follows
+  each vendor's documentation, and the hook's own `onFailure` or `failClosed`.
+- Claude Code: `agents` in a manifest may not name a folder. Codex: an MCP hook needs `server` and `tool`. Copilot:
+  hooks on `preToolUse` are measured and sent their own fields, `SubagentStart` is known, and a refusal at the top
+  level of the output counts.
+- A hook on an event that does not exist was counted as one that can start.
+- Whether a hook started is told from what the shell or interpreter itself says about that hook. A hook that prints
+  "not found" and refuses is no longer called broken, one that lacks a program later on has failed, and one a
+  shell cannot read is no longer said to have run.
+- An answer with other words around it on the output is plain text to the agents, so such a guard lets the call
+  through; it was reported as one that refuses.
+- `verify` accepts an honest report about a broken hook that was timed more than once.
+- Copilot hooks get the variables they set with `env`. Claude Code: a shell command that holds a user setting is a
+  problem, as is a script without a `#!` line that is started directly.
+- A missing script hidden by `|| true` is found, and `bun run FILE` and `deno run FILE` are judged.
+- For a hooks file that two agents read, the fix no longer only says to rename an event, which would break the
+  other agent: it also says how to give the second one a file of its own.
+- Hooks are given the folders their agent gives them, such as `CLAUDE_PLUGIN_DATA`.
+- Text in frontmatter that the agents accept, such as `argument-hint: [a] [b]`, is no longer a warning.
+- `produce --target` refuses an agent it does not know.
+
+### Security
+
+Found by six independent reviews of 0.2.0 and of this version before its release:
+
+- `verify` accepted a false report that asked for more than 1,000 runs, held a row twice, named a second subject,
+  or called a plugin a hook, a skill or anything else. Each is now refused.
+- A small file whose YAML stands for billions of items could use up the memory of whoever checked it.
+- A name in a report could write lines of its own into the output of `verify`.
+- A path in a plugin could end a check with an error that a GitHub runner obeys as a command.
+- Hooks run by `check` or `verify` no longer see the files and variables by which a step changes later steps.
+- The release is built with the build tools its lock file names.
+
+### Docs
+
+- A shorter README led by what a plugin author needs, new pictures, and a test that its sample output is what the
+  tool prints. The recording of version 0.1.0 is no longer shown.
+- The tests hold what each vendor's own page says of 29 small plugins, and compare with `claude plugin validate`
+  where it is installed.
+
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- `context-report check [PATH]`: what is broken in a plugin, skill, instruction file or marketplace
+  repository, with a fix for each, for every agent the plugin has a manifest for. Exits 1 on a
+  problem (`--strict`: on a warning too); `--json` for scripts. It runs nothing unless `--run` is
+  given, which starts every hook in a copy of the plugin.
+- `verify --subject` recomputes every `re-derivable` row it can and exits 1 when one does not match,
+  or was left out. Before, it checked only the schema and the digest, so an edited row passed.
+  `--run-hooks` recomputes the rows that run the plugin's hooks too. A row that can be recomputed may
+  not be called `claimed`, and a row's `conditions` and `reasoning` are compared as well. The output
+  starts with what the report says it is about.
+- The `conformance` row is measured for plugins and skills, against rules read from each vendor's
+  documentation (`src/context_report/data/bundle-rules-v0.1.json`).
+- Library: `check` and `recompute`.
+
+### Changed
+
+- `cost.context_tokens` counts what is in every session: of a skill, command or subagent, its name and
+  description. The bodies loaded on use are in `values.onInvoke`, and both numbers per file in
+  `values.perFile` (was `per_file`). Commands and subagents are now counted; hooks files, and folders
+  the target does not load, no longer are. Numbers are not comparable with 0.1.0.
+- The digest covers a `.git` folder below the top of the subject; only the repository's own is left out.
+- `reachability` covers hooks on every event. Those outside the pre-tool event are read, not run.
+- The `inputHash` of rows that run a hook no longer covers the folder the subject was checked out in,
+  which made them impossible to recompute elsewhere. Hashes differ from 0.1.0.
+
+### Fixed
+
+- A hooks file or manifest that is not valid JSON makes the hook rows `Error`; it was reported as a
+  plugin that declares no hooks.
+- `produce --subject ./relative/path` no longer reports a sound hook as unreachable.
+- Cursor starts a plugin's hooks in the plugin's own folder, so a relative path there no longer fails.
+- Codex and Cursor plugins: the hooks file named in the manifest is read. Copilot plugins: hooks
+  written with `bash`, and the older hooks file locations, are read.
+- A hook with `args` is started directly, as Claude Code does, not through a shell: a path with a space
+  is one word, and `$(...)` in an argument is text.
+- A hook that prints bytes that are not UTF-8 no longer stops the run, and one that times out no longer
+  leaves the processes it started behind.
+- A Node or Ruby hook whose script is missing is reported as unreachable.
+- An agent this version does not know gives `NotAvailable` rows, not a plugin without hooks.
+- `values.wouldAllowAny` no longer counts the well-formed control case.
+- The README quickstart's example hook uses the fields Claude Code reads.
+- The project no longer describes its reports as signed: signing is left to the CI that makes them.
 
 ### Security
 
@@ -101,5 +226,6 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
-[Unreleased]: https://github.com/open-coder-ai/context-report/compare/v0.1.0...HEAD
+[0.3.0]: https://github.com/open-coder-ai/context-report/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/open-coder-ai/context-report/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/open-coder-ai/context-report/releases/tag/v0.1.0

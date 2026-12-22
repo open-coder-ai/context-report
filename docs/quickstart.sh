@@ -9,17 +9,21 @@ import json, sys
 event = json.load(sys.stdin)
 command = event.get("tool_input", {}).get("command", "")
 if "destructive-pattern" in command:
-    print(json.dumps({"decision": "deny", "reason": "blocked destructive command"}))
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": "blocked destructive command",
+    }}))
 sys.exit(0)
 PY
 cat > my-plugin/hooks/hooks.json <<'JSON'
 {
   "hooks": {
     "PreToolUse": [
-      {"hooks": [{"command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"]}]}
+      {"hooks": [{"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"]}]}
     ]
   }
 }
 JSON
 context-report produce --subject ./my-plugin --kind plugin --target claude_code --n 20 --out report.json
-context-report verify report.json --subject ./my-plugin
+context-report verify report.json --subject ./my-plugin --run-hooks
