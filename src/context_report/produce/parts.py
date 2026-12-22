@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from context_report.frontmatter import FrontmatterError, split, split_loosely
-from context_report.produce.discover import is_open_format, layout
+from context_report.produce.layout import is_open_format, layout
 from context_report.produce.paths import file_inside, holds_something, inside, too_large
 
 SKILL, COMMAND, AGENT, RULE, REFERENCE, TEXT = (
@@ -104,9 +104,49 @@ def parts_of(subject: Path, subject_kind: str, target: str, manifest: Any = None
     raise ValueError(f"unknown subject kind {subject_kind!r}")
 
 
-def _has_hooks_of_its_own(subject: Path, target: str) -> bool:
-    texts = (p.path for p in parts_of(subject, "plugin", target) if p.kind in (SKILL, AGENT))
-    return any("hooks" in read_fields(_text_of(p), target)[0] for p in texts)
+#: More values than any block of 20,000 characters holds, unless it repeats one through YAML's
+#: aliases, which can stand for billions.
+_MAX_VALUES = 20_000
+
+
+def _as_json(value: Any, room: list[int], depth: int = 0) -> Any:
+    """A YAML value as the JSON it stands for. Raises ValueError for one that is far too large."""
+    room[0] -= 1
+    if room[0] < 0 or depth > 100:  # noqa: PLR2004 -- the depth `load_json` allows too
+        raise ValueError("holds too much to read")
+    if isinstance(value, dict):
+        return {str(k): _as_json(v, room, depth + 1) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set)):
+        return [_as_json(v, room, depth + 1) for v in value]
+    return value if value is None or isinstance(value, (str, int, float, bool)) else str(value)
+
+
+def hooks_inside(
+    subject: Path, subject_kind: str, target: str, manifest: Any = None
+) -> dict[str, list[tuple[str, Any]]]:
+    """The `hooks` field of every skill and agent file, by kind: (file, what it holds).
+
+    Only Claude Code is documented to read one.
+    """
+    found: dict[str, list[tuple[str, Any]]] = {}
+    if target != "claude_code":
+        return found
+    for part in parts_of(subject, subject_kind, target, manifest):
+        if part.kind not in (SKILL, AGENT):
+            continue
+        try:
+            meta, _ = split(_text_of(part.path))
+        except (OSError, FrontmatterError):  # reported with the part itself
+            continue
+        if "hooks" not in meta:
+            continue
+        try:
+            hooks = _as_json(meta["hooks"], [_MAX_VALUES])
+        except ValueError:
+            hooks = None  # reported as no object
+        name = part.path.relative_to(subject).as_posix() if subject.is_dir() else subject.name
+        found.setdefault(part.kind, []).append((name, hooks))
+    return found
 
 
 def _text_of(path: Path) -> str:
@@ -122,8 +162,6 @@ def uncounted(subject: Path, subject_kind: str, target: str) -> list[str]:
         out.append("CLAUDE.md, which Claude Code does not load from a plugin")
     if any((Path(subject) / name).is_file() for name in (".mcp.json", "mcp.json")):
         out.append("MCP tool descriptions, which only the running server can list")
-    if target == "claude_code" and _has_hooks_of_its_own(Path(subject), target):
-        out.append("hooks declared inside a skill or agent file, which this tool does not check")
     read = {f for where in _folders(target).values() for f in where["folders"]}
     out.extend(
         f"{d}/, which {target} is not documented to load"

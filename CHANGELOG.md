@@ -3,6 +3,22 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
+## [Unreleased]
+
+### Added
+
+- `check` judges each hook's `matcher` by the agent's own rules: one that picks no tool or value the agent has,
+  one that names an MCP server without a tool, one the event ignores, and one that is no valid pattern.
+- Hooks written inside a skill file are read, checked, started with `--run` and part of a report, as Claude Code
+  runs them. Hooks in a plugin's agent file are a problem, because Claude Code ignores them.
+- `verify --hook-command`: confirms a report on a single hook, with the command as you know it.
+
+### Changed
+
+- A plugin's hooks are read up to 5,000 in all. A file that goes over is reported and not read, so no plugin can
+  keep the check busy.
+- The rules for each agent are a new version, so `verify` does not accept a `conformance` row of 0.3.0.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

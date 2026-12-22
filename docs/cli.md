@@ -75,9 +75,10 @@ Rows that need the plugin's hooks to run are recomputed only with `--run-hooks`;
 not recomputed, and nothing about them is confirmed. A hook's measured times are never compared, because they
 differ between machines: do not decide on the times in a report someone else wrote.
 
-A report on a bare hook (`produce --kind hook --hook-command ...`) holds the only mention of the command, and
-`verify` runs no command it knows from the report alone. So those rows stay unconfirmed, and with `--run-hooks`,
-which asks for every row, the exit code is 1. Put the hook in a plugin to make it checkable.
+`verify` runs no command it knows from the report alone. For a report on a single hook
+(`produce --kind hook --hook-command ...`), give the command yourself, exactly as it was given to `produce`:
+`verify ... --run-hooks --hook-command "..."`. Without it those rows stay unconfirmed, and with `--run-hooks`,
+which asks for every row, the exit code is then 1.
 
 If the report was made with `--env NAME=VALUE`, pass the same to `verify`. A report holds the names of such
 variables, never their values.

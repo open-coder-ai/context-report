@@ -6,31 +6,19 @@ import json
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from functools import lru_cache
-from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
 from context_report.produce.findings import Finding, problem
+from context_report.produce.layout import is_open_format, layout, table, targets
+from context_report.produce.parts import AGENT, SKILL, hooks_inside
 from context_report.produce.paths import TOO_LARGE, file_inside, inside, too_large, why_not
 
-OPEN_FORMAT = "https://agent-plugins.org/schemas/"  #: how an Agent Plugins manifest names itself
+__all__ = ["is_open_format", "layout", "targets"]  # from `layout`, for callers of this module
+
 OPEN_MANIFEST = "plugin.json"
-
-
-@lru_cache(maxsize=1)
-def _table() -> dict[str, Any]:
-    blob = files("context_report.data").joinpath("bundle-layout-v0.1.json").read_text("utf-8")
-    return json.loads(blob)["targets"]
-
-
-def targets() -> tuple[str, ...]:
-    return tuple(sorted(_table()))
-
-
-def layout(target: str) -> dict[str, Any] | None:
-    """The bundle-layout facts for `target` (hooks file, plugin-root var), or None if unknown."""
-    return _table().get(target)
+#: More than any plugin has, all its files together. Judging each takes time, whoever wrote them.
+MAX_HOOKS = 5_000
 
 
 @dataclass(frozen=True)
@@ -103,6 +91,32 @@ class HooksDoc:
     inline: bool = False
 
 
+def _size(doc: HooksDoc) -> int:
+    """How many things in this document would each be judged."""
+    hooks = doc.body.get("hooks", doc.body) if isinstance(doc.body, dict) else {}
+    if not isinstance(hooks, dict):
+        return 0
+    entries = [e for listed in hooks.values() if isinstance(listed, list) for e in listed]
+    inner = (e.get("hooks") if isinstance(e, dict) else None for e in entries)
+    return len(hooks) + sum(len(h) if isinstance(h, list) and h else 1 for h in inner)
+
+
+def _within_the_limit(docs: list[HooksDoc]) -> tuple[list[HooksDoc], list[Finding]]:
+    """The documents up to the most hooks a plugin may have, and what was left out."""
+    kept: list[HooksDoc] = []
+    refused: list[Finding] = []
+    room = MAX_HOOKS
+    for doc in docs:
+        size = _size(doc)
+        if size > room:
+            text = f"was not read: with it, the plugin has more than {MAX_HOOKS:,} hooks"
+            refused.append(problem(doc.source, text, "declare fewer hooks"))
+            continue
+        room -= size
+        kept.append(doc)
+    return kept, refused
+
+
 @dataclass(frozen=True)
 class Bundle:
     """What the client would read from a plugin: its manifest, its hooks documents, and every file
@@ -117,6 +131,8 @@ class Bundle:
     hook_env: bool = False
     #: Read as an Agent Plugins package, which holds fewer kinds of part than the client's own.
     open_format: bool = False
+    #: Hooks this client is documented to ignore for where they are written.
+    ignored: tuple[HooksDoc, ...] = ()
 
 
 #: Deeper nesting than any real file has. A fixed limit, because the interpreter's own differs
@@ -239,10 +255,6 @@ def _present(root: Path, name: str) -> bool:
     return (root / name).is_symlink() or file_inside(root, name) is not None
 
 
-def is_open_format(manifest: Any) -> bool:
-    return isinstance(manifest, dict) and str(manifest.get("$schema")).startswith(OPEN_FORMAT)
-
-
 def client_settings(manifest: Any, key: str | None) -> dict[str, Any] | None:
     """What an Agent Plugins manifest says to one client, under `extensions`."""
     extensions = manifest.get("extensions") if isinstance(manifest, dict) and key else None
@@ -326,20 +338,27 @@ def read_bundle(subject_path: Path, target: str) -> Bundle:
             unreadable.append(bad)
         else:
             docs.append(HooksDoc(name, body))
+    in_parts = {
+        kind: [HooksDoc(name, {"hooks": hooks}) for name, hooks in found]
+        for kind, found in hooks_inside(root, "plugin", target, manifest.body).items()
+    }
+    docs, refused = _within_the_limit([*docs, *inline, *in_parts.get(SKILL, [])])
+    unreadable.extend(refused)
     return Bundle(
         manifest.path,
         manifest.body,
-        tuple(docs + inline),
+        tuple(docs),
         tuple(unreadable),
         tuple(info["command_fields"]),
         info["hook_env"],
         manifest.open_format,
+        tuple(in_parts.get(AGENT, [])),
     )
 
 
 def manifests_in(root: Path) -> list[str]:
     """Every plugin manifest this folder carries, whichever client it is for."""
-    names = dict.fromkeys(m for info in _table().values() for m in info["manifests"])
+    names = dict.fromkeys(m for info in table().values() for m in info["manifests"])
     return [m for m in names if (Path(root) / m).is_file()]
 
 

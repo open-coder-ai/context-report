@@ -5,6 +5,7 @@ from __future__ import annotations
 import difflib
 import json
 import re
+from dataclasses import replace
 from datetime import date, datetime, timezone
 from functools import lru_cache
 from importlib.resources import files
@@ -12,26 +13,26 @@ from pathlib import Path
 from typing import Any
 
 from context_report.frontmatter import FrontmatterError, split
-from context_report.produce import static
+from context_report.produce import matcher, static
 from context_report.produce.discover import (
     Bundle,
     Hook,
     HooksDoc,
     event_entries,
     hooks_in,
-    is_open_format,
-    layout,
     load_json,
     no_dot_slash,
     read_bundle,
 )
 from context_report.produce.findings import PROBLEM, Finding, problem, warning
+from context_report.produce.layout import is_open_format, layout
 from context_report.produce.parts import (
     AGENT,
     COMMAND,
     SKILL,
     Part,
     field_text,
+    hooks_inside,
     parts_of,
     read_fields,
 )
@@ -227,7 +228,11 @@ def _entry_findings(
                 'write it as {"hooks": [{"type": "command", "command": "..."}]}',
             )
         ]
-    found = (_handler_finding(source, where, h, rules, target) for h in handlers)
+    found = [_handler_finding(source, where, h, rules, target) for h in handlers]
+    if "matcher" in entry:
+        event = where.split(" ", 1)[0]
+        wrong = matcher.judge(entry["matcher"], event, rules["matchers"], target)
+        found.append(wrong and replace(wrong, path=source, message=f"{where}: {wrong.message}"))
     return [f for f in found if f]
 
 
@@ -394,6 +399,18 @@ def _hook_findings(root: Path, hooks: list[Hook], target: str) -> list[Finding]:
     return out
 
 
+def _ignored_findings(docs: tuple[HooksDoc, ...], target: str) -> list[Finding]:
+    return [
+        problem(
+            doc.source,
+            f"declares hooks, which {target} ignores in a plugin's agent file, so they never run",
+            "declare them in the plugin's hooks file",
+        )
+        for doc in docs
+        if doc.body["hooks"]
+    ]
+
+
 def _unread_findings(root: Path, bundle: Bundle, target: str) -> list[Finding]:
     """Files that look like part of the plugin and that this client never reads."""
     out = []
@@ -524,8 +541,13 @@ def findings(
         for doc in bundle.docs:
             out.extend(_doc_findings(doc, rules, target))
             out.extend(_module_findings(subject, doc, rules))
+        out.extend(_ignored_findings(bundle.ignored, target))
         out.extend(_hook_findings(subject, hooks_in(bundle), target))
         out.extend(_unread_findings(subject, bundle, target))
+    else:
+        for found in hooks_inside(subject, subject_kind, target).values():
+            for name, hooks in found:
+                out.extend(_doc_findings(HooksDoc(name, {"hooks": hooks}), rules, target))
     for part in parts_of(subject, subject_kind, target, manifest):
         if part.kind in (SKILL, COMMAND, AGENT):
             name = part.path.relative_to(subject).as_posix() if subject.is_dir() else subject.name

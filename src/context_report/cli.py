@@ -43,6 +43,11 @@ def _add_verify_parser(subparsers: Any) -> None:
         help="also recompute the rows that run hooks: in a copy, with your permissions",
     )
     verify_parser.add_argument(
+        "--hook-command",
+        default=None,
+        help="the command of a report on a single hook, as you know it; used by --run-hooks",
+    )
+    verify_parser.add_argument(
         "--env",
         action="append",
         default=[],
@@ -208,6 +213,10 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _run_verify(args: argparse.Namespace) -> int:
+    if args.hook_command and not args.run_hooks:
+        text = "error: --hook-command needs --run-hooks: without it nothing is run"
+        print(text, file=sys.stderr)  # noqa: T201
+        return 2
     try:
         stmt = _load_json(args.statement)
     except (OSError, ValueError, RecursionError) as exc:
@@ -220,7 +229,13 @@ def _run_verify(args: argparse.Namespace) -> int:
         verification = verify_statement(stmt, subject_path=args.subject)
         recomputation = None
         if args.subject and verification.ok:  # otherwise there is nothing sound to compare
-            recomputation = recompute(stmt, args.subject, run_hooks=args.run_hooks, env=env)
+            recomputation = recompute(
+                stmt,
+                args.subject,
+                run_hooks=args.run_hooks,
+                env=env,
+                hook_command=args.hook_command,
+            )
     except (OSError, KeyError, TypeError, ValueError) as exc:
         print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
         return 2
