@@ -146,7 +146,7 @@ the output says so when these rules are more than 90 days old.
 
 `check` is for you. `produce` writes the same facts, and measurements such as a hook's delay, as a report that
 someone else can verify. Each row says whether anyone can recompute it or only the author claims it. There is
-never one overall pass or fail.
+never one overall pass or fail. [How to read a report](docs/reading-a-report.md) explains every row.
 
 **`produce`, and `verify` with `--run-hooks`, run the plugin's hooks**: in a copy, with your permissions.
 

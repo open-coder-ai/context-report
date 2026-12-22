@@ -32,3 +32,12 @@ def test_every_uses_is_sha_pinned() -> None:
             if not SHA_RE.match(ref):
                 offenders.append(f"{path.relative_to(WORKFLOWS_DIR.parent.parent)}:{lineno}: {ref}")
     assert not offenders, "unpinned action reference(s):\n" + "\n".join(offenders)
+
+
+def test_the_ci_packages_are_pinned_for_each_python() -> None:
+    """Dependabot resolves for the oldest Python alone, which puts a pillow with known
+    vulnerabilities on every newer one. Regenerate the file as its first lines say."""
+    pins = (WORKFLOWS_DIR.parents[1] / "requirements" / "ci.txt").read_text(encoding="utf-8")
+    versions = re.findall(r"^pillow==(\S+) ; python_full_version (<|>=) '3\.11'", pins, re.M)
+    assert [sign for _, sign in versions] == ["<", ">="], versions
+    assert versions[0][0] != versions[1][0]

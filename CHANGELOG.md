@@ -15,6 +15,7 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   hooks refuse, because each agent starts hooks in its own way on Windows and that is not tested.
 - A script named in Codex's `commandWindows` or Copilot's `powershell` that is not in the plugin is a problem.
 - `verify --hook-command`: confirms a report on a single hook, with the command as you know it.
+- `docs/reading-a-report.md`: what each row of a report asks, how it is answered, and what each result means.
 
 ### Changed
 
