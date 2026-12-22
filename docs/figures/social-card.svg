@@ -1,10 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t d">
   <title id="t">context-report</title>
   <desc id="d">context-report: an open report of whether an agent context artifact actually works. 4 of 11 rows recomputed from the artifact, fresh.</desc>
-  <rect width="1280" height="640" fill="#fcfcfb"/>
-  <rect x="0" y="0" width="14" height="640" rx="0" fill="#104281"/>
-  <text x="72" y="260" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="64" font-weight="600" fill="#0b0b0b" text-anchor="start">context-report</text>
-  <text x="72" y="320" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#52514e" text-anchor="start">an open report of whether an agent context artifact actually works</text>
-  <rect x="72" y="380" width="760" height="3" rx="0" fill="#d8d7d2"/>
-  <text x="72" y="440" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="30" font-weight="600" fill="#104281" text-anchor="start">4 of 11 rows recomputed from the artifact, fresh</text>
+  <rect width="1280" height="640" fill="#0B1220"/>
+  <defs><radialGradient id="night" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 640) scale(1049.6 448)"><stop offset="0" stop-color="#2C4A84" stop-opacity="1"/><stop offset="0.66" stop-color="#101C40" stop-opacity="1"/><stop offset="1" stop-color="#020417" stop-opacity="1"/></radialGradient><radialGradient id="sun" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 570) scale(448 90)"><stop offset="0.04" stop-color="#FFF9DB" stop-opacity="1"/><stop offset="0.16" stop-color="#FFCD83" stop-opacity="1"/><stop offset="0.4" stop-color="#B77150" stop-opacity="0.4"/><stop offset="0.78" stop-color="#B77150" stop-opacity="0"/></radialGradient><radialGradient id="earth" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 570) scale(652.8 56)"><stop offset="0" stop-color="#FFFBE6" stop-opacity="1"/><stop offset="0.1" stop-color="#F4B568" stop-opacity="1"/><stop offset="0.27" stop-color="#638FDC" stop-opacity="1"/><stop offset="0.52" stop-color="#244276" stop-opacity="1"/><stop offset="1" stop-color="#070F29" stop-opacity="1"/></radialGradient><clipPath id="card"><rect width="1280" height="640"/></clipPath></defs>
+  <g clip-path="url(#card)"><rect width="1280" height="640" fill="url(#night)"/>
+  <circle cx="51.2" cy="51.2" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="166.4" cy="25.6" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="332.8" cy="70.4" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="486.4" cy="19.2" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="601.6" cy="89.6" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="678.4" cy="38.4" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="896" cy="76.8" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="1062.4" cy="25.6" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="1164.8" cy="172.8" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="1203.2" cy="57.6" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="1241.6" cy="281.6" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="844.8" cy="211.2" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="25.6" cy="262.4" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="1164.8" cy="396.8" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="972.8" cy="352" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <rect width="1280" height="640" fill="url(#sun)"/>
+  <ellipse cx="640" cy="700" rx="1088" ry="130" fill="url(#earth)" stroke="#7AB4FF" stroke-width="2"/>
+  </g>
+  <text x="72" y="250" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="88" font-weight="700" fill="#FFFFFF" text-anchor="start">context-report</text>
+  <text x="74" y="318" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="32" font-weight="400" fill="#D0DCF2" text-anchor="start">an open report of whether an agent context artifact actually works</text>
+  <rect x="74" y="372" width="760" height="2" rx="0" fill="#2C3A57"/>
+  <text x="74" y="434" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="32" font-weight="600" fill="#FFDF99" text-anchor="start">4 of 11 rows recomputed from the artifact, fresh</text>
 </svg>

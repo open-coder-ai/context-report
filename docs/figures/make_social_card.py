@@ -1,5 +1,5 @@
-"""GitHub social-preview card: repo name, one line of what it is, one real number. Light only --
-GitHub's social preview has no dark variant. No logo: this repo has none in docs/assets/.
+"""GitHub social-preview card: repo name, one line of what it is, one real number. One dark
+picture, with the night sky of the covers. No logo: this repo has none in docs/assets/.
 
 Run from this directory: `python make_social_card.py`. Rendering the PNG needs `cairosvg`; if it
 is not installed (as in CI, which never needs it -- see docs/figures/make_row_basis.py) the SVG is
@@ -12,6 +12,7 @@ from pathlib import Path
 
 import palette as p
 from make_row_basis import _categorise, _produce_fresh_report, _row_bases
+from sky import sky
 
 HERE = Path(__file__).resolve().parent
 W, H = 1280, 640
@@ -27,7 +28,7 @@ def _headline_number() -> str:
 
 
 def render(number: str) -> str:
-    t = p.theme("light")
+    t = p.theme("dark")
     svg = p.open_svg(
         W,
         H,
@@ -36,12 +37,11 @@ def render(number: str) -> str:
         "context-report: an open report of whether an agent context artifact actually "
         f"works. {number}.",
     )
-    accent = t["enforcement"][2]
-    svg += p.box(0, 0, 14, H, accent, rx=0)
-    svg += p.text(72, 260, "context-report", t["text"], 64, p.MONO, "600")
-    svg += p.text(72, 320, TAGLINE, t["secondary"], 26)
-    svg += p.box(72, 380, 760, 3, t["neutral"], rx=0)
-    svg += p.text(72, 440, number, accent, 30, p.MONO, "600")
+    svg += sky(W, H)
+    svg += p.text(72, 250, "context-report", t["text"], 88, p.MONO, "700")
+    svg += p.text(74, 318, TAGLINE, p.SOFT, 32)
+    svg += p.box(74, 372, 760, 2, t["line"], rx=0)
+    svg += p.text(74, 434, number, t["gold"], 32, p.MONO, "600")
     return svg + p.close_svg()
 
 
