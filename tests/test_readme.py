@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from context_report import __version__
 from context_report.cli import main
 from context_report.produce.run import produce_statement
 
@@ -75,3 +76,10 @@ def test_the_action_to_paste_is_a_released_version_named_by_its_commit() -> None
     [(commit, version)] = re.findall(r"open-coder-ai/context-report@(\S+)  # v(\S+)", README)
     assert re.fullmatch(r"[0-9a-f]{40}", commit)
     assert f"## [{version}]" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+def test_the_security_policy_names_the_version_that_is_supported() -> None:
+    minor = ".".join(__version__.split(".")[:2])
+    policy = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+    assert f"| {minor}.x (latest) | yes |" in policy
+    assert re.findall(r"`(\d+\.\d+)\.x` release", policy) == [minor]
