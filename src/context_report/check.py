@@ -25,7 +25,7 @@ from context_report.produce import discover, payloads, static
 from context_report.produce.conformance import OLD_RULES_DAYS, never_runs, rules_age, ruleset
 from context_report.produce.conformance import findings as structure_findings
 from context_report.produce.cost import context_tokens_row
-from context_report.produce.findings import PROBLEM, Finding, problem, warning
+from context_report.produce.findings import PROBLEM, Checked, Finding, problem, warning
 from context_report.produce.parts import parts_of, uncounted
 from context_report.produce.reachability import HookError, run_attempts, start_folders
 from context_report.produce.run import parse_env, scoped_environ
@@ -40,27 +40,6 @@ _FOLDER = {
 }
 #: What `--run` can say of a hook, besides broken and unknown.
 RAN, FAILED = "ran", "failed"
-
-
-@dataclasses.dataclass(frozen=True)
-class Checked:
-    """One artifact checked for one agent."""
-
-    name: str
-    kind: str
-    target: str
-    findings: list[Finding]
-    #: hook id -> its status, and why. Read only: starts, broken or unknown. With `--run`: ran,
-    #: failed, broken or unknown.
-    hooks: dict[str, dict[str, str]]
-    #: always-on and on-invoke token estimates; None when the artifact has no text to count.
-    tokens: dict[str, Any] | None
-    #: the folder each finding's `path` starts from.
-    folder: str = "."
-
-    @property
-    def ok(self) -> bool:
-        return not any(f.severity == PROBLEM for f in self.findings)
 
 
 def _last_line(text: str) -> str:

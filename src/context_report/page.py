@@ -10,15 +10,11 @@ import html
 from importlib.resources import files
 from pathlib import Path
 from string import Template
-from typing import TYPE_CHECKING
 
 from context_report import __version__
 from context_report.produce.conformance import OLD_RULES_DAYS, rules_age, ruleset
-from context_report.produce.findings import PROBLEM, Finding
+from context_report.produce.findings import PROBLEM, Checked, Finding
 from context_report.terminal import printable
-
-if TYPE_CHECKING:
-    from context_report.check import Checked
 
 AGENTS = {
     "claude_code": "Claude Code",
