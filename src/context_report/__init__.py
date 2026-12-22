@@ -9,7 +9,7 @@ from __future__ import annotations
 # Set before the submodule imports below: produce.run reads context_report.__version__ at
 # import time (it stamps producer.version), so this name must exist first or those imports
 # circle back into a not-yet-initialized module.
-__version__ = "0.2.0.dev0"
+__version__ = "0.1.0"
 
 from context_report.check import check
 from context_report.produce.run import produce_statement
