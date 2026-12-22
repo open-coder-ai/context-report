@@ -19,6 +19,7 @@ from context_report.produce.discover import (
     Hook,
     HooksDoc,
     event_entries,
+    handlers_in,
     hooks_in,
     load_json,
     no_dot_slash,
@@ -399,6 +400,25 @@ def _hook_findings(root: Path, hooks: list[Hook], target: str) -> list[Finding]:
     return out
 
 
+def _windows_findings(root: Path, docs: tuple[HooksDoc, ...], target: str) -> list[Finding]:
+    """Scripts that a hook's own command for Windows names and that are not in the plugin."""
+    fields = (layout(target) or {}).get("windows_command_fields", [])
+    return [
+        problem(
+            doc.source,
+            f"a {event} hook can't start on Windows: its script {name} {why_not(root, name)}",
+            "put the script in the plugin or correct its path",
+        )
+        for doc in docs
+        for event, entry in event_entries(doc)
+        for handler in handlers_in(entry)
+        for field in fields
+        if isinstance(handler.get(field), str)
+        for name in static.windows_scripts(handler[field], target)
+        if not file_inside(root, name)
+    ]
+
+
 def _ignored_findings(docs: tuple[HooksDoc, ...], target: str) -> list[Finding]:
     return [
         problem(
@@ -542,6 +562,7 @@ def findings(
             out.extend(_doc_findings(doc, rules, target))
             out.extend(_module_findings(subject, doc, rules))
         out.extend(_ignored_findings(bundle.ignored, target))
+        out.extend(_windows_findings(subject, bundle.docs, target))
         out.extend(_hook_findings(subject, hooks_in(bundle), target))
         out.extend(_unread_findings(subject, bundle, target))
     else:

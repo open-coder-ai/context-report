@@ -58,6 +58,10 @@ class Resolution:
     finding: Finding | None = None
 
 
+#: What a command for Windows is likely to start; any other file it names may be one it writes.
+_WINDOWS_SCRIPTS = (".ps1", ".cmd", ".bat", ".exe", ".sh", ".py", ".js", ".mjs", ".cjs", ".ts")
+
+
 def _unknown(detail: str) -> Resolution:
     return Resolution(UNKNOWN, detail)
 
@@ -115,7 +119,9 @@ def _not_runnable(script: Path, name: str, *, by_shell: bool) -> tuple[str, str]
 
     A shell runs a file without a `#!` line itself; started directly, nothing does.
     """
-    if os.name != "nt" and not script.stat().st_mode & _EXEC_BITS:
+    if os.name == "nt":
+        return None  # it uses neither the permission nor the `#!` line, which git may change
+    if not script.stat().st_mode & _EXEC_BITS:
         return (
             f"{name} has no execute permission",
             f"run `chmod +x {name}` and commit it (`git add --chmod=+x {name}`), "
@@ -224,6 +230,17 @@ def splits_on_a_space(hook: Hook, target: str) -> bool:
     names = "|".join(map(re.escape, (layout(target) or {}).get("root_vars", [])))
     bare = _unquoted(hook.command) if names else ""
     return bool(names and re.search(rf"\$(?:\{{(?:{names})\}}|(?:{names})(?![A-Za-z0-9_]))", bare))
+
+
+def windows_scripts(command: str, target: str) -> list[str]:
+    """The plugin's own scripts that a command for Windows names, in PowerShell's or cmd's way."""
+    names = "|".join(map(re.escape, (layout(target) or {}).get("root_vars", [])))
+    if not names or len(command) > _LONGEST_COMMAND or "Test-Path" in command:
+        return []  # one that looks first copes with a script that is not there
+    root = rf"(?:\$\{{(?:env:)?(?:{names})\}}|\$env:(?:{names})(?!\w)|%(?:{names})%)"
+    found = re.findall(rf"{root}[\\/]([\w.\\/-]+)", command, re.IGNORECASE)
+    scripts = [f.replace("\\", "/") for f in found]
+    return list(dict.fromkeys(s for s in scripts if s.lower().endswith(_WINDOWS_SCRIPTS)))
 
 
 def resolve(  # noqa: PLR0911 -- one return per kind of command

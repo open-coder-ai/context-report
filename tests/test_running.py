@@ -6,13 +6,14 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from context_report.check import check
 from context_report.cli import main
-from context_report.produce import payloads
+from context_report.produce import payloads, start
 from context_report.produce.aggregate import aggregate_latency
 from context_report.produce.discover import Hook
 from context_report.produce.run import produce_statement
@@ -219,3 +220,19 @@ def test_a_broken_hook_on_another_event_starts_from_no_folder(tmp_path: Path) ->
     assert row["result"] == "FAILED"
     assert row["values"]["reachable_from"] == []
     assert row["values"]["unreachable_from"] == ["root", "nested", "parent", "outside"]
+
+
+def test_on_windows_no_hook_is_started_and_the_reason_is_said(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    ran = tmp_path / "ran"
+    (tmp_path / "p" / ".claude-plugin").mkdir(parents=True)
+    (tmp_path / "p" / ".claude-plugin" / "plugin.json").write_text('{"name": "p"}')
+    (tmp_path / "p" / "hooks").mkdir()
+    hook = {"hooks": [{"type": "command", "command": f"touch {ran}"}]}
+    (tmp_path / "p" / "hooks" / "hooks.json").write_text(json.dumps({"hooks": {"Stop": [hook]}}))
+    monkeypatch.setattr(start, "os", SimpleNamespace(name="nt"))
+    assert main(["check", str(tmp_path / "p"), "--run"]) == 2
+    assert "not supported on Windows yet" in capsys.readouterr().err
+    assert main(["check", str(tmp_path / "p")]) == 0
+    assert not ran.exists()

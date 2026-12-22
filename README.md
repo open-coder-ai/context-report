@@ -13,7 +13,7 @@ executed, or a hook starts and crashes at once. The agent often says nothing abo
 
 ## Check your plugin
 
-You need Python 3.10 or later, on Linux or macOS.
+You need Python 3.10 or later, on Linux, macOS or Windows. On Windows hooks are read but not started.
 
 ```bash
 pip install context-report
@@ -112,7 +112,8 @@ Each version is named by its commit, so nobody can change what you run. For a ne
 
 The outputs `problems` and `warnings` hold the counts, and are empty when the check could not start. GitHub
 shows the first ten errors and ten warnings on their files; the run's summary has the rest. The action runs on
-Linux and macOS. In any other CI, install the package and run `context-report check .`.
+Linux, macOS and Windows runners, on Windows without `run`. In any other CI, install the package and run
+`context-report check .`.
 
 ## What it checks
 
@@ -137,7 +138,8 @@ the output says so when these rules are more than 90 days old.
 - What a hook does with a real event: `--run` sends a small test event, so a hook can fail only because of that.
   A failed hook is therefore a warning, not a problem.
 - Whether a hook it cannot follow works. It is listed as "can't tell", never counted as working.
-- Anything about Windows, which is not tested.
+- Whether a hook starts on Windows. It notices a script that a command written for Windows names and that is
+  missing, not whether a command meant for a Unix shell works there.
 
 "No problems found" means only that: nothing on this list was broken.
 

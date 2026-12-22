@@ -18,18 +18,19 @@ jobs:
       contents: read
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           persist-credentials: false
       # `./` and not `$/`: actionlint 1.7.12 does not know the newer form. What zizmor warns of, a
       # step that puts another action there, cannot happen: only this repository is checked out.
+      # On Windows hooks are not started; there it is only read.
       - name: A sound plugin passes, its hook started
         uses: ./  # zizmor: ignore[self-repository]
         with:
           path: tests/fixtures/action/sound
-          run: 'true'
+          run: ${{ matrix.os != 'windows-latest' }}
           strict: 'true'
       - name: A broken plugin fails (expected)
         id: broken
@@ -38,6 +39,7 @@ jobs:
         with:
           path: tests/fixtures/action/broken
       - name: The failure is the one expected
+        shell: bash
         env:
           OUTCOME: ${{ steps.broken.outcome }}
           PROBLEMS: ${{ steps.broken.outputs.problems }}

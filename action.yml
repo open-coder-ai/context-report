@@ -25,7 +25,7 @@ inputs:
       Also start every hook, in a copy of the plugin, to see whether it really runs. This runs the plugin's own code on
       the runner, with that job's permissions: use it only where you trust the code. It is allowed for push, pull_request,
       merge_group, schedule and workflow_dispatch, and refused for every other event, because those can hold secrets
-      while running someone else's code.
+      while running someone else's code. Not on Windows runners.
     required: false
     default: 'false'
 
@@ -56,14 +56,12 @@ runs:
         PYTHON: ${{ steps.python.outputs.python-path }}
         SOURCE: ${{ github.action_path }}
       run: |
-        if [ "$RUNNER_OS" = Windows ]; then
-          echo "::error title=context-report::This action runs on Linux and macOS; it is not tested on Windows."
-          exit 2
-        fi
         "$PYTHON" -I -m venv --clear context-report-venv
-        pip=context-report-venv/bin/pip
-        "$pip" install --quiet --disable-pip-version-check --require-hashes -r "$SOURCE/requirements/install.txt"
-        "$pip" install --quiet --disable-pip-version-check --no-deps --no-build-isolation "$SOURCE"
+        python=context-report-venv/bin/python
+        if [ "$RUNNER_OS" = Windows ]; then python=context-report-venv/Scripts/python.exe; fi
+        pip=("$python" -I -m pip install --quiet --disable-pip-version-check)
+        "${pip[@]}" --require-hashes -r "$SOURCE/requirements/install.txt"
+        "${pip[@]}" --no-deps --no-build-isolation "$SOURCE"
 
     - name: Check
       id: check
@@ -92,5 +90,7 @@ runs:
             echo "::error title=context-report::run is refused for $GITHUB_EVENT_NAME: it could start someone else's code where secrets may be."
             exit 2 ;;
         esac
+        python="$RUNNER_TEMP/context-report-venv/bin/python"
+        if [ "$RUNNER_OS" = Windows ]; then python="$RUNNER_TEMP/context-report-venv/Scripts/python.exe"; fi
         # -I: a PYTHONPATH set by the workflow must not let the repository being checked supply this tool's modules.
-        "$RUNNER_TEMP/context-report-venv/bin/python" -I -m context_report.cli check "${args[@]}" -- "$CHECK_PATH"
+        "$python" -I -m context_report.cli check "${args[@]}" -- "$CHECK_PATH"

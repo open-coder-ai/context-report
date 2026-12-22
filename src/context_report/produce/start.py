@@ -15,6 +15,17 @@ _CLIENT_VARIABLE = re.compile(r"\$\{(\w*PLUGIN_ROOT|\w*PLUGIN_DATA|CLAUDE_PROJEC
 _GRACE_S = 5.0
 
 
+class NotOnWindowsError(ValueError):
+    """Hooks are not started here: each agent starts them its own way on Windows, and what a shell
+    or an interpreter says there when it can't has not been recorded."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "starting a plugin's hooks is not supported on Windows yet: use Linux, macOS or WSL. "
+            "Checking without starting them works"
+        )
+
+
 class NotStarted(subprocess.CompletedProcess[str]):
     """The system itself refused to start the program, so none of the text is the program's."""
 
@@ -58,6 +69,8 @@ def start_hook(
     A program that cannot be started directly is reported with the exit code a shell would give.
     Raises TimeoutExpired, or OSError when `cwd` itself is unusable.
     """
+    if os.name == "nt":
+        raise NotOnWindowsError()
     target = command if argv is None else [_expand(w) for w in argv]
     if cwd is not None and not Path(cwd).is_dir():
         raise NotADirectoryError(errno.ENOTDIR, "no such working directory", str(cwd))
