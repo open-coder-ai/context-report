@@ -59,6 +59,8 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 - Copilot hooks get the variables they set with `env`. Claude Code: a shell command that holds a user setting is a
   problem, as is a script without a `#!` line that is started directly.
 - A missing script hidden by `|| true` is found, and `bun run FILE` and `deno run FILE` are judged.
+- For a hooks file that two agents read, the fix no longer only says to rename an event, which would break the
+  other agent: it also says how to give the second one a file of its own.
 - Hooks are given the folders their agent gives them, such as `CLAUDE_PLUGIN_DATA`.
 - Text in frontmatter that the agents accept, such as `argument-hint: [a] [b]`, is no longer a warning.
 - `produce --target` refuses an agent it does not know.

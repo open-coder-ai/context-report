@@ -105,7 +105,10 @@ def test_a_claude_hooks_file_does_not_work_in_cursor(tmp_path: Path) -> None:
     _plugin(tmp_path, hooks={"hooks": {"SessionStart": [GOOD_HOOK]}}, folder=".cursor-plugin")
     [finding] = findings(tmp_path, "plugin", "cursor")
     assert "`SessionStart` is not a cursor event" in finding.message
-    assert finding.fix == "did you mean `sessionStart`?"
+    # Found in our own session-verdict: following "did you mean" alone would break Claude Code.
+    assert "If this file is also for claude_code" in finding.fix
+    assert "name one written for cursor under `hooks` in .cursor-plugin/plugin.json" in finding.fix
+    assert finding.fix.startswith("did you mean `sessionStart`? ")
 
 
 def test_cursor_and_copilot_need_a_manifest_and_claude_does_not(tmp_path: Path) -> None:
