@@ -23,8 +23,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           persist-credentials: false
+      # `./` and not `$/`: actionlint 1.7.12 does not know the newer form. What zizmor warns of, a
+      # step that puts another action there, cannot happen: only this repository is checked out.
       - name: A sound plugin passes, its hook started
-        uses: $/
+        uses: ./  # zizmor: ignore[self-repository]
         with:
           path: tests/fixtures/action/sound
           run: 'true'
@@ -32,7 +34,7 @@ jobs:
       - name: A broken plugin fails (expected)
         id: broken
         continue-on-error: true
-        uses: $/
+        uses: ./  # zizmor: ignore[self-repository]
         with:
           path: tests/fixtures/action/broken
       - name: The failure is the one expected

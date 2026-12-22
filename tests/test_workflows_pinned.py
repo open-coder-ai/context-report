@@ -27,7 +27,7 @@ def test_every_uses_is_sha_pinned() -> None:
             if not match:
                 continue
             ref = match.group(1)
-            if ref == "$/":  # this repository's own action, at the commit being tested
+            if ref == "./":  # this repository's own action, at the commit being tested
                 continue
             if not SHA_RE.match(ref):
                 offenders.append(f"{path.relative_to(WORKFLOWS_DIR.parent.parent)}:{lineno}: {ref}")
