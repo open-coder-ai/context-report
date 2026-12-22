@@ -146,32 +146,31 @@ def render(t: dict, name: str, buckets: dict[str, list[str]]) -> str:
         MARGIN,
         26,
         f"The {total} rows of the report that the quickstart makes",
-        t["secondary"],
-        12,
+        t["gold"],
+        14,
+        weight="700",
     )
 
-    # In both themes the strong blue is dark and the pale one is light, so the number on a bar
-    # takes its colour from the bar and not from the theme.
-    on_bar = {"recomputed": "#ffffff", "claimed": "#0b0b0b"}
     y = 52
     for key, label, sublabel in BARS:
         n = len(buckets[key])
         bar_w = (n / max_n) * BAR_MAX_W if max_n else 0
-        svg += p.text(MARGIN, y, label, t["text"], 12, weight="600")
-        svg += p.text(MARGIN, y + 15, sublabel, t["secondary"], 10)
+        svg += p.text(MARGIN, y, label, t["text"], 14, weight="600")
+        svg += p.text(MARGIN, y + 16, sublabel, t["secondary"], 12)
         by = y + 22
         fill = f"url(#{_hatch_id(name)})" if key == "absence" else _bar_colour(key, t)
         if bar_w > 0:
-            svg += p.box(MARGIN, by, bar_w, bar_h, fill, rx=3)
+            edge = t["neutral_ink"] if key == "absence" else None
+            svg += p.box(MARGIN, by, bar_w, bar_h, fill, edge, rx=3)
         inside = bar_w > MIN_INSIDE_LABEL_W
         if inside:
             svg += p.text(
                 MARGIN + bar_w - 8,
                 by + bar_h / 2 + 4,
                 str(n),
-                on_bar.get(key, t["text"]),
-                12,
-                weight="600",
+                t["secondary"] if key == "absence" else t["surface"],
+                13,
+                weight="700",
                 anchor="end",
             )
         else:

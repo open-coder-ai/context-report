@@ -19,7 +19,7 @@ SAYS = (
     "starts its hooks and tells you if they run.",
 )
 HOOK_MARKS = (("Ran", "good", 72), ("Failed", "bad", 92), ("Broken", "bad", 98))
-UNKNOWN = ("Can't tell", "plain", 118)
+UNKNOWN = ("Can't tell", "unsure", 118)
 AGENTS = "For Claude Code, Codex, Copilot and Cursor plugins"
 
 

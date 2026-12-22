@@ -1,45 +1,54 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" role="img" aria-labelledby="t d">
   <title id="t">context-report: Does your plugin really run?</title>
   <desc id="d">Cover for context-report. Headline: Does your plugin really run? Linters say a plugin looks right. context-report starts its hooks and tells you if they run. Four labels for a hook: Ran, Failed, Broken and Can't tell. An example: reading Stop hook 1 finds its script; running it shows that it ended with exit code 1: No module named 'team_library'.</desc>
-  <defs>
-    <style>.sans{font-family:Arial,"Helvetica Neue",Helvetica,sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}</style>
-    <radialGradient id="night" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 440) scale(1050 264)"><stop offset="0" stop-color="#2c4a84"/><stop offset="0.66" stop-color="#101c40"/><stop offset="1" stop-color="#020417"/></radialGradient>
-    <radialGradient id="sun" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 398) scale(448 70)"><stop offset="0.04" stop-color="#fff9db"/><stop offset="0.16" stop-color="#ffcd83"/><stop offset="0.4" stop-color="#b77150" stop-opacity="0.4"/><stop offset="0.78" stop-color="#b77150" stop-opacity="0"/></radialGradient>
-    <radialGradient id="earth" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 398) scale(653 38)"><stop offset="0" stop-color="#fffbe6"/><stop offset="0.1" stop-color="#f4b568"/><stop offset="0.27" stop-color="#638fdc"/><stop offset="0.52" stop-color="#244276"/><stop offset="1" stop-color="#070f29"/></radialGradient>
-    <filter id="glow" x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
-  </defs>
-  <rect width="1280" height="440" fill="url(#night)"/>
-  <g opacity=".55"><circle cx="51" cy="54" r="1" fill="#fff"/><circle cx="115" cy="121" r="1" fill="#b3ccff"/><circle cx="166" cy="23" r="1" fill="#fff"/><circle cx="243" cy="94" r="1" fill="#b3ccff"/><circle cx="333" cy="38" r="1" fill="#fff"/><circle cx="397" cy="132" r="1" fill="#b3ccff"/><circle cx="486" cy="12" r="1" fill="#fff"/><circle cx="563" cy="74" r="1" fill="#b3ccff"/><circle cx="678" cy="29" r="1" fill="#fff"/><circle cx="742" cy="108" r="1" fill="#b3ccff"/><circle cx="819" cy="45" r="1" fill="#fff"/><circle cx="909" cy="138" r="1" fill="#b3ccff"/><circle cx="973" cy="19" r="1" fill="#fff"/><circle cx="1050" cy="87" r="1" fill="#b3ccff"/><circle cx="1139" cy="32" r="1" fill="#fff"/><circle cx="1216" cy="116" r="1" fill="#b3ccff"/><circle cx="26" cy="210" r="1" fill="#fff"/><circle cx="614" cy="176" r="1" fill="#b3ccff"/><circle cx="717" cy="232" r="1" fill="#fff"/><circle cx="1242" cy="214" r="1" fill="#b3ccff"/><circle cx="666" cy="300" r="1" fill="#fff"/><circle cx="1254" cy="302" r="1" fill="#fff"/></g>
+  <style>.sans{font-family:Arial,"Helvetica Neue",Helvetica,sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}</style>
+  <defs><radialGradient id="night" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 440) scale(1049.6 308)"><stop offset="0" stop-color="#2C4A84" stop-opacity="1"/><stop offset="0.66" stop-color="#101C40" stop-opacity="1"/><stop offset="1" stop-color="#020417" stop-opacity="1"/></radialGradient><radialGradient id="sun" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 370) scale(448 90)"><stop offset="0.04" stop-color="#FFF9DB" stop-opacity="1"/><stop offset="0.16" stop-color="#FFCD83" stop-opacity="1"/><stop offset="0.4" stop-color="#B77150" stop-opacity="0.4"/><stop offset="0.78" stop-color="#B77150" stop-opacity="0"/></radialGradient><radialGradient id="earth" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 370) scale(652.8 56)"><stop offset="0" stop-color="#FFFBE6" stop-opacity="1"/><stop offset="0.1" stop-color="#F4B568" stop-opacity="1"/><stop offset="0.27" stop-color="#638FDC" stop-opacity="1"/><stop offset="0.52" stop-color="#244276" stop-opacity="1"/><stop offset="1" stop-color="#070F29" stop-opacity="1"/></radialGradient><clipPath id="card"><rect width="1280" height="440"/></clipPath></defs>
+  <g clip-path="url(#card)"><rect width="1280" height="440" fill="url(#night)"/>
+  <circle cx="51.2" cy="35.2" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="166.4" cy="17.6" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="332.8" cy="48.4" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="486.4" cy="13.2" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="601.6" cy="61.6" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="678.4" cy="26.4" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="896" cy="52.8" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="1062.4" cy="17.6" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="1164.8" cy="118.8" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="1203.2" cy="39.6" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="1241.6" cy="193.6" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="844.8" cy="145.2" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="25.6" cy="180.4" r="1.6" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="1164.8" cy="272.8" r="1.6" fill="#B3CCFF" opacity="0.6"/>
+  <circle cx="972.8" cy="242" r="1.6" fill="#FFFFFF" opacity="0.6"/>
   <rect width="1280" height="440" fill="url(#sun)"/>
-  <ellipse cx="640" rx="1088" ry="90" cy="486" fill="#7ab4ff" filter="url(#glow)" opacity=".9"/>
-  <ellipse cx="640" rx="1088" ry="90" cy="488" fill="url(#earth)" stroke="#fff" stroke-width="1.6"/>
+  <ellipse cx="640" cy="500" rx="1088" ry="130" fill="url(#earth)" stroke="#7AB4FF" stroke-width="2"/>
+  </g>
   <rect x="64" y="44" width="38" height="38" rx="10" fill="#0d1626" stroke="#8a7440" stroke-width="1.2"/>
   <path transform="translate(71.6 51.6) scale(0.7125)" d="M10 2v7m12-7v7M5 9h22v5a11 11 0 0 1-22 0Z M16 25v5" fill="none" stroke="#e6c374" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="114" y="70" class="sans" font-size="23" font-weight="700" letter-spacing="-0.5" fill="#fff">context-report</text>
-  <text x="64" y="122" class="mono" font-size="15" fill="#ffdf99">For Claude Code, Codex, Copilot and Cursor plugins</text>
+  <text x="64" y="122" class="mono" font-size="15" fill="#FFDF99">For Claude Code, Codex, Copilot and Cursor plugins</text>
   <text x="64" y="180" class="sans" font-size="54" font-weight="700" letter-spacing="-1.6" fill="#fff">Does your plugin</text>
-  <text x="64" y="238" class="sans" font-size="54" font-weight="700" letter-spacing="-1.6" fill="#ffdf99">really run?</text>
-  <text x="64" y="273" class="sans" font-size="18" fill="#e3ebff">Linters say a plugin looks right. context-report</text>
-  <text x="64" y="297" class="sans" font-size="18" fill="#e3ebff">starts its hooks and tells you if they run.</text>
-  <rect x="64" y="322" width="72" height="34" rx="17" fill="#15352a"/>
-  <text x="100" y="345" class="sans" font-size="16" font-weight="700" text-anchor="middle" fill="#9fe3c4">Ran</text>
-  <rect x="148" y="322" width="92" height="34" rx="17" fill="#3d1f1d"/>
-  <text x="194" y="345" class="sans" font-size="16" font-weight="700" text-anchor="middle" fill="#f4b9b2">Failed</text>
-  <rect x="252" y="322" width="98" height="34" rx="17" fill="#3d1f1d"/>
-  <text x="301" y="345" class="sans" font-size="16" font-weight="700" text-anchor="middle" fill="#f4b9b2">Broken</text>
-  <rect x="362" y="322" width="118" height="34" rx="17" fill="#1d2944"/>
-  <text x="421" y="345" class="sans" font-size="16" font-weight="700" text-anchor="middle" fill="#d0dcf2">Can't tell</text>
+  <text x="64" y="238" class="sans" font-size="54" font-weight="700" letter-spacing="-1.6" fill="#FFDF99">really run?</text>
+  <text x="64" y="273" class="sans" font-size="18" fill="#D0DCF2">Linters say a plugin looks right. context-report</text>
+  <text x="64" y="297" class="sans" font-size="18" fill="#D0DCF2">starts its hooks and tells you if they run.</text>
+  <rect x="64" y="322" width="72" height="34" rx="17" fill="#15352A"/>
+  <text x="100" y="345" class="sans" font-size="16" font-weight="700" text-anchor="middle" fill="#9FE3C4">Ran</text>
+  <rect x="148" y="322" width="92" height="34" rx="17" fill="#3D1F1D"/>
+  <text x="194" y="345" class="sans" font-size="16" font-weight="700" text-anchor="middle" fill="#F4B9B2">Failed</text>
+  <rect x="252" y="322" width="98" height="34" rx="17" fill="#3D1F1D"/>
+  <text x="301" y="345" class="sans" font-size="16" font-weight="700" text-anchor="middle" fill="#F4B9B2">Broken</text>
+  <rect x="362" y="322" width="118" height="34" rx="17" fill="#2A2750"/>
+  <text x="421" y="345" class="sans" font-size="16" font-weight="700" text-anchor="middle" fill="#C9C5FF">Can't tell</text>
   <rect x="764" y="44" width="452" height="336" rx="19" fill="#fff"/>
   <rect x="790" y="66" width="84" height="34" rx="17" fill="#fbeaea"/>
   <text x="832" y="89" class="sans" font-size="16" font-weight="700" text-anchor="middle" fill="#923a34">Failed</text>
-  <text x="790" y="131" class="sans" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#0d1626">Stop hook 1</text>
+  <text x="790" y="131" class="sans" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#0B1220">Stop hook 1</text>
   <rect x="790" y="148" width="400" height="68" rx="14" fill="#e6f5ee"/>
   <text x="808" y="174" class="sans" font-size="13" font-weight="700" letter-spacing="1" fill="#1e654b">READING IT</text>
-  <text x="808" y="199" class="sans" font-size="16" fill="#0d1626">The script is there and can be run.</text>
+  <text x="808" y="199" class="sans" font-size="16" fill="#0B1220">The script is there and can be run.</text>
   <rect x="790" y="230" width="400" height="92" rx="14" fill="#fbeaea"/>
   <text x="808" y="256" class="sans" font-size="13" font-weight="700" letter-spacing="1" fill="#923a34">RUNNING IT</text>
-  <text x="808" y="281" class="sans" font-size="16" fill="#0d1626">It ended with exit code 1:</text>
-  <text x="808" y="304" class="sans" font-size="16" fill="#0d1626">No module named 'team_library'</text>
+  <text x="808" y="281" class="sans" font-size="16" fill="#0B1220">It ended with exit code 1:</text>
+  <text x="808" y="304" class="sans" font-size="16" fill="#0B1220">No module named 'team_library'</text>
   <text x="790" y="357" class="sans" font-size="15" fill="#475777">Found in</text>
   <rect x="858" y="340" width="152" height="25" rx="6" fill="#eef2fa"/>
   <text x="934" y="357.5" class="mono" font-size="14" text-anchor="middle" fill="#2b4a80">hooks/hooks.json</text>
