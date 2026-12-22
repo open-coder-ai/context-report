@@ -133,6 +133,8 @@ def test_unknown_target_says_no_oracle_on_file() -> None:
         ("claude_code", 1, "", {"onFailure": "block"}, False),
         ("claude_code", 1, "", {"onFailure": "continue"}, True),
         ("claude_code", 0, "{ not json", {}, True),
+        ("claude_code", 0, "{ not json", {"onFailure": "block"}, False),
+        ("claude_code", 0, "all fine", {"onFailure": "block"}, True),
         ("claude_code", 1, '{"decision": "block"}', {}, False),
         ("codex_cli", 1, "", {}, True),
         ("codex_cli", 2, "", {}, False),

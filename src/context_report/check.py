@@ -29,7 +29,6 @@ from context_report.produce.findings import PROBLEM, Checked, Finding, problem, 
 from context_report.produce.parts import parts_of, uncounted
 from context_report.produce.reachability import HookError, run_attempts, start_folders
 from context_report.produce.run import parse_env
-from context_report.produce.started import is_misspelled
 from context_report.produce.workdir import hook_environ, scoped_environ, workdir
 from context_report.terminal import emit, printable
 
@@ -89,12 +88,7 @@ def _run_one(
         found = problem(hook.source, f"{label} can't start: {detail}", fix)
         return {"status": static.BROKEN, "detail": detail}, found
     failed = next(
-        (
-            r
-            for r in runs
-            if r.exit_code not in (0, payloads.REFUSES)
-            or is_misspelled(r.exit_code, r.stderr, hook.command, hook.argv)
-        ),
+        (r for r in runs if r.exit_code not in (0, payloads.REFUSES) or r.fault),
         None,
     )
     if failed:
@@ -122,16 +116,17 @@ def _check_hooks(
             detail = f"`{h.event}` is not an event {target} is known to have"
             status = static.BROKEN if never else static.UNKNOWN
             statuses[h.hook_id] = {"status": status, "detail": detail}
-    setting = "${" + str((discover.layout(target) or {}).get("user_settings")) + "."
+    setting = discover.user_setting(target)
     unbroken = [
         h
         for h in hooks
         if statuses[h.hook_id]["status"] != static.BROKEN and setting not in h.command
     ]
     found: list[Finding] = []
-    if run and unbroken:
+    while run and unbroken:
         with workdir(plugin, target) as work, scoped_environ({**work.variables, **env}):
-            for h in unbroken:
+            while unbroken and work.plugin.is_dir():  # a hook may remove it: then a new copy
+                h = unbroken.pop(0)
                 statuses[h.hook_id], finding = _run_one(h, work.plugin, target)
                 if finding:
                     found.append(finding)

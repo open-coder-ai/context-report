@@ -100,7 +100,7 @@ def recompute(
         derived.pop(attribute, None)
     not_recomputed: dict[str, str] = {}
     said = {row["attribute"]: row.get("result") for row in reported}
-    disguised = kind != "plugin" and subject.is_dir() and is_plugin(subject)
+    disguised = kind != "plugin" and subject.is_dir() and is_plugin(subject, target["name"])
     for attribute in EXEC_ATTRIBUTES:
         if disguised:
             # Its hooks would go unmentioned: every kind but a plugin has none to report on.

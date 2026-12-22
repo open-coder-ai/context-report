@@ -12,7 +12,7 @@ _FRONTMATTER = re.compile(
 )
 _SIMPLE_FIELD = re.compile(r"^([A-Za-z_][\w-]*):(.*)$", re.MULTILINE)
 #: Longer than any real block; reading YAML takes long.
-_MAX_LENGTH = 100_000
+_MAX_LENGTH = 20_000
 #: Deeper brackets than any real block has; a fixed limit, so every Python version agrees.
 _MAX_DEPTH = 100
 #: What PyYAML lets through on hostile input: a bad date or number, an unknown tag's constructor,
@@ -72,7 +72,7 @@ def split(text: str) -> tuple[dict[str, Any], str]:
         raise FrontmatterError("missing '---' frontmatter block")
     block = match.group(1) or ""
     if len(block) > _MAX_LENGTH:
-        raise FrontmatterError("malformed frontmatter: longer than 100,000 characters")
+        raise FrontmatterError("malformed frontmatter: longer than 20,000 characters")
     if _depth(block) > _MAX_DEPTH:
         raise FrontmatterError("malformed frontmatter: brackets too deep to read")
     try:

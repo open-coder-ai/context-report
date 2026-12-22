@@ -59,7 +59,11 @@ def holds_something(path: Path) -> bool:
     """
     if not path.is_dir():
         return path.exists()
-    return any(names for _, _, names in os.walk(path))
+    # A link to a folder is listed as a folder, and is something all the same.
+    return any(
+        names or any(Path(folder, f).is_symlink() for f in folders)
+        for folder, folders, names in os.walk(path)
+    )
 
 
 def too_large(path: Path) -> bool:

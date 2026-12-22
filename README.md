@@ -51,8 +51,14 @@ Point it at a plugin, a skill, an instruction file, or a marketplace repository 
 
 ### Ask your agent to do it
 
-This repository is also a plugin. With it, you can say "check my plugin": your agent runs the tool, explains each
-problem and makes the fixes you agree to. It asks before it starts any hook.
+This repository is also a plugin. With it, you can say "check my plugin". The work is split, so that the session that
+wrote the plugin never marks its own work:
+
+1. The **tool** decides what is broken.
+2. A separate **checker** agent, which has not seen your session, runs the tool, reads the scripts and explains. It
+   changes nothing. A repository with many plugins gets several, side by side.
+3. **Your session** tells you what was found, asks before any hook is started, and makes the fixes you agree to.
+4. A **new checker** confirms each fix, and says so when an error was only hidden.
 
 | Agent | Install | Then |
 | :--- | :--- | :--- |
@@ -109,6 +115,7 @@ the output says so when these rules are more than 90 days old.
 
 **What it cannot tell you**
 
+- Whether hooks declared inside a skill or agent file work. It says that they are there.
 - Whether the agent itself calls a hook, or whether a hook's `matcher` picks the tools you mean.
 - What a hook does with a real event: `--run` sends a small test event, so a hook can fail only because of that.
   A failed hook is therefore a warning, not a problem.

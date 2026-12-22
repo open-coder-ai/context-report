@@ -343,10 +343,22 @@ def manifests_in(root: Path) -> list[str]:
     return [m for m in names if (Path(root) / m).is_file()]
 
 
-def is_plugin(root: Path) -> bool:
-    """Whether some client would load this folder as a plugin, with a manifest or without."""
-    hooks = {f for i in _table().values() for f in (i["hooks_file"], *i["legacy_hooks_files"])}
-    return bool(manifests_in(root)) or any((Path(root) / f).is_file() for f in hooks)
+def user_setting(target: str) -> str:
+    """How a user's setting begins where this client fills one in, else a text no command holds."""
+    name = (layout(target) or {}).get("user_settings")
+    return "${" + f"{name}." if name else "\0"
+
+
+def is_plugin(root: Path, target: str) -> bool:
+    """Whether this folder is a plugin, so that calling it anything else would hide its hooks.
+
+    A manifest in a client's own folder says so. A `plugin.json` or `hooks.json` at the top may be
+    anyone's, so there it takes hooks that `target` would load.
+    """
+    if any("/" in m for m in manifests_in(root)):
+        return True
+    bundle = read_bundle(root, target)
+    return bool(bundle.unreadable or hooks_in(bundle))
 
 
 def _usable(name: str, value: str) -> bool:

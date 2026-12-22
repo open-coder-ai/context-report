@@ -13,7 +13,7 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   else's code.
 - An agent plugin for Claude Code, Codex, Copilot and Cursor, in `plugins/context-report`, with two skills:
   `check-plugin` finds and fixes what is broken, and asks before it starts a hook; `plugin-report` makes or verifies a
-  report.
+  report. A separate `checker` agent with a fresh context does the checking, before a fix and after it.
 - `context-report --version`.
 - `check --run` says of each hook whether it ran, failed or is broken. A hook that starts and then crashes, for
   example for a missing library, is a warning with its last line of output and what the agent does meanwhile.
@@ -53,6 +53,8 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 - Whether a hook started is told from what the shell or interpreter itself says about that hook. A hook that prints
   "not found" and refuses is no longer called broken, one that lacks a program later on has failed, and one a
   shell cannot read is no longer said to have run.
+- An answer with other words around it on the output is plain text to the agents, so such a guard lets the call
+  through; it was reported as one that refuses.
 - `verify` accepts an honest report about a broken hook that was timed more than once.
 - Copilot hooks get the variables they set with `env`. Claude Code: a shell command that holds a user setting is a
   problem, as is a script without a `#!` line that is started directly.

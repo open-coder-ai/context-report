@@ -88,6 +88,7 @@ def workdir(plugin: Path, target: str) -> Iterator[Workdir]:
     with tempfile.TemporaryDirectory(prefix="context-report-") as tmp:
         copy = Path(tmp) / "plugin"  # not its own name: a space there is not the plugin's fault
         shutil.copytree(plugin, copy, symlinks=True, ignore=_not_copied)
+        copy.chmod(copy.stat().st_mode | 0o700)  # the plugin may be read-only, its copy not
         roots = plugin_root_env(target, copy)
         variables, recorded = dict(roots), dict.fromkeys(roots, "<subject>")
         for name in ("data", "project"):

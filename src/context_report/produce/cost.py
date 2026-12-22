@@ -15,6 +15,7 @@ from context_report.produce.parts import Part, split_text
 from context_report.produce.paths import too_large
 from context_report.produce.payloads import portable
 from context_report.produce.start import start_hook, why_it_failed
+from context_report.produce.started import missing
 from context_report.rows import (
     ERROR,
     NOT_APPLICABLE,
@@ -27,19 +28,12 @@ from context_report.rows import (
 )
 
 #: Letters and digits by fixed ranges, not `\w`: that follows the interpreter's Unicode version, and
-#: a row must come out the same on each. Scripts written without spaces count one token a character.
-_WORD = "0-9A-Za-z_\u00aa-\u02ff\u0370-\u1fff"
+#: a row must come out the same on each. Chinese, Japanese and Korean count one token a character.
+_WORD = "0-9A-Za-z_\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u1fff"
 TOKEN_RE = re.compile(rf"[{_WORD}]+|[^{_WORD}\s]")
 METHOD = "approx-regex-v2"
 #: Which part of the context the headline number counts.
 SURFACE = "always-on"
-
-# Shell exit codes meaning the command never actually ran: 127 is "not found", 126 is "found but
-# not executable". If every run hits one of these, the hook was never invoked and there is
-# nothing to time.
-_NOT_EXECUTABLE = 126
-_NOT_FOUND = 127
-_NEVER_STARTED_CODES = frozenset({_NOT_EXECUTABLE, _NOT_FOUND})
 
 
 def pretooluse_payload(tool: str = "Bash", command: str = "ls") -> dict:
@@ -67,7 +61,7 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
     there is no partial, silently-truncated result -- and is reported as an honest `not_measured`
     row instead of a fabricated number.
 
-    Error when the command never started (all runs 126/127, timeout, or bad cwd) and when no run
+    Error when the command never started, timed out or had a bad cwd, and when no run
     exited 0 -- a benign payload should be allowed, so that timed the failure path. In the second
     case the numbers are kept for inspection; the result just does not vouch for them. A list given
     as `samples_ms` is filled with every run's own time.
@@ -76,6 +70,7 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
     named = named or command  # how the row writes it, without this machine's folders
     samples_ms = [] if samples_ms is None else samples_ms
     exit_codes: list[int] = []
+    started_once = False
     for _ in range(n):
         started = time.perf_counter()
         try:
@@ -91,19 +86,14 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
             )
         samples_ms.append((time.perf_counter() - started) * 1000)
         exit_codes.append(proc.returncode)
+        started_once |= missing(proc, command, argv, Path(cwd or ".")) is None
 
     codes_seen = sorted(set(exit_codes))
-    if codes_seen and set(codes_seen) <= _NEVER_STARTED_CODES:
-        if len(codes_seen) == 1:
-            code = codes_seen[0]
-            reason = "not found" if code == _NOT_FOUND else "not executable"
-            detail = f"shell exit {code} ({reason})"
-        else:
-            detail = f"shell exits {codes_seen} (not found / not executable)"
+    if not started_once:
         return not_measured(
             "cost.latency_ms",
             ERROR,
-            reasoning=f"command never started: {detail} on all {n} runs; nothing to time",
+            reasoning=f"the command never started on any of {n} runs; nothing to time",
             inputs=(named, portable(payload), n),
             conditions={"n": n},
             binding=binding,

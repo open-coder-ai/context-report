@@ -178,7 +178,7 @@ def test_plugin_without_hooks_says_so(tmp_path: Path) -> None:
     stmt = produce_statement(subject=tmp_path, subject_kind="plugin", target="copilot")
     rows = _rows(stmt)
     assert rows["reachability"]["result"] == NOT_APPLICABLE
-    assert "the plugin declares no hooks" in rows["reachability"]["reasoning"]
+    assert "the plugin's hooks files declare no hook" in rows["reachability"]["reasoning"]
     assert rows["cost.context_tokens"]["result"] == PASSED
 
 

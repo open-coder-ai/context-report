@@ -9,7 +9,7 @@ from typing import Any
 
 from context_report.frontmatter import FrontmatterError, split, split_loosely
 from context_report.produce.discover import is_open_format, layout
-from context_report.produce.paths import file_inside, holds_something, inside
+from context_report.produce.paths import file_inside, holds_something, inside, too_large
 
 SKILL, COMMAND, AGENT, RULE, REFERENCE, TEXT = (
     "skill",
@@ -104,6 +104,15 @@ def parts_of(subject: Path, subject_kind: str, target: str, manifest: Any = None
     raise ValueError(f"unknown subject kind {subject_kind!r}")
 
 
+def _has_hooks_of_its_own(subject: Path, target: str) -> bool:
+    texts = (p.path for p in parts_of(subject, "plugin", target) if p.kind in (SKILL, AGENT))
+    return any("hooks" in read_fields(_text_of(p), target)[0] for p in texts)
+
+
+def _text_of(path: Path) -> str:
+    return "" if too_large(path) else path.read_text("utf-8", errors="replace")
+
+
 def uncounted(subject: Path, subject_kind: str, target: str) -> list[str]:
     """What the count leaves out although it may cost context: said on the row, never silent."""
     if subject_kind != "plugin":
@@ -113,6 +122,8 @@ def uncounted(subject: Path, subject_kind: str, target: str) -> list[str]:
         out.append("CLAUDE.md, which Claude Code does not load from a plugin")
     if any((Path(subject) / name).is_file() for name in (".mcp.json", "mcp.json")):
         out.append("MCP tool descriptions, which only the running server can list")
+    if target == "claude_code" and _has_hooks_of_its_own(Path(subject), target):
+        out.append("hooks declared inside a skill or agent file, which this tool does not check")
     read = {f for where in _folders(target).values() for f in where["folders"]}
     out.extend(
         f"{d}/, which {target} is not documented to load"

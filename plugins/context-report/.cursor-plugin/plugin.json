@@ -8,5 +8,6 @@
   "homepage": "https://github.com/open-coder-ai/context-report",
   "repository": "https://github.com/open-coder-ai/context-report",
   "license": "Apache-2.0",
-  "skills": "./skills/"
+  "skills": "./skills/",
+  "agents": "./cursor/agents/"
 }

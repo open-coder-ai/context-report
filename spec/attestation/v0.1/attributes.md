@@ -353,7 +353,7 @@ all. `values.perFile` gives both numbers per file; `values.notCounted` names any
 missing, such as the tool descriptions of a plugin's MCP servers. Only folders the target is
 documented to load are counted. No `estimate`. `approx-regex-v2` counts each run
 of letters and digits as one token and any other mark as one; the letters are fixed ranges, so the
-count is the same everywhere, and a script written without spaces counts one a character.
+count is the same everywhere. A character outside them, such as a Chinese or Korean one, counts as one token.
 
 **result semantics**: `PASSED` means "measured; see `measurement.mean`" — there is no per-artifact
 budget in this format; a catalog sets its own.

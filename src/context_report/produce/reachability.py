@@ -15,7 +15,7 @@ from typing import Any
 from context_report.produce.discover import starts_in_plugin
 from context_report.produce.payloads import portable
 from context_report.produce.start import start_hook, why_it_failed
-from context_report.produce.started import missing
+from context_report.produce.started import ended_by_a_fault, missing
 from context_report.rows import ERROR, FAILED, PASSED, RE_DERIVABLE, Row, input_hash, not_measured
 
 ATTRIBUTE = "reachability"
@@ -61,6 +61,8 @@ class Attempt:
     stderr: str
     #: What it could not start for want of, empty when nothing says what; None when it started.
     missing: str | None
+    #: Ended by a shell or interpreter that gave up, not by the hook's own decision.
+    fault: bool = False
 
     @property
     def started(self) -> bool:
@@ -70,8 +72,9 @@ class Attempt:
 @contextlib.contextmanager
 def _folders_around(artifact_root: Path) -> Iterator[dict[str, Path]]:
     """The folders a hook may be started in. The nested one is made, and removed again."""
+    tidy = {"ignore_cleanup_errors": True}  # a hook may have removed one itself
     with (
-        tempfile.TemporaryDirectory(prefix="context-report-", dir=artifact_root) as made,
+        tempfile.TemporaryDirectory(prefix="context-report-", dir=artifact_root, **tidy) as made,
         tempfile.TemporaryDirectory(prefix="context-report-outside-") as outside,
     ):
         nested = Path(made) / "nested"
@@ -106,8 +109,9 @@ def attempts(  # noqa: PLR0913 -- keyword-only; how a hook is started
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise HookError(f"from cwd {label!r} the command {why_it_failed(exc)}") from exc
-        lacks = missing(proc.returncode, proc.stderr, command, argv, where["root"])
-        out.append(Attempt(label, proc.returncode, proc.stderr, lacks))
+        lacks = missing(proc, command, argv, where["root"])
+        fault = ended_by_a_fault(proc, command, argv, where["root"])
+        out.append(Attempt(label, proc.returncode, proc.stderr, lacks, fault))
     return out
 
 
@@ -119,8 +123,11 @@ def run_attempts(
     folders: tuple[str, ...],
     argv: tuple[str, ...] | None = None,
 ) -> list[Attempt]:
-    with _folders_around(Path(artifact_root)) as where:
-        return attempts(command, where, payload=payload, folders=folders, argv=argv)
+    try:
+        with _folders_around(Path(artifact_root)) as where:
+            return attempts(command, where, payload=payload, folders=folders, argv=argv)
+    except OSError as exc:
+        raise HookError("the folders to start it in could not be made") from exc
 
 
 def reachability_row(  # noqa: PLR0913 -- keyword-only; the probe's whole configuration
@@ -147,7 +154,8 @@ def reachability_row(  # noqa: PLR0913 -- keyword-only; the probe's whole config
             runs = attempts(
                 command, where, payload=sent, folders=folders, argv=argv, timeout_s=timeout_s
             )
-    except HookError as exc:
+    except (HookError, OSError) as exc:
+        exc = exc if isinstance(exc, HookError) else "the folders to start it in could not be made"
         return not_measured(ATTRIBUTE, ERROR, str(exc), inputs=inputs, binding=binding)
     unreachable_from = [r.folder for r in runs if not r.started]
     return Row(

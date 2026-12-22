@@ -460,9 +460,13 @@ def test_a_file_full_of_hooks_or_of_yaml_is_read_in_seconds(tmp_path: Path) -> N
     (plugin / "skills" / "s").mkdir(parents=True)
     items = "- x\n" * 1_000_000
     (plugin / "skills" / "s" / "SKILL.md").write_text(f"---\nname: s\nl:\n{items}---\nbody\n")
+    for i in range(20):  # each just short of the limit
+        (plugin / "skills" / f"s{i}").mkdir()
+        block = f"name: s{i}\ndescription: d\nl:\n" + "- x\n" * 4_900
+        (plugin / "skills" / f"s{i}" / "SKILL.md").write_text(f"---\n{block}---\nbody\n")
     started = time.perf_counter()
     check(plugin)
-    assert time.perf_counter() - started < 5
+    assert time.perf_counter() - started < 15
 
 
 @pytest.mark.parametrize("word", ["NaN", "Infinity", "-Infinity"])

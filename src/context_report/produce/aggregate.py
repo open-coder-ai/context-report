@@ -115,8 +115,10 @@ def aggregate_reachability(  # noqa: PLR0913 -- keyword-only; the probe's whole 
     A hook whose own run errors (a subprocess exception, not a result) makes the whole aggregate
     an honest Error naming that hook -- there is no measured answer to combine.
     """
-    hooks_cond = _hooks_condition([*hooks, *(h for h, _ in read)])
+    hooks_cond = _hooks_condition([*hooks, *(h for h, _ in read if h not in hooks)])
     inputs = (hooks_cond, _hashed(payload, hooks), list(folders))
+    unreadable = {h.hook_id for h, r in read if r.status == BROKEN}
+    hooks = [h for h in hooks if h.hook_id not in unreadable]  # refused before it would run
     per_hook, errored = _run_hooks(hooks, subject, payload, folders=folders, binding=binding)
     if errored:
         return not_measured(

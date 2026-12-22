@@ -204,6 +204,17 @@ def test_an_honest_report_on_a_server_nobody_started_passes(tmp_path: Path) -> N
     assert _verify(stmt, server, "--run-hooks") == 1
 
 
+@pytest.mark.parametrize("name", ["hooks.json", "plugin.json"])
+def test_a_file_that_is_not_this_agents_does_not_make_a_skill_a_plugin(
+    tmp_path: Path, name: str
+) -> None:
+    skill = tmp_path / "skill"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text("---\nname: s\ndescription: Does it.\n---\nx\n")
+    (skill / name).write_text('{"name": "something-else"}')
+    assert _verify(_produce(skill, "skill"), skill, "--run-hooks") == 0
+
+
 def test_a_report_holds_in_a_clone_too(tmp_path: Path) -> None:
     """Git keeps no empty folder, and the digest does not see one: nor may a row."""
     plugin = _plugin(tmp_path / "p", f'"{ROOT}/h.sh"', "cat > /dev/null\n")
@@ -225,4 +236,5 @@ def test_the_report_names_the_folder_it_is_in(
 
 def test_letters_newer_than_an_interpreter_count_the_same_on_each() -> None:
     assert count_tokens("caf\u00e9 na\u00efve \u0441\u043b\u043e\u0432\u043e, x_1") == 5
+    assert count_tokens("\u00abmot\u00bb") == 3
     assert count_tokens("\U00011f04\U00011f05 \U0002ebf0") == 3, "added in Unicode 15"

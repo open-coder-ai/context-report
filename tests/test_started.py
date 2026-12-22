@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -12,10 +13,14 @@ import pytest
 from context_report.check import check
 from context_report.cli import main
 from context_report.produce.run import produce_statement
-from context_report.produce.started import is_misspelled, missing
+from context_report.produce.started import ended_by_a_fault, missing
 
 ROOT = "${CLAUDE_PLUGIN_ROOT}"
 HERE = Path("/p")
+
+
+def _ended(code: int, said: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess("x", code, "", said)
 
 
 def _plugin(root: Path, files: dict[str, str], event: str = "Stop", **handler: Any) -> Path:
@@ -70,7 +75,36 @@ def _plugin(root: Path, files: dict[str, str], event: str = "Stop", **handler: A
         ),
         (1, "Could not open input file: /p/gone.php", "php /p/gone.php", "/p/gone.php"),
         (1, 'error: Module not found "/p/gone.ts"', "bun run /p/gone.ts", "/p/gone.ts"),
-        (127, "/usr/bin/env: 'gone': No such file or directory", "/p/h.sh", "gone"),
+        (
+            1,
+            "Error: Cannot find module '/p/gone.js'\n  requireStack: [ 'internal/preload' ]",
+            "node -r /p/gone.js -e 0",
+            "/p/gone.js",
+        ),
+        (
+            127,
+            "timeout: failed to run command '/p/gone.sh': No such file or directory",
+            "timeout 5 /p/gone.sh",
+            "/p/gone.sh",
+        ),
+        (2, "error: Failed to spawn: `/p/gone.py`", 'uv run "/p/gone.py"', "/p/gone.py"),
+        (
+            2,
+            "python3: can't open file \"/p/it's gone.py\": [Errno 2] No such file or directory",
+            'python3 "/p/it\'s gone.py"',
+            "/p/it's gone.py",
+        ),
+        (
+            2,
+            "python3: can't open file '/p/my gone.py': [Errno 2] No such file or directory",
+            "python3 /p/my\\ gone.py",
+            "/p/my gone.py",
+        ),
+        # a name put together by the shell is in the plugin, if not in the command
+        (2, "sh: 0: cannot open /p/gone.sh: No such file", 'f=gone; sh "/p/$f.sh"', "/p/gone.sh"),
+        (2, "sh: 1: cd: can't cd to /p/gone", "cd /p/gone && ./h.sh", "/p/gone"),
+        (0, "sh: 1: guard: not found", "guard || true", "guard"),
+        (0, "sh: 1: guard: not found", "guard | cat", "guard"),
         (127, "", "sh /p/gone.sh 2>/dev/null", ""),
         # hidden by what follows it
         (0, "sh: 0: cannot open /p/gone.sh: No such file", "sh /p/gone.sh || true", "/p/gone.sh"),
@@ -85,7 +119,6 @@ def _plugin(root: Path, files: dict[str, str], event: str = "Stop", **handler: A
         (2, "No such file: notes.md", "sh /p/h.sh", None),
         (127, "/p/h.sh: 2: jq: not found", "sh /p/h.sh", None),
         (127, "/p/h.sh: line 2: jq: command not found", "bash /p/h.sh", None),
-        (2, "sh: 0: cannot open /p/other.sh: No such file", "sh /p/h.sh", None),
         (
             1,
             "Error: Cannot find module 'x'\nRequire stack:\n  requireStack: [ '/p/h.js' ]",
@@ -94,6 +127,8 @@ def _plugin(root: Path, files: dict[str, str], event: str = "Stop", **handler: A
         ),
         (0, "sh: 1: nvm: not found", "nvm use; node /p/h.js", None),
         (2, "sh: 1: nvm: not found\nrefused", "nvm use; node /p/h.js", None),
+        (0, "sh: 1: cannot open /p/state: No such file", 'read -r a < "/p/state"; /p/h.sh', None),
+        (0, "bash: line 1: /p/local.env: No such file or directory", ". /p/local.env; x", None),
         (0, "", "true", None),
         (1, "", "false", None),
     ],
@@ -101,7 +136,7 @@ def _plugin(root: Path, files: dict[str, str], event: str = "Stop", **handler: A
 def test_only_an_interpreters_own_words_about_this_hook_say_it_did_not_start(
     code: int, said: str, command: str, lacks: str | None
 ) -> None:
-    assert missing(code, said, command, None, HERE) == lacks
+    assert missing(_ended(code, said), command, None, HERE) == lacks
 
 
 @pytest.mark.parametrize(
@@ -119,7 +154,7 @@ def test_only_an_interpreters_own_words_about_this_hook_say_it_did_not_start(
 def test_a_shell_that_cannot_read_a_script_did_not_refuse_an_action(
     code: int, said: str, misspelled: object
 ) -> None:
-    assert is_misspelled(code, said, "sh /p/h.sh", None) is misspelled
+    assert ended_by_a_fault(_ended(code, said), "sh /p/h.sh", None, HERE) is misspelled
 
 
 @pytest.mark.parametrize(
@@ -128,7 +163,16 @@ def test_a_shell_that_cannot_read_a_script_did_not_refuse_an_action(
         ('echo "CHANGELOG entry not found: add one" >&2; exit 2', "ran"),
         (f'sh "{ROOT}/lacks.sh"', "failed"),
         (f'sh "{ROOT}/typo.sh"', "failed"),
-        ('echo "oops', "failed"),
+        (f'python3 "{ROOT}/zizx-check.py"', "failed"),
+        (f'"{ROOT}/silent.sh"', "failed"),
+        (f'"{ROOT}/lacks-its-helper.sh"', "failed"),
+        (f'"{ROOT}/no-program.sh"', "broken"),
+        ('echo "not started: the server is already running" >&2', "ran"),
+        ('echo "lint: syntax error in app.py" >&2; exit 2', "ran"),
+        (f'f=gone; sh "{ROOT}/$f.sh"', "broken"),
+        ("no-such-guard-xyz || true", "broken"),
+        (f'cd "{ROOT}" && ./gone.sh || true', "broken"),
+        ('echo "oops', "broken"),
         (f'python3 "{ROOT}/gone.py"; exit 0', "broken"),
         (f'python3 "{ROOT}/gone.py" | cat', "broken"),
         ("definitely-not-a-program-xyz", "broken"),
@@ -138,6 +182,10 @@ def test_what_running_a_hook_says(tmp_path: Path, command: str, status: str) -> 
     files = {
         "lacks.sh": "echo started\nno-such-program-xyz\n",
         "typo.sh": "if true; then\n  exit 0\n",
+        "zizx-check.py": "import subprocess, sys\nsys.exit(subprocess.call('zizx', shell=True))\n",
+        "lacks-its-helper.sh": f'#!/bin/sh\nsh "{ROOT}/helper.sh"\n',
+        "silent.sh": "#!/bin/sh\nno-such-program-xyz 2>/dev/null\n",
+        "no-program.sh": "#!/usr/bin/env no-such-program-xyz\n",
     }
     plugin = _plugin(tmp_path / "p", files, command=command)
     result = check(plugin, run=True)
@@ -211,3 +259,20 @@ def test_a_bare_hook_runs_in_a_copy_and_its_folder_is_not_in_the_report(tmp_path
     assert "bash <subject>/g.sh" in text
     rows = {r["attribute"]: r["result"] for r in json.loads(text)["predicate"]["attributes"]}
     assert rows["reachability"] == "PASSED"
+
+
+def test_a_hook_that_removes_the_copy_costs_the_others_nothing(tmp_path: Path) -> None:
+    plugin = _plugin(tmp_path / "p", {}, command=f'rm -r "{ROOT}"')
+    hooks = json.loads((plugin / "hooks" / "hooks.json").read_text())
+    hooks["hooks"]["Stop"].append({"hooks": [{"type": "command", "command": "true"}]})
+    (plugin / "hooks" / "hooks.json").write_text(json.dumps(hooks))
+    assert check(plugin, run=True).hooks["Stop:1"]["status"] == "ran"
+    assert (plugin / "hooks" / "hooks.json").is_file()
+
+
+def test_hooks_inside_a_skill_are_said_to_be_unchecked(tmp_path: Path) -> None:
+    skill = "---\nname: s\ndescription: Does it.\nhooks:\n  Stop: []\n---\nx\n"
+    plugin = _plugin(tmp_path / "p", {"skills/s/SKILL.md": skill}, command="true")
+    tokens = check(plugin).tokens
+    assert tokens is not None
+    assert any("hooks declared inside a skill" in n for n in tokens["notCounted"])

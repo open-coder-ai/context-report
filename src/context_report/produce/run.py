@@ -6,6 +6,7 @@ import argparse
 import dataclasses
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -132,12 +133,14 @@ def _plugin_exec_rows(  # noqa: PLR0913 -- the plugin's whole measurement config
         return _exec_rows_without_a_run(ERROR, why, "plugin", binding)
     hooks = discover.hooks_in(bundle)
     if not hooks:
-        why = "the plugin declares no hooks that run a command"
+        why = "the plugin's hooks files declare no hook that runs a command"
         return _exec_rows_without_a_run(NOT_APPLICABLE, why, "plugin", binding)
     events = payloads.pre_tool_events(target)
     pre_hooks = [h for h in hooks if h.event in events]
     others = [h for h in hooks if h not in pre_hooks]
     read = [(h, static.resolve(h, subject, target)) for h in others]
+    setting = discover.user_setting(target)
+    read += [(h, static.resolve(h, subject, target)) for h in pre_hooks if setting in h.command]
     if not pre_hooks:
         why = f"the plugin declares hooks, but none on {target}'s pre-tool event"
         rows = [
@@ -219,8 +222,9 @@ def _command_exec_rows(  # noqa: PLR0913 -- the hook's whole measurement configu
         command, named = hook_command, hook_command
         for own in dict.fromkeys((str(subject.absolute()), str(subject.resolve()), str(subject))):
             if len(own) > 1 and own != subject.name:
-                command = command.replace(own, str(work.plugin))
-                named = named.replace(own, "<subject>")
+                whole = re.compile(re.escape(own) + r"(?=[/\s\"';|&)]|$)")
+                command = whole.sub(lambda _: str(work.plugin), command)
+                named = whole.sub("<subject>", named)
         payload, provenance = payloads.pre_tool_payload(target, "true", cwd=str(work.plugin))
         reach = reachability_row(
             command, work.plugin, payload=payload, named=named, binding=binding

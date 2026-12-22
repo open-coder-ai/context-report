@@ -57,7 +57,7 @@ def test_latency_rows_reports_command_never_started():
     row = latency_rows(BAD_CMD, pretooluse_payload(), n=3)
     assert row.result == rows.ERROR
     assert "never started" in row.reasoning
-    assert "127" in row.reasoning
+    assert "never started on any of 3 runs" in row.reasoning
 
 
 def test_latency_rows_mixed_exit_codes_stays_passed(tmp_path):

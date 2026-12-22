@@ -13,7 +13,7 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-from context_report.produce.discover import Hook, layout, starts_in_plugin
+from context_report.produce.discover import Hook, layout, starts_in_plugin, user_setting
 from context_report.produce.findings import Finding, problem
 from context_report.produce.paths import file_inside, holds_something, inside, why_not
 
@@ -21,7 +21,7 @@ STARTS, BROKEN, UNKNOWN = "starts", "broken", "unknown"
 
 #: Programs whose first plain argument is the script they run.
 _INTERPRETERS = re.compile(
-    r"(?:python[\d.]*|node|nodejs|bun|deno|bash|sh|zsh|dash|ksh|fish|ruby|perl|php|pwsh|tsx)"
+    r"(?:python[\d.]*|node|nodejs|bun|deno|bash|sh|zsh|dash|ksh|fish|ruby|perl|php|pwsh|tsx|uv)"
     r"(?:\.exe)?"
 )
 #: Interpreter switches that take no value and leave the script as the next word.
@@ -97,12 +97,14 @@ def _is_compound(hook: Hook) -> bool:
     return bool(_SHELL_SYNTAX.search(_unquoted(command)) or _SUBSTITUTION.search(command))
 
 
-def _script_argument(args: list[str]) -> str | None:
+def _script_argument(args: list[str], interpreter: str) -> str | None:
     """The script an interpreter would run; None when an option such as `-c` decides instead."""
     rest = [a for a in args if a not in _HARMLESS_OPTIONS]
+    if interpreter == "uv" and rest[:1] != ["run"]:
+        return None
     if rest[:1] == ["run"]:  # `bun run x.ts` names a file; `bun run build` a script of package.json
         named = [a for a in rest[1:] if not a.startswith("-")][:1]
-        return named[0] if named and named[0].endswith(_OTHER_SUFFIXES) else None
+        return named[0] if named and named[0].endswith((*_OTHER_SUFFIXES, ".py")) else None
     if not rest or rest[0].startswith("-") or rest[0] in _SUBCOMMANDS:
         return None
     return rest[0]
@@ -229,7 +231,7 @@ def resolve(  # noqa: PLR0911 -- one return per kind of command
 ) -> Resolution:
     """Whether `hook` can start from any folder, as far as the plugin's own files can tell."""
     info = layout(target) or {}
-    setting = "${" + str(info.get("user_settings")) + "."
+    setting = user_setting(target)
     if setting in hook.command:
         if hook.argv is None:
             return _broken(
@@ -248,7 +250,7 @@ def resolve(  # noqa: PLR0911 -- one return per kind of command
     program = words[0]
     base_name = program.rsplit("/", 1)[-1].removesuffix(".exe")
     interpreter = base_name if _INTERPRETERS.fullmatch(base_name) else None
-    script = _script_argument(words[1:]) if interpreter else program
+    script = _script_argument(words[1:], interpreter) if interpreter else program
     if script is None:
         return _unknown(f"what `{program}` runs is decided by its options")
     relative = None
