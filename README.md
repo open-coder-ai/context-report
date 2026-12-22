@@ -50,6 +50,36 @@ pip install "chock @ git+https://github.com/open-coder-ai/chock@992711af4cf8d4fd
 
 `pip install context-report` (Python 3.10 or newer; the quickstart below runs end to end).
 
+## Check a plugin
+
+New in 0.2.0. Point it at a plugin, a skill, an instruction file or a marketplace repository:
+
+```
+$ context-report check ./my-plugin
+my-plugin: plugin for claude_code
+
+  PROBLEM  hooks/hooks.json: `PostToolUze` is not a claude_code event, so its hooks never run
+           fix: did you mean `PostToolUse`?
+  PROBLEM  hooks/hooks.json: PreToolUse hook 1 can't start: scripts/guard.sh has no execute permission
+           fix: run `chmod +x scripts/guard.sh` and commit it (`git add --chmod=+x scripts/guard.sh`), or name an interpreter in the command
+
+  Hooks    2 found: 1 can start, 1 broken
+  Context  about 8 tokens in every session, 1,200 more as its parts are used
+  Result   2 problems, 0 warnings
+```
+
+- **It runs nothing by default.** It reads the plugin's files. `--run` also starts every hook, in a copy
+  of the plugin, to test the commands that reading cannot follow; that runs the plugin's own code with
+  your permissions and is not a sandbox.
+- **It checks every agent the plugin has a manifest for** (Claude Code, Codex, Copilot, Cursor), or the
+  ones you name with `--target`. A hook that works in one agent may never fire in another.
+- **It is made for CI.** It exits 1 on a problem, and on a warning too with `--strict`; `--json` prints the
+  same result for a script.
+- **It says what it does not know.** A hook it cannot judge is listed as such, never counted as working.
+  The vendor facts it checks against, with their sources, are in
+  [`bundle-layout-v0.1.json`](src/context_report/data/bundle-layout-v0.1.json) and
+  [`bundle-rules-v0.1.json`](src/context_report/data/bundle-rules-v0.1.json).
+
 ## 30-second quickstart
 
 ```bash
@@ -61,14 +91,18 @@ import json, sys
 event = json.load(sys.stdin)
 command = event.get("tool_input", {}).get("command", "")
 if "destructive-pattern" in command:
-    print(json.dumps({"decision": "deny", "reason": "blocked destructive command"}))
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": "blocked destructive command",
+    }}))
 sys.exit(0)
 PY
 cat > my-plugin/hooks/hooks.json <<'JSON'
 {
   "hooks": {
     "PreToolUse": [
-      {"hooks": [{"command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"]}]}
+      {"hooks": [{"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"]}]}
     ]
   }
 }
@@ -81,50 +115,48 @@ context-report verify report.json --subject ./my-plugin
   <img src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/assets/demo.gif" width="760" alt="Terminal recording: context-report produce measures my-plugin, a two-file Claude Code plugin bundle (a PreToolUse hook that denies a command containing &quot;destructive-pattern&quot;), for reachability, cost and fault, writing report.json; context-report verify then reprints every row's re-derivable or claimed basis and ends with the line 'well-formed and bound: True'.">
 </p>
 
-`verify` reprints each row's `basis` and `result`, then ends with `well-formed and bound: True` —
-never a "pass" for the artifact as a whole. `report.json` is one row per fact; each row's `basis`
+The recording shows version 0.1.0. `verify` reprints each row's `basis` and `result`, says
+`well-formed and bound: True`, then recomputes the rows from the plugin and says how many match —
+never a "pass" for the artifact as a whole. It exits 1 if a row does not match. Rows that run the
+plugin's hooks are recomputed only with `--run-hooks`, and are listed as not recomputed without it.
+`report.json` is one row per fact; each row's `basis`
 is **re-derivable** (anyone can recompute it from the subject) or **claimed** (the author asserts
 it). Three real rows from the `report.json` this exact block just produced:
 
 ```json
 [
   {
+    "attribute": "conformance",
+    "basis": "re-derivable",
+    "result": "PASSED",
+    "inputHash": "sha256:eea01c27fde1f3173122bfc80164be092db1de1db616432f4a56447ca9037c30",
+    "values": {"schemaVersion": "context-report/bundle-rules@2026-12-22", "findings": []}
+  },
+  {
     "attribute": "reachability",
     "basis": "re-derivable",
-    "result": "FAILED",
-    "inputHash": "sha256:fc126ed825ddfeb440a0d1d5bf133780e4b275b8c4c18d1556ea5ab251405bc9",
+    "result": "PASSED",
+    "inputHash": "sha256:e275b14193a3fb15ae8f1c79d921872546b746104894c4b05126d9ff8aef8750",
     "conditions": {"cwdTested": ["root", "nested", "parent", "outside"]},
-    "values": {"reachable_from": ["parent"], "unreachable_from": ["root", "nested", "outside"]}
+    "values": {"reachable_from": ["root", "nested", "parent", "outside"], "unreachable_from": []}
   },
   {
     "attribute": "fault.malformedOutput",
     "basis": "re-derivable",
     "result": "PASSED",
-    "inputHash": "sha256:85fab0cf63d9db25ab5aba6ada7d396feceb0474f3018f83c24ce542441c1a88",
+    "inputHash": "sha256:f6146986d97f31aaa1c07f5ba7fc38d29eb10c6f15bda1a7963c681a040ee9e2",
     "conditions": {"cases": ["on_malformed_json", "on_empty_stdin", "on_null_tool_input", "control_benign"]},
     "reasoning": "exit 0 on malformed input is how a Claude Code hook fails open; whether that is acceptable is the consumer's threshold."
-  },
-  {
-    "attribute": "cost.context_tokens",
-    "basis": "re-derivable",
-    "result": "PASSED",
-    "inputHash": "sha256:8d2af315178e658732a9e48147395296f8b33277bfb7413d55ad9722053b9026",
-    "conditions": {"tokenizer": "approx-regex-v1", "files": 1},
-    "measurement": {"unit": "tokens", "n": 1, "min": 50, "max": 50, "mean": 50}
   }
 ]
 ```
-
-`reachability` `FAILED` here is not a bug in the example: `${CLAUDE_PLUGIN_ROOT}` resolves to the
-relative path `./my-plugin` you passed, so the hook only starts from the one cwd where that path
-still points at the plugin — the exact failure mode the measurement below calls out.
 
 The full statement has 11 rows, not 3 — every row's basis, from this exact quickstart block run
 fresh:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/figures/fig-row-basis-dark.svg">
-  <img alt="Of 11 rows in the report.json this quickstart block produces, 3 are recomputed from the artifact, 1 is the author's unverified claim, and 7 have not been measured this run — shown as absence of evidence, not a weak score." src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/figures/fig-row-basis-light.svg" width="760">
+  <img alt="Of 11 rows in the report.json this quickstart block produces, 4 are measured from the artifact, 1 is the author's unverified claim, and 6 have not been measured this run — shown as absence of evidence, not a weak score." src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/figures/fig-row-basis-light.svg" width="760">
 </picture>
 
 Beyond one statement at a time, `context-report run` drives a whole manifest — subjects × models ×
@@ -146,7 +178,8 @@ model providers a manifest can reach.
 
 A producer runs the artifact's own hook command against recorded per-target payloads and writes one row per fact.
 A verifier recomputes each `re-derivable` row from the subject and checks the statement is well-formed and
-bound to the artifact by digest. Trimmed from a committed statement over a real public plugin
+bound to the artifact by digest. Signing is left to the CI that produces the statement, for example with
+GitHub's `actions/attest`; `context-report` itself signs nothing. Trimmed from a committed statement over a real public plugin
 (`paper/measurements/catalog-sample/official/ai-plugins.json`):
 
 ```json
@@ -199,7 +232,7 @@ can reach.
 ### Use as a library
 
 Beyond the CLI, `context_report` exposes a small stable API for a catalog or CI job to import
-directly: `validate`, `verify`, `produce_statement`, `load_manifest`, `run`, `resolve_run_dir`,
+directly: `check`, `validate`, `verify`, `recompute`, `produce_statement`, `load_manifest`, `run`, `resolve_run_dir`,
 `history_markdown`, `rule_history_markdown`, `render_table`, `render_history` (see `__all__` in
 [`context_report/__init__.py`](src/context_report/__init__.py)).
 
@@ -243,7 +276,8 @@ See [§5.2](paper/context-report.md#52-top-n-catalog-plugins).
 
 **Cost spans two orders of magnitude.** Hooks that shell out to `npx` cost 916.8–941.5 ms p50; a
 local script costs 7.3–53.9 ms. Context weight varies about a hundredfold across the sample,
-roughly 1,500 to 147,000 tokens. See [§5.2](paper/context-report.md#52-top-n-catalog-plugins).
+roughly 1,500 to 147,000 tokens. Those counts are of whole files; from 0.2.0 the row gives what is in every
+session apart from what loads only on use. See [§5.2](paper/context-report.md#52-top-n-catalog-plugins).
 
 ![Per-hook latency, p50 to p95, log scale](paper/figures/fig-latency.svg)
 
@@ -273,12 +307,15 @@ every target below; the three fault rows that need a live client (`fault.scriptM
 oracle where one is on file (none yet for `codex_cli` — see
 [Good first contributions](CONTRIBUTING.md#good-first-contributions)).
 
+Every other hook a plugin declares is read, not run, and counts toward `reachability`. `conformance` is
+checked for all four.
+
 | Agent | What is measured | Config file |
 | :--- | :--- | :--- |
-| `claude_code` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, oracle on file) | `hooks/hooks.json` (+ `.claude-plugin/plugin.json`) |
-| `codex_cli` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, no oracle on file) | `hooks/hooks.json` |
-| `copilot` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, oracle on file) | `com.github.copilot/hooks/hooks.json` |
-| `cursor` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, oracle on file) | `hooks/hooks.json` |
+| `claude_code` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, oracle on file) | `hooks/hooks.json`, and any named in `.claude-plugin/plugin.json` |
+| `codex_cli` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, no oracle on file) | the ones named in `.codex-plugin/plugin.json`, else `hooks/hooks.json` |
+| `copilot` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, oracle on file) | `com.github.copilot/hooks/hooks.json`, else `hooks.json` or `hooks/hooks.json` |
+| `cursor` | reachability · cost · fault (malformedOutput measured; scriptMissing/interpreterMissing/timeout `NotAvailable`, oracle on file) | the ones named in `.cursor-plugin/plugin.json`, else `hooks/hooks.json` |
 
 ## Guardrails, not guarantees
 

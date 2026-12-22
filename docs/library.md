@@ -8,12 +8,13 @@
 
 ## A catalog verifying a submitted statement
 
-A submission is a statement JSON file plus a clone of the artifact it describes. Three checks,
-in order: does it conform to the schema, is it bound to *this* clone, and only then read the rows.
+A submission is a statement JSON file plus a clone of the artifact it describes. Four checks, in
+order: does it conform to the schema, is it bound to *this* clone, do its re-derivable rows come out
+the same when derived again, and only then read the rows.
 
 ```python
 import json
-from context_report import validate, verify
+from context_report import recompute, validate, verify
 
 stmt = json.loads(open("submission.json").read())
 
@@ -27,7 +28,13 @@ if not result.ok:
         f"rejected: schema={result.schema_errors} bound={result.subject_digest_matches}"
     )
 
-# result.ok only means "well-formed and bound to this clone" -- never "the artifact is good".
+# result.ok only means "well-formed and bound to this clone" -- not that its rows are true.
+again = recompute(stmt, "clone/")  # run_hooks=True also runs the artifact's own hooks: sandbox it
+if not again.ok:
+    raise SystemExit(f"rejected: {[d.attribute for d in again.mismatches] + again.missing}")
+# again.not_recomputed names the rows still resting on the author's word, and why.
+
+# Nor does a match mean "the artifact is good".
 # Each row states a fact; the catalog's own threshold decides pass/fail on it.
 rows = stmt["predicate"]["attributes"]
 for row in rows:
