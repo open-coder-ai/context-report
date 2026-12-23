@@ -856,22 +856,26 @@ def test_such_a_link_is_no_crash_anywhere(tmp_path: Path, where: str) -> None:
         produce_statement(subject=root, subject_kind="plugin", target="claude_code", n=1)
 
 
-@pytest.mark.skipif(os.name == "nt", reason="needs folders opened by their parent")
 def test_a_tree_deeper_than_any_path_is_no_crash(tmp_path: Path) -> None:
-    """F1: made and removed step by step, because no path reaches the bottom."""
+    """F1: built from the bottom up and taken down from the top, as no path reaches all of it."""
+    tree, hand = tmp_path / "tree", tmp_path / "hand"
+    tree.mkdir()
+    for _ in range(900):
+        hand.mkdir()
+        tree.rename(hand / "deepdeep")
+        hand.rename(tree)
     root = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s")})
-    levels = [os.open(root / "skills" / "s", os.O_RDONLY)]
+    inside = root / "skills" / "s" / "deepdeep"
+    tree.rename(inside)
     try:
-        for _ in range(900):
-            os.mkdir("deep" * 2, dir_fd=levels[-1])
-            levels.append(os.open("deep" * 2, os.O_RDONLY, dir_fd=levels[-1]))
         tokens = check(root).tokens
         assert tokens and "what is in 1 of the skills' folders" in tokens["notCounted"][0]
     finally:
-        while len(levels) > 1:
-            os.close(levels.pop())
-            os.rmdir("deep" * 2, dir_fd=levels[-1])
-        os.close(levels.pop())
+        inside.rename(tree)
+        while (tree / "deepdeep").exists():
+            (tree / "deepdeep").rename(hand)
+            tree.rmdir()
+            hand.rename(tree)
 
 
 @pytest.mark.parametrize("folder", ["commands", "agents", "skills", "rules"])
