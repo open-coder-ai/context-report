@@ -1,0 +1,26 @@
+{
+  "_comment": "Which hooks the real Claude Code called. Written by tools/live_claude.py.",
+  "claude_code": "2.1.356",
+  "date": "2026-12-22",
+  "called": [
+    "no matcher",
+    "the tool's name",
+    "a list with a comma",
+    "a whole pattern",
+    "a pattern found inside",
+    "a crash",
+    "how it started",
+    "a matcher on Stop",
+    "a matcher on a prompt",
+    "inside a skill"
+  ],
+  "never_called": [
+    "other capitals",
+    "a part of the name",
+    "a flag JavaScript lacks",
+    "a broken pattern",
+    "a misspelled event",
+    "no way to start",
+    "inside an agent"
+  ]
+}
