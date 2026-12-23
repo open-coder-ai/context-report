@@ -579,9 +579,11 @@ def test_links_beside_a_skill(tmp_path: Path) -> None:
     try:
         (skill / "loop.md").symlink_to("loop.md")
         (skill / "again").symlink_to(".", target_is_directory=True)
-        (skill / "refs").symlink_to("../../shared/refs", target_is_directory=True)
+        # as a Path: Windows follows no link whose target is written with forward slashes
+        (skill / "refs").symlink_to(Path("../../shared/refs"), target_is_directory=True)
     except OSError:
         pytest.skip("no links here")
+    assert (skill / "refs" / "more.md").is_file(), "the system itself follows the link"
     tokens = check(root).tokens
     assert tokens and (tokens["filesBesideSkills"], tokens["ifOpened"]) == (1, 15)
 
