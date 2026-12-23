@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from context_report.produce.findings import Finding, problem
+from context_report.produce.findings import Finding, problem, warning
 from context_report.produce.layout import is_open_format, layout, table, targets
 from context_report.produce.parts import AGENT, SKILL, hooks_inside
 from context_report.produce.paths import TOO_LARGE, file_inside, inside, too_large, why_not
@@ -91,6 +91,14 @@ class HooksDoc:
     inline: bool = False
 
 
+def unread_hooks(name: str) -> Finding:
+    return warning(
+        name,
+        "may declare hooks, but the `---` block at its top can't be read, so they were not checked",
+        "make the block valid YAML without `<<`, no longer than 20,000 characters",
+    )
+
+
 def _size(doc: HooksDoc) -> int:
     """How many things in this document would each be judged."""
     hooks = doc.body.get("hooks", doc.body) if isinstance(doc.body, dict) else {}
@@ -98,7 +106,8 @@ def _size(doc: HooksDoc) -> int:
         return 0
     entries = [e for listed in hooks.values() if isinstance(listed, list) for e in listed]
     inner = (e.get("hooks") if isinstance(e, dict) else None for e in entries)
-    return len(hooks) + sum(len(h) if isinstance(h, list) and h else 1 for h in inner)
+    empty = sum(not isinstance(listed, list) or not listed for listed in hooks.values())
+    return empty + sum(len(h) if isinstance(h, list) and h else 1 for h in inner)
 
 
 def _within_the_limit(docs: list[HooksDoc]) -> tuple[list[HooksDoc], list[Finding]]:
@@ -133,6 +142,8 @@ class Bundle:
     open_format: bool = False
     #: Hooks this client is documented to ignore for where they are written.
     ignored: tuple[HooksDoc, ...] = ()
+    #: Skill files that may declare hooks, but whose front matter could not be read in full.
+    unread_parts: tuple[str, ...] = ()
 
 
 #: Deeper nesting than any real file has. A fixed limit, because the interpreter's own differs
@@ -338,9 +349,10 @@ def read_bundle(subject_path: Path, target: str) -> Bundle:
             unreadable.append(bad)
         else:
             docs.append(HooksDoc(name, body))
+    inside_parts = hooks_inside(root, "plugin", target, manifest.body)
     in_parts = {
         kind: [HooksDoc(name, {"hooks": hooks}) for name, hooks in found]
-        for kind, found in hooks_inside(root, "plugin", target, manifest.body).items()
+        for kind, found in inside_parts.found.items()
     }
     docs, refused = _within_the_limit([*docs, *inline, *in_parts.get(SKILL, [])])
     unreadable.extend(refused)
@@ -353,6 +365,7 @@ def read_bundle(subject_path: Path, target: str) -> Bundle:
         info["hook_env"],
         manifest.open_format,
         tuple(in_parts.get(AGENT, [])),
+        tuple(inside_parts.unread),
     )
 
 
@@ -377,7 +390,19 @@ def is_plugin(root: Path, target: str) -> bool:
     if any("/" in m for m in manifests_in(root)):
         return True
     bundle = read_bundle(root, target)
-    return bool(bundle.unreadable or hooks_in(bundle))
+    # A skill's own folder is no plugin for having hooks in its SKILL.md.
+    found = [*(f.path for f in bundle.unreadable), *(h.source for h in hooks_in(bundle))]
+    return any(source != "SKILL.md" for source in (*found, *bundle.unread_parts))
+
+
+def lone_hooks(subject: Path, subject_kind: str, target: str) -> list[Hook]:
+    """The command hooks a skill or agent file declares, for one checked without its plugin."""
+    if subject_kind not in ("skill", "subagent"):
+        return []
+    found = hooks_inside(Path(subject), subject_kind, target).found
+    docs = [HooksDoc(name, {"hooks": hooks}) for part in found.values() for name, hooks in part]
+    kept, _ = _within_the_limit(docs)
+    return hooks_in(Bundle(None, None, tuple(kept), ()))
 
 
 def _usable(name: str, value: str) -> bool:

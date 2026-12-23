@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 AGENTS = Path(__file__).resolve().parents[1] / "src" / "context_report" / "data" / "agents"
-_NAME = re.compile(r"`([A-Za-z_]+)`")
+_NAME = re.compile(r"`([\w-]+)`")
 _MOST_BYTES = 5_000_000
 
 
@@ -29,6 +29,12 @@ def _fetch(url: str) -> str:
         return response.read(_MOST_BYTES).decode("utf-8", "replace")
 
 
+def _names_in(cell: str) -> set[str]:
+    """The names in a cell; one written in another way than so far counts as a new name."""
+    text = cell.strip()
+    return set(_NAME.findall(text)) or ({text[:60]} if text.strip("-: ") else set())
+
+
 def _in_table(page: str, start: str, columns: int) -> set[str]:
     found: set[str] = set()
     inside = False
@@ -37,7 +43,7 @@ def _in_table(page: str, start: str, columns: int) -> set[str]:
             inside = True
         elif inside and line.startswith("|"):
             for cell in line.strip("|").split("|")[:columns]:
-                found.update(_NAME.findall(cell))
+                found.update(_names_in(cell))
         elif inside:
             break
     return found
@@ -50,7 +56,7 @@ def _in_lines(page: str, start: str, under: str) -> set[str]:
         if line.startswith("## "):
             inside = line == under
         elif inside and line.startswith(start):
-            found.update(_NAME.findall(line.split(" - ")[0]))
+            found.update(_names_in(line.split(" - ")[0]))
     return found
 
 

@@ -3,17 +3,19 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-23
 
 ### Added
 
 - `check` judges each hook's `matcher` by the agent's own rules: one that picks no tool or value the agent has,
   one that names an MCP server without a tool, one the event ignores, and one that is no valid pattern.
-- Hooks written inside a skill file are read, checked, started with `--run` and part of a report, as Claude Code
-  runs them. Hooks in a plugin's agent file are a problem, because Claude Code ignores them.
+- Hooks written inside a skill file of a plugin are read, checked, started with `--run` and part of a report, as Claude
+  Code runs them. For a skill checked on its own, only how they are written is checked. Hooks in a plugin's agent file
+  are a problem, because Claude Code ignores them.
+- A skill whose front matter can't be read, and which may declare hooks there, is named in `check` and in a report.
 - Windows: `check`, the action and `verify` work there. `--run`, `--run-hooks` and `produce` for a plugin with
   hooks refuse, because each agent starts hooks in its own way on Windows and that is not tested.
-- A script named in Codex's `commandWindows` or Copilot's `powershell` that is not in the plugin is a problem.
+- A script named in Codex's `commandWindows` or Copilot's `powershell` that is not in the plugin is a warning.
 - `verify --hook-command`: confirms a report on a single hook, with the command as you know it.
 - What `check` says of events and matchers is compared with which hooks the real Claude Code calls, in 17 cases:
   `tools/live_claude.py` records it, a test holds it against `check`.
@@ -24,7 +26,8 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 - A plugin's hooks are read up to 5,000 in all. A file that goes over is reported and not read, so no plugin can
   keep the check busy.
 - What is recorded of each agent is one file per agent, in `src/context_report/data/agents`. A weekly job compares
-  the events and tools in it with the vendors' own lists.
+  the events in it, and the tools where the vendor lists them all, with the vendors' own pages.
+- A report that calls a skill with hooks something else is refused.
 - The rules for each agent are a new version, so `verify` does not accept a `conformance` row of 0.3.0.
 
 ## [0.3.0] - 2026-12-22
@@ -250,6 +253,7 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
+[0.4.0]: https://github.com/open-coder-ai/context-report/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/open-coder-ai/context-report/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/open-coder-ai/context-report/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/open-coder-ai/context-report/releases/tag/v0.1.0

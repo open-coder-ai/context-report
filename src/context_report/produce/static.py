@@ -56,10 +56,21 @@ class Resolution:
     status: str
     detail: str
     finding: Finding | None = None
+    #: The system itself starts the script, so it needs permission; no interpreter is named.
+    direct: bool = False
 
 
 #: What a command for Windows is likely to start; any other file it names may be one it writes.
 _WINDOWS_SCRIPTS = (".ps1", ".cmd", ".bat", ".exe", ".sh", ".py", ".js", ".mjs", ".cjs", ".ts")
+
+
+_LOOKS_FIRST = re.compile(r"\bTest-Path\b|\bif\s+(?:/i\s+)?(?:not\s+)?exist\b", re.IGNORECASE)
+#: The whole of a finding that rests on what Windows does not keep: see `_not_runnable`.
+UNIX_ONLY = re.compile(
+    r"[A-Za-z]+ hook \d+ can't start: .+ has (?:no execute permission"
+    r"|Windows line endings, so its `#!` line names no program"
+    r"|no `#!` line, so the system does not know what runs it)"
+)
 
 
 def _unknown(detail: str) -> Resolution:
@@ -176,7 +187,9 @@ def _in_plugin(hook: Hook, subject: Path, relative: str, interpreter: str | None
     else:
         by_shell = hook.argv is None
         fault = None if interpreter else _not_runnable(script, name, by_shell=by_shell)
-    return _broken(hook, *fault) if fault else Resolution(STARTS, f"{name} is in the plugin")
+    if fault:
+        return _broken(hook, *fault)
+    return Resolution(STARTS, f"{name} is in the plugin", direct=interpreter is None)
 
 
 def _elsewhere(
@@ -235,11 +248,11 @@ def splits_on_a_space(hook: Hook, target: str) -> bool:
 def windows_scripts(command: str, target: str) -> list[str]:
     """The plugin's own scripts that a command for Windows names, in PowerShell's or cmd's way."""
     names = "|".join(map(re.escape, (layout(target) or {}).get("root_vars", [])))
-    if not names or len(command) > _LONGEST_COMMAND or "Test-Path" in command:
-        return []  # one that looks first copes with a script that is not there
+    if not names or len(command) > _LONGEST_COMMAND or _LOOKS_FIRST.search(command):
+        return []  # it copes with a script that is not there
     root = rf"(?:\$\{{(?:env:)?(?:{names})\}}|\$env:(?:{names})(?!\w)|%(?:{names})%)"
-    found = re.findall(rf"{root}[\\/]([\w.\\/-]+)", command, re.IGNORECASE)
-    scripts = [f.replace("\\", "/") for f in found]
+    found = re.finditer(rf"(>\s*[\"']?)?{root}[\\/]([\w.\\/-]+)", command, re.IGNORECASE)
+    scripts = [m[2].replace("\\", "/") for m in found if not m[1]]  # `>`: a file it writes
     return list(dict.fromkeys(s for s in scripts if s.lower().endswith(_WINDOWS_SCRIPTS)))
 
 

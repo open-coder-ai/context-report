@@ -1,5 +1,5 @@
 {
- "rules": "context-report/bundle-rules@2026-12-22.2",
+ "rules": "context-report/bundle-rules@2026-12-22.3",
  "repositories": {
   "anthropics/claude-plugins-official": "c9308d8f85c0dd11919e9c9620743e5246980241",
   "openai/plugins": "84267b5457bcc380c35113b68caf6599099c31b5",

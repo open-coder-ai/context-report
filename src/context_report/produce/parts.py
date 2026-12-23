@@ -7,7 +7,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from context_report.frontmatter import FrontmatterError, split, split_loosely
+from context_report.frontmatter import (
+    FrontmatterError,
+    may_have_field,
+    split,
+    split_loosely,
+)
 from context_report.produce.layout import is_open_format, layout
 from context_report.produce.paths import file_inside, holds_something, inside, too_large
 
@@ -121,32 +126,55 @@ def _as_json(value: Any, room: list[int], depth: int = 0) -> Any:
     return value if value is None or isinstance(value, (str, int, float, bool)) else str(value)
 
 
+@dataclass(frozen=True)
+class InsideParts:
+    """What skill and agent files hold under `hooks`, by kind: (file, value)."""
+
+    found: dict[str, list[tuple[str, Any]]]
+    #: Files that may declare hooks, but whose block could not be read.
+    unread: list[str]
+
+
+def _own_hooks(path: Path) -> tuple[Any, bool]:
+    """What this file holds under `hooks`, or None; and whether it may hold hooks not read here."""
+    if too_large(path):
+        return None, True
+    text = _text_of(path)
+    try:
+        meta, _ = split(text)
+    except FrontmatterError:
+        return None, may_have_field(text, "hooks")
+    if "hooks" not in meta:
+        return None, "<<" in meta and may_have_field(text, "hooks")
+    try:
+        return _as_json(meta["hooks"], [_MAX_VALUES]), False
+    except ValueError:
+        return None, True
+
+
 def hooks_inside(
     subject: Path, subject_kind: str, target: str, manifest: Any = None
-) -> dict[str, list[tuple[str, Any]]]:
-    """The `hooks` field of every skill and agent file, by kind: (file, what it holds).
+) -> InsideParts:
+    """The hooks written in the front matter of every skill and agent file.
 
-    Only Claude Code is documented to read one.
+    Only Claude Code is documented to read them, and in a plugin only those of a skill.
     """
-    found: dict[str, list[tuple[str, Any]]] = {}
+    inside_parts = InsideParts({}, [])
     if target != "claude_code":
-        return found
+        return inside_parts
     for part in parts_of(subject, subject_kind, target, manifest):
         if part.kind not in (SKILL, AGENT):
             continue
-        try:
-            meta, _ = split(_text_of(part.path))
-        except (OSError, FrontmatterError):  # reported with the part itself
-            continue
-        if "hooks" not in meta:
-            continue
-        try:
-            hooks = _as_json(meta["hooks"], [_MAX_VALUES])
-        except ValueError:
-            hooks = None  # reported as no object
         name = part.path.relative_to(subject).as_posix() if subject.is_dir() else subject.name
-        found.setdefault(part.kind, []).append((name, hooks))
-    return found
+        try:
+            hooks, unread = _own_hooks(part.path)
+        except OSError:  # reported with the part itself
+            continue
+        if unread and not (part.kind == AGENT and subject_kind == "plugin"):
+            inside_parts.unread.append(name)
+        if hooks is not None:
+            inside_parts.found.setdefault(part.kind, []).append((name, hooks))
+    return inside_parts
 
 
 def _text_of(path: Path) -> str:

@@ -33,6 +33,10 @@ class FrontmatterError(ValueError):
     """The block is absent, is not YAML, or is not a mapping."""
 
 
+#: More digits than any number in a real block; Python can't even write one of thousands.
+_MOST_DIGITS = 100
+
+
 class _Loader(yaml.SafeLoader):
     """SafeLoader without YAML 1.1 surprises: `no`/`yes`/`on`/`off`/`y`/`n` stay text, and mapping
     keys stay the text written (so a key `no` or `null` is not False or None)."""
@@ -48,7 +52,14 @@ class _Loader(yaml.SafeLoader):
         ]
         return super().construct_mapping(node, deep)
 
+    def construct_yaml_int(self, node):
+        value = super().construct_yaml_int(node)
+        if abs(value) >= 10**_MOST_DIGITS:
+            raise ValueError("a number too long to read")
+        return value
 
+
+_Loader.add_constructor("tag:yaml.org,2002:int", _Loader.construct_yaml_int)
 _Loader.yaml_implicit_resolvers = {
     ch: [(tag, rx) for tag, rx in rs if tag != "tag:yaml.org,2002:bool"]
     for ch, rs in yaml.SafeLoader.yaml_implicit_resolvers.items()
@@ -97,6 +108,47 @@ def split(text: str) -> tuple[dict[str, Any], str]:
         raise FrontmatterError("malformed frontmatter: brackets too deep to read")
     meta = _mapping(block)
     return meta, match.group(2) or ""
+
+
+_ESCAPE = re.compile(r"\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U0{3}([0-9a-fA-F]{5}))")
+
+
+def _node_has(node: yaml.Node | None, name: str, seen: set[int]) -> bool:
+    if not isinstance(node, yaml.MappingNode) or id(node) in seen:
+        return False
+    seen.add(id(node))
+    for key, value in node.value:
+        if not isinstance(key, yaml.ScalarNode):
+            continue
+        merged = value.value if isinstance(value, yaml.SequenceNode) else [value]
+        if key.value == name or (
+            key.value == "<<" and any(_node_has(m, name, seen) for m in merged)
+        ):
+            return True
+    return False
+
+
+def may_have_field(text: str, name: str) -> bool:
+    """Whether another reader could find this field in a block that `split` did not read in full.
+
+    YAML can write one name in many ways, so its own parser says which fields there are. Only where
+    that fails too is the text searched.
+    """
+    match = _FRONTMATTER.match(text)
+    block = (match.group(1) if match else None) or ""
+    if len(block) > _MAX_LENGTH or _depth(block) > _MAX_DEPTH:
+        return True
+    try:
+        return _node_has(yaml.compose(block, Loader=yaml.SafeLoader), name, set())
+    except _YAML_FAILURES:
+        plain = _ESCAPE.sub(lambda m: chr(int(m[1] or m[2] or m[3], 16)), block)
+        first = next((ln for ln in plain.splitlines() if ln.strip() and ln.lstrip()[0] != "#"), "")
+        outermost = len(first) - len(first.lstrip())  # a field of a field is not the block's own
+        start = rf"^[ \t]{{0,{outermost}}}"
+        if first.lstrip().startswith("{"):
+            start = r"(?:^|[{,])[ \t]*"
+        key = rf"(?:\?[ \t]+)?(?:[!&]\S*[ \t]+)*[\"']?{re.escape(name)}[\"']?[ \t]*(?::|$)"
+        return bool(re.search(start + key, plain, re.MULTILINE))
 
 
 def split_loosely(text: str) -> tuple[dict[str, Any], str]:

@@ -2,15 +2,25 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from context_report.produce.discover import is_plugin
-from context_report.produce.run import EXEC_ATTRIBUTES, derived_rows
-from context_report.rows import ATTRIBUTES, NOT_APPLICABLE, RE_DERIVABLE
+from context_report.produce.discover import discover_hooks, is_plugin
+from context_report.produce.findings import PROBLEM
+from context_report.produce.run import EXEC_ATTRIBUTES, declares_hooks, derived_rows
+from context_report.produce.static import UNIX_ONLY, resolve
+from context_report.rows import (
+    ATTRIBUTES,
+    FAILED,
+    NOT_APPLICABLE,
+    PASSED,
+    RE_DERIVABLE,
+    WARNED,
+)
 from context_report.statement import digest_path
-from context_report.verify import Diff, recompute_rows
+from context_report.verify import Diff, recompute_rows, rows_match
 
 #: More latency samples than this would let a report keep its verifier busy for hours.
 MAX_SAMPLES = 1000
@@ -57,6 +67,69 @@ def _samples(rows: list[dict[str, Any]]) -> int:
     return 1
 
 
+def _result_of(findings: list[dict[str, Any]]) -> str:
+    if any(f.get("severity") == PROBLEM for f in findings):
+        return FAILED
+    return WARNED if findings else PASSED
+
+
+def _without_unix(row: dict[str, Any]) -> dict[str, Any]:
+    """A conformance row without what only Linux and macOS can see of a script.
+
+    A row whose result does not follow from its own findings is left as it is, to be refused.
+    """
+    values = row.get("values") or {}
+    listed = values.get("findings")
+    listed = [f for f in listed if isinstance(f, dict)] if isinstance(listed, list) else []
+    if row.get("result") != _result_of(listed):
+        return row
+    kept = [f for f in listed if not UNIX_ONLY.fullmatch(str(f.get("message")))]
+    values = {**values, "findings": kept}
+    return {**row, "result": _result_of(kept), "values": values, "reasoning": None}
+
+
+def _unseen_on_windows(
+    reported: list[dict[str, Any]], derived: dict[str, dict[str, Any]], subject: Path, target: str
+) -> dict[str, str]:
+    """On Windows, the rows that rest on whether the plugin's own scripts may be executed.
+
+    The artifact decides which, not the report. What else such a row says must still agree.
+    """
+    if os.name != "nt" or not any(
+        resolve(h, subject, target).direct for h in discover_hooks(subject, target)
+    ):
+        return {}
+    why = "Windows does not keep whether a script may be executed; this plugin starts one directly"
+    unseen = {"reachability": why}
+    here = derived.get("conformance")
+    said = next((r for r in reported if r["attribute"] == "conformance"), None)
+    if here and said and rows_match(_without_unix(said), _without_unix(here)):
+        unseen["conformance"] = why + "; the rest of the row agrees"
+    return unseen
+
+
+def _really_is(subject: Path, kind: str, target: str, given: str | None) -> str | None:
+    """What the artifact is, when the report calls it something whose hooks nobody looks for.
+
+    One hook of a skill, with its command given, may be reported by itself; and any text file may be
+    an agent's instructions, whatever its front matter says.
+    """
+    if kind != "plugin" and subject.is_dir() and is_plugin(subject, target):
+        return "plugin"
+    alone = "skill" if subject.is_dir() else "subagent"
+    if given or (kind == "instruction-file" and not subject.is_dir()):
+        return None
+    hidden = kind not in ("plugin", alone) and declares_hooks(subject, alone, target)
+    return alone if hidden else None
+
+
+def _given(hook_command: str | None, kind: str) -> str | None:
+    """The command the caller knows, for a report that is about one."""
+    if hook_command and kind == "plugin":
+        raise ValueError("--hook-command is not for a report on a plugin: its own files name them")
+    return hook_command
+
+
 def recompute(
     stmt: dict[str, Any],
     subject_path: str | Path,
@@ -86,7 +159,7 @@ def recompute(
     if n > MAX_SAMPLES and run_hooks:
         why = f"the report asks for {n} runs, more than the {MAX_SAMPLES} allowed"
         refused["cost.latency_ms"] = why
-    given = hook_command if run_hooks and kind != "plugin" else None
+    given = _given(hook_command, kind) if run_hooks else None
     derived = {
         r.attribute: r.to_dict()
         for r in derived_rows(
@@ -102,14 +175,18 @@ def recompute(
     }
     for attribute in refused:
         derived.pop(attribute, None)
-    not_recomputed: dict[str, str] = {}
+    not_recomputed = (
+        _unseen_on_windows(reported, derived, subject, target["name"]) if kind == "plugin" else {}
+    )
+    for attribute in not_recomputed:
+        derived.pop(attribute, None)
     said = {row["attribute"]: row.get("result") for row in reported}
-    disguised = kind != "plugin" and subject.is_dir() and is_plugin(subject, target["name"])
+    really = _really_is(subject, kind, target["name"], given)
     for attribute in EXEC_ATTRIBUTES:
-        if disguised:
-            # Its hooks would go unmentioned: every kind but a plugin has none to report on.
+        if really:  # its hooks would go unmentioned
             derived.pop(attribute, None)
-            refused[attribute] = f"the artifact is a plugin; the report names another kind: {kind}"
+            why = f"the artifact is a {really}; the report names another kind: {kind}"
+            refused[attribute] = why
         elif (
             given is None
             and kind in ("hook", "mcp-server")

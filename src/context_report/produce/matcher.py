@@ -7,30 +7,25 @@ from __future__ import annotations
 
 import difflib
 import re
-import warnings
-from functools import lru_cache
 from typing import Any
 
 from context_report.produce.findings import Finding, problem, warning
+from context_report.produce.pattern import InvalidPatternError, Pattern, UnknownPatternError
 
 #: `*`, `**` and nothing at all pick everything, for every client.
 _ALL = ("", "*", "**")
 _EXACT = re.compile(r"[A-Za-z0-9_\-, |]+")
 _NARROW_EXACT = re.compile(r"[A-Za-z0-9_|]+")
-#: What every dialect refuses. Others, such as a named group, are written differently in each.
-_REFUSED = (
-    "nothing to repeat",
-    "missing ), unterminated subpattern",
-    "unbalanced parenthesis",
-    "unterminated character set",
-)
 _GLOBAL_FLAGS = re.compile(r"\(\?[a-z]+\)")
-#: A pattern is tried only if it can't take long, whatever a plugin's author wrote: short, with few
-#: repeats, and none of them around a group.
+#: Rust, and with it Codex, reads a repeated `^` or `$` that JavaScript refuses.
+_REPEATED_ANCHOR = re.compile(r"[\^$][*+?]")
+#: Longer patterns are not tried, and only so many of the names one lists are compared.
 _LONGEST = 200
-_MOST_REPEATS = 5
-_REPEAT = re.compile(r"[*+?{]")
-_REPEATED_GROUP = re.compile(r"\)[*+?{]")
+_MOST_NAMES = 20
+#: The most steps counted for all the matchers of one plugin, a few seconds at worst. After it a
+#: matcher is not judged, and `Judge.left_out` says so.
+_MOST_STEPS = 20_000_000
+_COMPARING = 20_000  #: what looking for the closest name counts as
 _BARE_SERVER = re.compile(r"mcp__(?:(?!__).)+")
 _SHOWN = 80
 
@@ -40,23 +35,6 @@ def _alternatives(pattern: str) -> list[str]:
     return [w for part in re.split(r"[|,]", pattern) if (w := part.strip(" ^$()"))]
 
 
-@lru_cache(maxsize=1024)
-def _compiled(pattern: str) -> tuple[re.Pattern[str] | None, str | None]:
-    """The pattern, or why no client can read it; neither when this module can't tell."""
-    if len(pattern) > _LONGEST or "[]" in pattern or "[^]" in pattern:
-        return None, None
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            compiled = re.compile(pattern)
-    except re.error as exc:
-        return None, exc.msg if exc.msg in _REFUSED else None
-    except (Warning, OverflowError, RecursionError):
-        return None, None
-    slow = len(_REPEAT.findall(pattern)) > _MOST_REPEATS or _REPEATED_GROUP.search(pattern)
-    return (None if slow else compiled), None
-
-
 def _is_exact(pattern: str, event: str, rules: dict[str, Any]) -> bool:
     """Whether the client compares names, rather than reading a regular expression."""
     if event in rules["narrow_exact_events"]:
@@ -64,90 +42,124 @@ def _is_exact(pattern: str, event: str, rules: dict[str, Any]) -> bool:
     return event in rules["exact_events"] and bool(_EXACT.fullmatch(pattern))
 
 
-def _refusal(pattern: str, event: str, rules: dict[str, Any]) -> str | None:
-    """What makes the pattern no regular expression, for a client that would read it as one."""
-    if _is_exact(pattern, event, rules):
-        return None
-    if rules["javascript"] and _GLOBAL_FLAGS.search(pattern):
-        return "JavaScript has no `(?i)`"
-    return _compiled(pattern)[1]
-
-
-def _picks(pattern: str, event: str, names: list[str], rules: dict[str, Any]) -> bool | None:
-    """Whether the pattern picks one of `names`; None when that can't be told."""
-    if _is_exact(pattern, event, rules):
-        return bool(set(_alternatives(pattern)) & set(names))
-    compiled, _ = _compiled(pattern)
-    if compiled is None:
-        return None
-    test = compiled.fullmatch if rules["whole_name"] else compiled.search
-    return any(test(name) for name in names)
-
-
-def _likely(pattern: str, names: list[str]) -> tuple[str | None, bool]:
-    """The name the author probably meant, and whether only its capitals are different."""
-    by_lower = {n.lower(): n for n in names}
-    for word in _alternatives(pattern):
-        if word.lower() in by_lower:
-            return by_lower[word.lower()], True
-        close = difflib.get_close_matches(word[:_SHOWN].lower(), by_lower, n=1, cutoff=0.8)
-        if close:
-            return by_lower[close[0]], False
-    return None, False
-
-
-def _bare_server(pattern: str, event: str, rules: dict[str, Any]) -> str | None:
-    """The MCP server a pattern names and no tool of it, where only a whole tool name would do."""
-    words = _alternatives(pattern) if _is_exact(pattern, event, rules) else []
+def _bare_server(words: list[str]) -> str | None:
+    """The MCP server these names are of, when not one of them names a tool."""
     return words[0] if words and all(_BARE_SERVER.fullmatch(w) for w in words) else None
 
 
-def _nothing_picked(pattern: str, event: str, rules: dict[str, Any], target: str) -> Finding | None:
-    """The finding for a pattern that picks none of the values this event is documented to have."""
-    values = rules["values"].get(event)
-    if values is None:
+class Judge:
+    """Judges the matchers of one plugin for one client, by the `matchers` of the client's rules."""
+
+    def __init__(self, rules: dict[str, Any], target: str) -> None:
+        self._rules = rules
+        self._target = target
+        self._left = _MOST_STEPS
+        self._known: dict[tuple[str, str], Finding | None] = {}
+        #: How many matchers there was no time for.
+        self.left_out = 0
+
+    def __call__(self, pattern: Any, event: str) -> Finding | None:
+        """What is wrong with this `matcher`. The finding names no file: the caller knows which."""
+        if not isinstance(pattern, str):
+            return warning("", "its `matcher` is not text", "write it as text")
+        if (event, pattern) not in self._known:
+            self._known[event, pattern] = self._judge(pattern, event)
+        return self._known[event, pattern]
+
+    def _spend(self, steps: int) -> bool:
+        """Whether there is still time for this; if so it is taken off."""
+        if steps > self._left:
+            return False
+        self._left -= steps
+        return True
+
+    def _judge(self, pattern: str, event: str) -> Finding | None:
+        if pattern in _ALL:
+            return None
+        shown = pattern[:_SHOWN]
+        if event in self._rules["ignored_events"]:
+            return warning(
+                "",
+                f"{self._target} ignores the matcher `{shown}` for {event}: the hook runs every "
+                "time",
+                "remove the matcher, and let the hook itself decide",
+            )
+        exact = _is_exact(pattern, event, self._rules)
+        try:
+            read = None if exact else self._read(pattern)
+        except UnknownPatternError:
+            return None
+        except InvalidPatternError as exc:
+            return warning(
+                "",
+                f"the matcher `{shown}` is not a valid pattern, so the hook may never run",
+                "correct the pattern; use * alone to match everything",
+                str(exc),
+            )
+        return self._nothing_picked(pattern, event, read)
+
+    def _read(self, pattern: str) -> Pattern:
+        if len(pattern) > _LONGEST:
+            raise UnknownPatternError("too long")
+        if self._rules["javascript"]:
+            if _GLOBAL_FLAGS.search(pattern):
+                raise InvalidPatternError("JavaScript has no `(?i)`")
+            if _REPEATED_ANCHOR.search(pattern) and "\\" not in pattern and "[" not in pattern:
+                raise InvalidPatternError("nothing to repeat")
+        return Pattern(pattern)
+
+    def _picks(self, read: Pattern, event: str, names: list[str]) -> bool | None:
+        """Whether the pattern picks one of the names; None when there is no time left to tell."""
+        names = self._rules.get("patterns", {}).get(event, names)
+        if not self._spend(read.size * sum(len(n) + 1 for n in names)):
+            return None
+        return any(read.picks(n, whole=self._rules["whole_name"]) for n in names)
+
+    def _likely(self, words: list[str], names: list[str]) -> str | None:
+        """The name the author probably meant."""
+        by_lower = {n.lower(): n for n in names}
+        for word in words[:_MOST_NAMES]:
+            if word.lower() in by_lower:
+                return by_lower[word.lower()]
+            if not self._spend(_COMPARING):
+                return None
+            lower = word[:_SHOWN].lower()
+            close = difflib.get_close_matches(lower, by_lower, n=1, cutoff=0.8)
+            if close:
+                return by_lower[close[0]]
         return None
-    of_tools = isinstance(values, str)  # the name of a list that several events share
-    names = rules[values] if of_tools else values
-    shown = pattern[:_SHOWN]
-    if of_tools and "mcp" in pattern.lower():
-        server = _bare_server(pattern, event, rules)
-        if server is None:
-            return None  # which tools an MCP server has is not known here
-        text = f"the matcher `{shown}` names an MCP server and no tool, so the hook never runs"
-        return problem("", text, f"write it as `{server[:_SHOWN]}__.*`")
-    if _picks(pattern, event, names, rules) is not False:
-        return None
-    meant, only_capitals = _likely(pattern, names)
-    text = f"the matcher `{shown}` picks no {target} {'tool' if of_tools else event + ' value'}"
-    fix = f"did you mean `{meant}`?" if meant else f"use names such as {', '.join(names[:6])}"
-    if only_capitals and _is_exact(pattern, event, rules):
-        return problem("", f"{text}, so the hook never runs", fix)
-    return warning("", f"{text} this tool knows, so the hook may never run", fix)
+
+    def _nothing_picked(self, pattern: str, event: str, read: Pattern | None) -> Finding | None:
+        """The finding for a matcher that picks none of the values this event is known to have.
+
+        `read` is the pattern, or None when the client compares whole names.
+        """
+        values = self._rules["values"].get(event)
+        if values is None:
+            return None
+        of_tools = isinstance(values, str)  # the name of a list that several events share
+        names = self._rules[values] if of_tools else values
+        shown, words = pattern[:_SHOWN], _alternatives(pattern)
+        if of_tools and "mcp" in pattern.lower():
+            server = None if read else _bare_server(words)
+            if server is None:
+                return None  # which tools an MCP server has is not known here
+            text = f"the matcher `{shown}` names an MCP server and no tool, so the hook never runs"
+            return problem("", text, f"write it as `{server[:_SHOWN]}__.*`")
+        picked = bool(set(words) & set(names)) if read is None else self._picks(read, event, names)
+        self.left_out += picked is None
+        if picked is not False:
+            return None
+        meant = self._likely(words, names)
+        what = "tool" if of_tools else f"{event} value"
+        text = f"the matcher `{shown}` picks no {self._target} {what}"
+        fix = f"did you mean `{meant}`?" if meant else f"use names such as {', '.join(names[:6])}"
+        lower = {n.lower() for n in names}
+        if read is None and words and all(w.lower() in lower for w in words):
+            return problem("", f"{text}, so the hook never runs", fix)
+        return warning("", f"{text} this tool knows, so the hook may never run", fix)
 
 
 def judge(pattern: Any, event: str, rules: dict[str, Any], target: str) -> Finding | None:
-    """What is wrong with an entry's `matcher`, by the `matchers` of the target's rules.
-
-    The finding names no file: the caller knows which.
-    """
-    if not isinstance(pattern, str):
-        return warning("", "its `matcher` is not text", "write it as text")
-    if pattern in _ALL:
-        return None
-    shown = pattern[:_SHOWN]
-    if event in rules["ignored_events"]:
-        return warning(
-            "",
-            f"{target} ignores the matcher `{shown}` for {event}: the hook runs every time",
-            "remove the matcher, and let the hook itself decide",
-        )
-    refusal = _refusal(pattern, event, rules)
-    if refusal:
-        return warning(
-            "",
-            f"the matcher `{shown}` is not a valid pattern, so the hook may never run",
-            "correct the pattern; use * alone to match everything",
-            refusal,
-        )
-    return _nothing_picked(pattern, event, rules, target)
+    """`Judge` for a single matcher."""
+    return Judge(rules, target)(pattern, event)

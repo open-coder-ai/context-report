@@ -11,8 +11,8 @@ it does not judge the plugin, before or after a fix.
 
 ## 1. Have the tool
 
-Run `context-report --version`. You need 0.3.0 or later. If it is missing or older, ask before you install it with
-`python -m pip install "context-report>=0.3.0"`.
+Run `context-report --version`. You need 0.4.0 or later. If it is missing or older, ask before you install it with
+`python -m pip install "context-report>=0.4.0"`.
 
 ## 2. Start a checker
 

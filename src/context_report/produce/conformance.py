@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import posixpath
 import re
 from dataclasses import replace
 from datetime import date, datetime, timezone
@@ -22,6 +23,7 @@ from context_report.produce.discover import (
     load_json,
     no_dot_slash,
     read_bundle,
+    unread_hooks,
 )
 from context_report.produce.findings import PROBLEM, Finding, problem, warning
 from context_report.produce.layout import facts, is_open_format, layout, ruleset
@@ -38,6 +40,7 @@ from context_report.produce.parts import (
 from context_report.produce.paths import (
     TOO_LARGE,
     file_inside,
+    files_in_lower_case,
     holds_something,
     inside,
     links_leaving,
@@ -217,10 +220,6 @@ def _entry_findings(
             )
         ]
     found = [_handler_finding(source, where, h, rules, target) for h in handlers]
-    if "matcher" in entry:
-        event = where.split(" ", 1)[0]
-        wrong = matcher.judge(entry["matcher"], event, rules["matchers"], target)
-        found.append(wrong and replace(wrong, path=source, message=f"{where}: {wrong.message}"))
     return [f for f in found if f]
 
 
@@ -387,22 +386,48 @@ def _hook_findings(root: Path, hooks: list[Hook], target: str) -> list[Finding]:
     return out
 
 
+def _matcher_findings(
+    docs: tuple[HooksDoc, ...], rules: dict[str, Any], target: str
+) -> list[Finding]:
+    judge = matcher.Judge(rules["matchers"], target)
+    out = []
+    for doc in docs:
+        counts: dict[str, int] = {}
+        for event, entry in event_entries(doc):
+            counts[event] = counts.get(event, 0) + 1
+            if event in rules["events"]["names"] and "matcher" in entry:
+                wrong = judge(entry["matcher"], event)
+                where = f"{event} entry {counts[event]}"
+                if wrong:
+                    text = f"{where}: {wrong.message}"
+                    out.append(replace(wrong, path=doc.source, message=text))
+    if judge.left_out:
+        text = f"{judge.left_out} of the plugin's many long matchers were not checked"
+        out.append(warning(docs[-1].source, text, "write a list of names, such as Edit|Write"))
+    return out
+
+
 def _windows_findings(root: Path, docs: tuple[HooksDoc, ...], target: str) -> list[Finding]:
     """Scripts that a hook's own command for Windows names and that are not in the plugin."""
     fields = (layout(target) or {}).get("windows_command_fields", [])
-    return [
-        problem(
-            doc.source,
-            f"a {event} hook can't start on Windows: its script {name} {why_not(root, name)}",
-            "put the script in the plugin or correct its path",
-        )
+    named = {
+        (doc.source, name): event
         for doc in docs
         for event, entry in event_entries(doc)
         for handler in handlers_in(entry)
         for field in fields
         if isinstance(handler.get(field), str)
         for name in static.windows_scripts(handler[field], target)
-        if not file_inside(root, name)
+    }
+    there = files_in_lower_case(root) if named else set()
+    return [
+        warning(
+            source,
+            f"a {event} hook may not start on Windows: its script {name} is not in the plugin",
+            "put the script in the plugin or correct its path",
+        )
+        for (source, name), event in named.items()
+        if posixpath.normpath(name).lower() not in there and not file_inside(root, name)
     ]
 
 
@@ -548,14 +573,20 @@ def findings(
         for doc in bundle.docs:
             out.extend(_doc_findings(doc, rules, target))
             out.extend(_module_findings(subject, doc, rules))
+        out.extend(unread_hooks(name) for name in bundle.unread_parts)
+        out.extend(_matcher_findings(bundle.docs, rules, target))
         out.extend(_ignored_findings(bundle.ignored, target))
         out.extend(_windows_findings(subject, bundle.docs, target))
         out.extend(_hook_findings(subject, hooks_in(bundle), target))
         out.extend(_unread_findings(subject, bundle, target))
     else:
-        for found in hooks_inside(subject, subject_kind, target).values():
-            for name, hooks in found:
-                out.extend(_doc_findings(HooksDoc(name, {"hooks": hooks}), rules, target))
+        inside_parts = hooks_inside(subject, subject_kind, target)
+        out.extend(unread_hooks(name) for name in inside_parts.unread)
+        found = [h for part in inside_parts.found.values() for h in part]
+        docs = tuple(HooksDoc(name, {"hooks": hooks}) for name, hooks in found)
+        for doc in docs:
+            out.extend(_doc_findings(doc, rules, target))
+        out.extend(_matcher_findings(docs, rules, target))
     for part in parts_of(subject, subject_kind, target, manifest):
         if part.kind in (SKILL, COMMAND, AGENT):
             name = part.path.relative_to(subject).as_posix() if subject.is_dir() else subject.name

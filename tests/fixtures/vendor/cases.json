@@ -1339,7 +1339,7 @@
     }
    },
    "expect": {
-    "problem": "can't start on Windows: its script hooks/gone.ps1 does not exist"
+    "warning": "may not start on Windows: its script hooks/gone.ps1 is not in the plugin"
    }
   },
   {

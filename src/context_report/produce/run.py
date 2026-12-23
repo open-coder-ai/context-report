@@ -16,7 +16,7 @@ from context_report.produce import aggregate, discover, payloads, static
 from context_report.produce.conformance import conformance_row
 from context_report.produce.cost import context_tokens_row, latency_rows
 from context_report.produce.fault import client_dependent_rows, malformed_output_row
-from context_report.produce.parts import parts_of, uncounted
+from context_report.produce.parts import hooks_inside, parts_of, uncounted
 from context_report.produce.reachability import reachability_row, start_folders
 from context_report.produce.workdir import NO_BYTECODE, scoped_environ, workdir
 from context_report.rows import (
@@ -83,6 +83,34 @@ def _why_nothing_runs(subject_kind: str) -> str:
     if subject_kind not in EXECUTABLE_KINDS:
         return f"subjectKind {subject_kind} has nothing to execute"
     return "no hook command was declared for this artifact"
+
+
+def _told_of_unread(
+    rows: list[Row], unread: tuple[str, ...], binding: tuple[object, ...]
+) -> list[Row]:
+    """The rows on a plugin's hooks, which must not pass over a file that may hold more of them."""
+    if not unread:
+        return rows
+    why = f"{', '.join(unread)} may declare hooks, but the block at the top can't be read"
+    out = []
+    for row in rows:
+        if row.result == NOT_APPLICABLE:
+            out.append(
+                not_measured(row.attribute, NOT_AVAILABLE, why, inputs=unread, binding=binding)
+            )
+        elif row.attribute == "reachability" and row.values is not None:
+            out.append(dataclasses.replace(row, values={**row.values, "notRead": list(unread)}))
+        else:
+            out.append(row)
+    return out
+
+
+def declares_hooks(subject: Path, subject_kind: str, target: str) -> bool:
+    """Whether a skill or agent file has hooks of its own, or may have some that can't be read."""
+    if subject_kind not in ("skill", "subagent"):
+        return False
+    inside_parts = hooks_inside(subject, subject_kind, target)
+    return bool(inside_parts.unread or any(h for p in inside_parts.found.values() for _, h in p))
 
 
 def _apply_applicability(
@@ -275,11 +303,19 @@ def derived_rows(  # noqa: PLR0913 -- keyword-only; everything a row's inputHash
         # A plugin is self-describing: its own hooks.json says what runs and when, so a passed
         # --hook-command (a usage error the CLI already rejects) is simply ignored here too.
         rows = _plugin_exec_rows(subject, target, env, n, binding, run_hooks=run_hooks)
-        manifest = discover.read_bundle(subject, target).manifest
+        bundle = discover.read_bundle(subject, target)
+        rows = _told_of_unread(rows, bundle.unread_parts, binding)
+        manifest = bundle.manifest
     else:
         manifest = None
         if hook_command:
             rows = _command_exec_rows(subject, target, hook_command, env=env, n=n, binding=binding)
+        elif declares_hooks(subject, subject_kind, target):
+            why = (
+                f"the {subject_kind} declares hooks; whether they start can only be told where it "
+                "is installed, so make the report on the plugin it belongs to"
+            )
+            rows = _exec_rows_without_a_run(NOT_AVAILABLE, why, subject_kind, binding)
         else:
             why = _why_nothing_runs(subject_kind)
             rows = _exec_rows_without_a_run(NOT_APPLICABLE, why, subject_kind, binding)
