@@ -62,6 +62,11 @@ class Resolution:
 _WINDOWS_SCRIPTS = (".ps1", ".cmd", ".bat", ".exe", ".sh", ".py", ".js", ".mjs", ".cjs", ".ts")
 
 
+_LOOKS_FIRST = re.compile(r"\bTest-Path\b|\bif\s+(?:/i\s+)?(?:not\s+)?exist\b", re.IGNORECASE)
+#: How a finding begins that rests on what Windows does not keep: see `_not_runnable`.
+UNIX_ONLY = ("has no execute permission", "has Windows line endings", "has no `#!` line")
+
+
 def _unknown(detail: str) -> Resolution:
     return Resolution(UNKNOWN, detail)
 
@@ -235,11 +240,11 @@ def splits_on_a_space(hook: Hook, target: str) -> bool:
 def windows_scripts(command: str, target: str) -> list[str]:
     """The plugin's own scripts that a command for Windows names, in PowerShell's or cmd's way."""
     names = "|".join(map(re.escape, (layout(target) or {}).get("root_vars", [])))
-    if not names or len(command) > _LONGEST_COMMAND or "Test-Path" in command:
-        return []  # one that looks first copes with a script that is not there
+    if not names or len(command) > _LONGEST_COMMAND or _LOOKS_FIRST.search(command):
+        return []  # it copes with a script that is not there
     root = rf"(?:\$\{{(?:env:)?(?:{names})\}}|\$env:(?:{names})(?!\w)|%(?:{names})%)"
-    found = re.findall(rf"{root}[\\/]([\w.\\/-]+)", command, re.IGNORECASE)
-    scripts = [f.replace("\\", "/") for f in found]
+    found = re.finditer(rf"(>\s*[\"']?)?{root}[\\/]([\w.\\/-]+)", command, re.IGNORECASE)
+    scripts = [m[2].replace("\\", "/") for m in found if not m[1]]  # `>`: a file it writes
     return list(dict.fromkeys(s for s in scripts if s.lower().endswith(_WINDOWS_SCRIPTS)))
 
 

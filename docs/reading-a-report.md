@@ -38,13 +38,15 @@ agent files, and compares them with the rules recorded for that agent. It runs n
 ## reachability
 
 **Do its hooks start, whatever folder the session is in?** Each hook that runs before a tool call is started from four
-folders: the plugin's own, one inside it, the one above it, and one elsewhere. The other hooks are only read, because
+folders: the plugin's own, one inside it, the one above it, and one elsewhere. Cursor always starts these hooks in the
+plugin's folder, so for Cursor only that one is used (`conditions.cwdTested` names them). The other hooks are only read, because
 starting them would fire a session's start or end outside any session. `values.perHook` says which way was used, as
 `method`.
 
 - `FAILED`: at least one hook does not start from at least one folder. `values.unreachable_from` names the folders.
 - `NotApplicable`: there is no hook that runs a command.
-- `NotAvailable`: there are hooks, but none could be judged by reading it.
+- `NotAvailable`: there are hooks, but none could be judged by reading it. Also for a skill or agent on its own that has
+  hooks: whether they start can only be told in the plugin it belongs to.
 
 A hook that starts and then refuses, or crashes, did start. This row is not about what it does next.
 

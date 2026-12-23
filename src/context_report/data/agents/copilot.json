@@ -90,6 +90,7 @@
       "complete": false,
       "names": [
         "ErrorOccurred",
+        "PermissionRequest",
         "PostToolUse",
         "PostToolUseFailure",
         "PreCompact",
@@ -138,14 +139,16 @@
     "skill_listing_max_chars": null,
     "modules": false,
     "matchers": {
-      "exact_events": [
+      "exact_events": [],
+      "narrow_exact_events": [
+        "PermissionRequest",
         "PreToolUse"
       ],
-      "narrow_exact_events": [],
       "javascript": false,
       "whole_name": true,
       "ignored_events": [],
       "values": {
+        "PermissionRequest": "tools",
         "PreToolUse": "tools",
         "permissionRequest": "runtime",
         "postToolUse": "runtime",
@@ -202,7 +205,37 @@
         "view",
         "web_fetch",
         "web_search"
-      ]
+      ],
+      "patterns": {
+        "PermissionRequest": [
+          "Agent",
+          "AskUserQuestion",
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "TodoWrite",
+          "WebFetch",
+          "WebSearch",
+          "Write",
+          "run_program"
+        ],
+        "PreToolUse": [
+          "Agent",
+          "AskUserQuestion",
+          "Bash",
+          "Edit",
+          "Glob",
+          "Grep",
+          "Read",
+          "TodoWrite",
+          "WebFetch",
+          "WebSearch",
+          "Write",
+          "run_program"
+        ]
+      }
     },
     "part_hooks": {}
   },
@@ -268,6 +301,7 @@
       "table": "| Event | Fires when |",
       "ours_only": [
         "ErrorOccurred",
+        "PermissionRequest",
         "PostToolUse",
         "PostToolUseFailure",
         "PreCompact",

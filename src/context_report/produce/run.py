@@ -16,7 +16,7 @@ from context_report.produce import aggregate, discover, payloads, static
 from context_report.produce.conformance import conformance_row
 from context_report.produce.cost import context_tokens_row, latency_rows
 from context_report.produce.fault import client_dependent_rows, malformed_output_row
-from context_report.produce.parts import parts_of, uncounted
+from context_report.produce.parts import hooks_inside, parts_of, uncounted
 from context_report.produce.reachability import reachability_row, start_folders
 from context_report.produce.workdir import NO_BYTECODE, scoped_environ, workdir
 from context_report.rows import (
@@ -83,6 +83,14 @@ def _why_nothing_runs(subject_kind: str) -> str:
     if subject_kind not in EXECUTABLE_KINDS:
         return f"subjectKind {subject_kind} has nothing to execute"
     return "no hook command was declared for this artifact"
+
+
+def _declares_hooks(subject: Path, subject_kind: str, target: str) -> bool:
+    """Whether a skill or agent file has hooks of its own, or may have some that can't be read."""
+    if subject_kind not in ("skill", "subagent"):
+        return False
+    inside_parts = hooks_inside(subject, subject_kind, target)
+    return bool(inside_parts.unread or any(h for p in inside_parts.found.values() for _, h in p))
 
 
 def _apply_applicability(
@@ -280,6 +288,12 @@ def derived_rows(  # noqa: PLR0913 -- keyword-only; everything a row's inputHash
         manifest = None
         if hook_command:
             rows = _command_exec_rows(subject, target, hook_command, env=env, n=n, binding=binding)
+        elif _declares_hooks(subject, subject_kind, target):
+            why = (
+                f"the {subject_kind} declares hooks; whether they start can only be told where it "
+                "is installed, so make the report on the plugin it belongs to"
+            )
+            rows = _exec_rows_without_a_run(NOT_AVAILABLE, why, subject_kind, binding)
         else:
             why = _why_nothing_runs(subject_kind)
             rows = _exec_rows_without_a_run(NOT_APPLICABLE, why, subject_kind, binding)

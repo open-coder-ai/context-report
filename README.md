@@ -119,7 +119,7 @@ Linux, macOS and Windows runners, on Windows without `run`. In any other CI, ins
 
 | | |
 | :--- | :--- |
-| **Hooks** | The event exists for that agent. The `matcher` can pick something. The script is there and can be run. With `--run`: it starts, and how it ends. Hooks inside a skill count too. |
+| **Hooks** | The event exists for that agent. The `matcher` can pick something. The script is there and can be run. With `--run`: it starts, and how it ends. Hooks inside a skill of the plugin count too. |
 | **Manifest** | It is where the agent looks for it, it is valid, and every path in it leads to a file inside the plugin. |
 | **Skills, commands, agents** | Each file has the name and description the agent needs to offer it. |
 | **MCP servers** | Each one says how to reach it, and the file that declares it can be read. |

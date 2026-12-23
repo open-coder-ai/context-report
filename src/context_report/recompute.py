@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from context_report.produce.discover import is_plugin
 from context_report.produce.run import EXEC_ATTRIBUTES, derived_rows
+from context_report.produce.static import UNIX_ONLY
 from context_report.rows import ATTRIBUTES, NOT_APPLICABLE, RE_DERIVABLE
 from context_report.statement import digest_path
 from context_report.verify import Diff, recompute_rows
@@ -57,6 +60,22 @@ def _samples(rows: list[dict[str, Any]]) -> int:
     return 1
 
 
+def _seen_on_unix_only(reported: list[dict[str, Any]]) -> dict[str, str]:
+    """On Windows, the rows that say something of a file which Windows neither keeps nor uses."""
+    if os.name != "nt":
+        return {}
+    why = "it rests on a file's permission or first line, which Windows does not use"
+    texts = {row["attribute"]: json.dumps(row, ensure_ascii=False) for row in reported}
+    return {a: why for a, text in texts.items() if any(words in text for words in UNIX_ONLY)}
+
+
+def _given(hook_command: str | None, kind: str) -> str | None:
+    """The command the caller knows, for a report that is about one."""
+    if hook_command and kind == "plugin":
+        raise ValueError("--hook-command is not for a report on a plugin: its own files name them")
+    return hook_command
+
+
 def recompute(
     stmt: dict[str, Any],
     subject_path: str | Path,
@@ -86,7 +105,7 @@ def recompute(
     if n > MAX_SAMPLES and run_hooks:
         why = f"the report asks for {n} runs, more than the {MAX_SAMPLES} allowed"
         refused["cost.latency_ms"] = why
-    given = hook_command if run_hooks and kind != "plugin" else None
+    given = _given(hook_command, kind) if run_hooks else None
     derived = {
         r.attribute: r.to_dict()
         for r in derived_rows(
@@ -102,7 +121,9 @@ def recompute(
     }
     for attribute in refused:
         derived.pop(attribute, None)
-    not_recomputed: dict[str, str] = {}
+    not_recomputed = _seen_on_unix_only(reported)
+    for attribute in not_recomputed:
+        derived.pop(attribute, None)
     said = {row["attribute"]: row.get("result") for row in reported}
     disguised = kind != "plugin" and subject.is_dir() and is_plugin(subject, target["name"])
     for attribute in EXEC_ATTRIBUTES:

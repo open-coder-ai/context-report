@@ -133,6 +133,10 @@ def _check_hooks(
     return statuses, found
 
 
+#: Its script is named from the plugin's folder, or from a project: neither is known here.
+ALONE = "whether it starts can only be told where it is installed: check the plugin it belongs to"
+
+
 def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
     path: str | Path,
     *,
@@ -158,6 +162,8 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
         manifest = discover.read_bundle(path, target).manifest
         hooks, hook_findings = _check_hooks(path, target, run=run, env=env or {})
         found.extend(hook_findings)
+    for h in discover.lone_hooks(path, kind, target):
+        hooks[h.hook_id] = {"status": static.UNKNOWN, "detail": ALONE}
     row = context_tokens_row(parts_of(path, kind, target, manifest), root=path, target=target)
     if kind == "instruction-file" and not row.measurement:
         found.append(problem(path.name, "can't be read as UTF-8 text", "save it as UTF-8"))
@@ -187,12 +193,12 @@ HOOK_WORDS = {
 }
 
 
-def _hooks_line(hooks: dict[str, dict[str, str]], *, ran: bool) -> str:
+def _hooks_line(hooks: dict[str, dict[str, str]], *, ran: bool, startable: bool) -> str:
     tally = {s: sum(h["status"] == s for h in hooks.values()) for s in HOOK_WORDS}
     always = (RAN if ran else static.STARTS, static.BROKEN)
     words = {**HOOK_WORDS, static.UNKNOWN: "could not be judged"} if ran else HOOK_WORDS
     parts = [f"{n} {words[s]}" for s, n in tally.items() if n or s in always]
-    if tally[static.UNKNOWN] and not ran:
+    if tally[static.UNKNOWN] and not ran and startable:
         parts[-1] += " (add --run to start them)"
     return f"  Hooks    {len(hooks)} found: " + ", ".join(parts)
 
@@ -207,7 +213,7 @@ def _render(c: Checked, *, ran: bool) -> str:
     if c.findings:
         lines.append("")
     if c.hooks:
-        lines.append(_hooks_line(c.hooks, ran=ran))
+        lines.append(_hooks_line(c.hooks, ran=ran, startable=c.kind == "plugin"))
         lines.extend(
             f"  {'':8} {printable(hook_id)}: {printable(h['detail'])}"
             for hook_id, h in c.hooks.items()

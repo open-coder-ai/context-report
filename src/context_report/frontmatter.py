@@ -33,6 +33,14 @@ class FrontmatterError(ValueError):
     """The block is absent, is not YAML, or is not a mapping."""
 
 
+class TooMuchError(FrontmatterError):
+    """The block may be fine; it is larger than this tool reads."""
+
+
+#: More digits than any number in a real block; Python can't even write one of thousands.
+_MOST_DIGITS = 100
+
+
 class _Loader(yaml.SafeLoader):
     """SafeLoader without YAML 1.1 surprises: `no`/`yes`/`on`/`off`/`y`/`n` stay text, and mapping
     keys stay the text written (so a key `no` or `null` is not False or None)."""
@@ -48,7 +56,14 @@ class _Loader(yaml.SafeLoader):
         ]
         return super().construct_mapping(node, deep)
 
+    def construct_yaml_int(self, node):
+        value = super().construct_yaml_int(node)
+        if abs(value) >= 10**_MOST_DIGITS:
+            raise ValueError("a number too long to read")
+        return value
 
+
+_Loader.add_constructor("tag:yaml.org,2002:int", _Loader.construct_yaml_int)
 _Loader.yaml_implicit_resolvers = {
     ch: [(tag, rx) for tag, rx in rs if tag != "tag:yaml.org,2002:bool"]
     for ch, rs in yaml.SafeLoader.yaml_implicit_resolvers.items()
@@ -92,11 +107,18 @@ def split(text: str) -> tuple[dict[str, Any], str]:
         raise FrontmatterError("missing '---' frontmatter block")
     block = match.group(1) or ""
     if len(block) > _MAX_LENGTH:
-        raise FrontmatterError("malformed frontmatter: longer than 20,000 characters")
+        raise TooMuchError("malformed frontmatter: longer than 20,000 characters")
     if _depth(block) > _MAX_DEPTH:
-        raise FrontmatterError("malformed frontmatter: brackets too deep to read")
+        raise TooMuchError("malformed frontmatter: brackets too deep to read")
     meta = _mapping(block)
     return meta, match.group(2) or ""
+
+
+def names_field(text: str, name: str) -> bool:
+    """Whether the block, which could not be read, still seems to have this field."""
+    match = _FRONTMATTER.match(text)
+    written = rf"(?:^|[{{,])[ \t]*[\"']?{re.escape(name)}[\"']?[ \t]*:"
+    return bool(match and match.group(1) and re.search(written, match.group(1), re.MULTILINE))
 
 
 def split_loosely(text: str) -> tuple[dict[str, Any], str]:

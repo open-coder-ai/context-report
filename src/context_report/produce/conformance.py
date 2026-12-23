@@ -22,6 +22,7 @@ from context_report.produce.discover import (
     load_json,
     no_dot_slash,
     read_bundle,
+    unread_hooks,
 )
 from context_report.produce.findings import PROBLEM, Finding, problem, warning
 from context_report.produce.layout import facts, is_open_format, layout, ruleset
@@ -41,6 +42,7 @@ from context_report.produce.paths import (
     holds_something,
     inside,
     links_leaving,
+    there_in_any_case,
     too_large,
     why_not,
 )
@@ -391,9 +393,9 @@ def _windows_findings(root: Path, docs: tuple[HooksDoc, ...], target: str) -> li
     """Scripts that a hook's own command for Windows names and that are not in the plugin."""
     fields = (layout(target) or {}).get("windows_command_fields", [])
     return [
-        problem(
+        warning(
             doc.source,
-            f"a {event} hook can't start on Windows: its script {name} {why_not(root, name)}",
+            f"a {event} hook may not start on Windows: its script {name} {why_not(root, name)}",
             "put the script in the plugin or correct its path",
         )
         for doc in docs
@@ -402,7 +404,7 @@ def _windows_findings(root: Path, docs: tuple[HooksDoc, ...], target: str) -> li
         for field in fields
         if isinstance(handler.get(field), str)
         for name in static.windows_scripts(handler[field], target)
-        if not file_inside(root, name)
+        if not there_in_any_case(root, name)
     ]
 
 
@@ -553,9 +555,10 @@ def findings(
         out.extend(_hook_findings(subject, hooks_in(bundle), target))
         out.extend(_unread_findings(subject, bundle, target))
     else:
-        for found in hooks_inside(subject, subject_kind, target).values():
-            for name, hooks in found:
-                out.extend(_doc_findings(HooksDoc(name, {"hooks": hooks}), rules, target))
+        inside_parts = hooks_inside(subject, subject_kind, target)
+        out.extend(unread_hooks(name) for name in inside_parts.unread)
+        for name, hooks in (h for part in inside_parts.found.values() for h in part):
+            out.extend(_doc_findings(HooksDoc(name, {"hooks": hooks}), rules, target))
     for part in parts_of(subject, subject_kind, target, manifest):
         if part.kind in (SKILL, COMMAND, AGENT):
             name = part.path.relative_to(subject).as_posix() if subject.is_dir() else subject.name

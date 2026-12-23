@@ -25,12 +25,16 @@ _REFUSED = (
     "unterminated character set",
 )
 _GLOBAL_FLAGS = re.compile(r"\(\?[a-z]+\)")
-#: A pattern is tried only if it can't take long, whatever a plugin's author wrote: short, with few
-#: repeats, and none of them around a group.
+#: Longer patterns are not tried, and only so many of the names one lists are compared.
 _LONGEST = 200
-_MOST_REPEATS = 5
+_MOST_NAMES = 20
+#: The most ways of matching one name that a pattern may have, counted by `_ways`.
+_MOST_WAYS = 100_000
+_NAME_LENGTH = 40
 _REPEAT = re.compile(r"[*+?{]")
 _REPEATED_GROUP = re.compile(r"\)[*+?{]")
+#: Rust, and with it Codex, reads a repeated `^` or `$` that the others refuse.
+_REPEATED_ANCHOR = re.compile(r"[\^$][*+?]")
 _BARE_SERVER = re.compile(r"mcp__(?:(?!__).)+")
 _SHOWN = 80
 
@@ -38,6 +42,24 @@ _SHOWN = 80
 def _alternatives(pattern: str) -> list[str]:
     """The names a pattern spells out, without anchors and brackets around them."""
     return [w for part in re.split(r"[|,]", pattern) if (w := part.strip(" ^$()"))]
+
+
+def _ways(pattern: str) -> int:
+    """No fewer than the ways this pattern can match one name, which is what trying it may take.
+
+    A repeat may end at any character. Each group may take any of its branches, empty ones too:
+    many of those are as slow as a repeat around a group.
+    """
+    depth = branches = groups = 0
+    for c in pattern:
+        if c == "(":
+            depth += 1
+            groups += 1
+        elif c == ")":
+            depth -= 1
+        elif c == "|" and depth > 0:
+            branches += 1
+    return int(_NAME_LENGTH ** len(_REPEAT.findall(pattern)) * (branches + 1) ** groups)
 
 
 @lru_cache(maxsize=1024)
@@ -53,7 +75,7 @@ def _compiled(pattern: str) -> tuple[re.Pattern[str] | None, str | None]:
         return None, exc.msg if exc.msg in _REFUSED else None
     except (Warning, OverflowError, RecursionError):
         return None, None
-    slow = len(_REPEAT.findall(pattern)) > _MOST_REPEATS or _REPEATED_GROUP.search(pattern)
+    slow = _REPEATED_GROUP.search(pattern) or _ways(pattern) > _MOST_WAYS
     return (None if slow else compiled), None
 
 
@@ -70,6 +92,8 @@ def _refusal(pattern: str, event: str, rules: dict[str, Any]) -> str | None:
         return None
     if rules["javascript"] and _GLOBAL_FLAGS.search(pattern):
         return "JavaScript has no `(?i)`"
+    if not rules["javascript"] and _REPEATED_ANCHOR.search(pattern):
+        return None
     return _compiled(pattern)[1]
 
 
@@ -81,15 +105,18 @@ def _picks(pattern: str, event: str, names: list[str], rules: dict[str, Any]) ->
     if compiled is None:
         return None
     test = compiled.fullmatch if rules["whole_name"] else compiled.search
-    return any(test(name) for name in names)
+    return any(test(name) for name in rules.get("patterns", {}).get(event, names))
 
 
 def _likely(pattern: str, names: list[str]) -> tuple[str | None, bool]:
-    """The name the author probably meant, and whether only its capitals are different."""
+    """The name the author probably meant, and whether every name given is a known one but for its
+    capitals: only then is it certain that nothing is picked."""
     by_lower = {n.lower(): n for n in names}
-    for word in _alternatives(pattern):
+    words = _alternatives(pattern)
+    certain = all(w.lower() in by_lower for w in words)
+    for word in words[:_MOST_NAMES]:
         if word.lower() in by_lower:
-            return by_lower[word.lower()], True
+            return by_lower[word.lower()], certain
         close = difflib.get_close_matches(word[:_SHOWN].lower(), by_lower, n=1, cutoff=0.8)
         if close:
             return by_lower[close[0]], False
