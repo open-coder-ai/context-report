@@ -3,7 +3,7 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-23
 
 ### Added
 
@@ -14,10 +14,12 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   form, is a warning with the form that works.
 - The largest parts are named, and for Claude Code the skills over its documented limit: only the first 5,000 tokens of a
   skill are sure to stay when a long session is shortened.
-- Other Markdown files in a skill's folder, and any text of the plugin a skill names, are counted apart: they cost
-  something only if the agent opens them.
+- Other Markdown files in a skill's folder, and any text of the plugin a skill gives a path or a link to, are counted
+  apart: they cost something only if the agent opens them.
+- The page of `--html` shows the likely range beside each number.
 - `--max-skill` and `--max-session`, in the action `max-skill` and `max-session`: limits you set, over which `check` fails.
-  A limit that could not be checked is not met. Without them nothing changes.
+  A limit that could not be checked is not met, also for a skill that is a link out of the plugin. Without them nothing
+  changes.
 - The output names the agents that were checked.
 - `--run` sends a hook the fields its event really brings, such as how the session started.
 - What three plugins of our own cost, next to what Claude Code itself says: `paper/measurements/context-sample`.
@@ -38,8 +40,9 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 - What Codex takes of a hook's output follows its source code: it refuses a whole answer for one field it does not know.
 - Hooks that are no command (`http`, `mcp_tool`, `prompt`, `agent`) are named as not counted.
 - `README`, `CHANGELOG`, `LICENSE` and the like at the top of a plugin that is one skill do not count as files beside it,
-  unless the skill names them.
-- No plugin can keep the count busy: at most 10 MB of its parts, and 10 MB beside its skills, are read.
+  unless the skill links to them.
+- No plugin can keep the count busy: at most 10 MB of its parts, and 10 MB beside its skills, are read, and at most
+  20,000 names in its skills are looked up. Names and descriptions are counted whatever the size of the rest.
 
 ### Security
 
@@ -302,6 +305,7 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
+[0.5.0]: https://github.com/open-coder-ai/context-report/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/open-coder-ai/context-report/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/open-coder-ai/context-report/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/open-coder-ai/context-report/compare/v0.1.0...v0.2.0

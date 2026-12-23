@@ -134,8 +134,8 @@ Each version is named by its commit, so nobody can change what you run. For a ne
 | `path` | `.` | What to check. |
 | `target` | every agent the plugin has a manifest for | Agents to check for, separated by spaces. |
 | `strict` | `false` | Fail on warnings too. |
-| `max-skill` | no limit | The most tokens one skill or command may take when it is used. For Claude Code, 4400 leaves room below the 5,000 it is sure to keep. |
-| `max-session` | no limit | The most tokens the plugin may add to every session. What its hooks add counts only with `run: true`. |
+| `max-skill` | no limit | From v0.5.0. The most tokens one skill or command may take when it is used. For Claude Code, 4400 leaves room below the 5,000 it is sure to keep. |
+| `max-session` | no limit | From v0.5.0. The most tokens the plugin may add to every session. What its hooks add counts only with `run: true`. |
 | `run` | `false` | Also start every hook. This runs the plugin's own code on the runner. It is refused for events that can hold secrets while running someone else's code, such as `pull_request_target`. |
 
 The outputs `problems` and `warnings` hold the counts, and are empty when the check could not start. GitHub
