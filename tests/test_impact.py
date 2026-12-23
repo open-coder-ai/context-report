@@ -549,9 +549,11 @@ def test_a_long_description_counts_as_far_as_it_is_listed(tmp_path: Path) -> Non
     long = _skill("s").replace("Does s", "a " * 2_000)
     plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": long})
     tokens = check(plugin).tokens
-    assert tokens and tokens["alwaysOn"] == int((1_536 / 2 + 1) * 1.5 + 0.5)
+    assert tokens and tokens["alwaysOn"] == int((5 + 1_536 / 2) * 1.5 + 0.5), "after `- p:s:`"
     other = check(plugin, target="codex_cli").tokens
-    assert other and other["alwaysOn"] == 2_001, "no limit is documented there"
+    assert other and other["alwaysOn"] == 5 + 511 + 3, "1,021 characters and three dots"
+    free = check(plugin, target="cursor").tokens
+    assert free and free["alwaysOn"] == 2_001, "no limit is documented there"
 
 
 @pytest.mark.parametrize("target", TARGETS)
@@ -695,12 +697,12 @@ def test_every_part_over_the_limit_is_found_not_only_the_largest(tmp_path: Path)
 def test_what_stands_in_every_session_has_a_limit_of_its_own(tmp_path: Path, capsys) -> None:
     hooks = {"SessionStart": TEN, "PostToolUse": _own("PostToolUse", TEN)}
     plugin = _plugin(tmp_path / "p", hooks, **{"skills/s/SKILL.md": _skill("s", 500)})
-    assert _exit("--run", "--max-session", 20, plugin) == 0, "5 listed and 15 at the start"
+    assert _exit("--run", "--max-session", 26, plugin) == 0, "11 listed and 15 at the start"
     capsys.readouterr()
-    assert _exit("--run", "--max-session", 19, plugin) == 1
+    assert _exit("--run", "--max-session", 25, plugin) == 1
     out = capsys.readouterr().out
-    assert "PROBLEM  hooks/hooks.json: about 20 tokens in every claude_code session" in out
-    assert "shorten the largest: SessionStart hook 1 (15), skills/s/SKILL.md (5)" in out
+    assert "PROBLEM  hooks/hooks.json: about 26 tokens in every claude_code session" in out
+    assert "shorten the largest: SessionStart hook 1 (15), skills/s/SKILL.md (11)" in out
 
 
 @starts_hooks
@@ -925,9 +927,9 @@ def test_a_part_without_a_name_is_listed_by_its_folder_or_file(tmp_path: Path) -
     }
     plugin = _plugin(tmp_path / "p", **files)
     tokens = check(plugin).tokens
-    assert tokens and tokens["alwaysOn"] == 6, "deploy, d, ship and d, half as much again"
+    assert tokens and tokens["alwaysOn"] == 18, "`- p:deploy: d`, `- p:ship: d`, half as much again"
     alone = check(plugin / "skills" / "deploy", kind="skill").tokens
-    assert alone and alone["alwaysOn"] == 2, "its folder's name is this machine's business"
+    assert alone and alone["alwaysOn"] == 5, "its folder's name is this machine's business"
 
 
 def test_what_a_repository_keeps_for_people_is_not_beside_the_skill(tmp_path: Path) -> None:
@@ -1261,26 +1263,24 @@ def test_the_page_says_beside_each_number_how_sure_it_is(tmp_path: Path) -> None
 
 
 @pytest.mark.parametrize(
-    ("target", "files", "told"),
+    ("target", "told"),
     [
-        ("claude_code", {"skills/s/SKILL.md": _skill("s")}, 1),
-        ("claude_code", {"agents/a.md": _skill("a")}, 1),
-        ("claude_code", {"skills/s/SKILL.md": "---\ndisable-model-invocation: true\n---\nx"}, 0),
-        ("claude_code", {"hooks/hooks.json": json.dumps({"hooks": {}})}, 0),
-        ("codex_cli", {"skills/s/SKILL.md": _skill("s")}, 0),
+        ("claude_code", None),
+        ("codex_cli", "the path of each skill, which some versions of codex_cli put in their list"),
+        ("copilot", "how copilot writes its list of skills, which is not known"),
+        ("cursor", "how cursor writes its list of skills, which is not known"),
     ],
 )
-def test_what_the_agents_own_list_adds_is_said(
-    tmp_path: Path, target: str, files: dict[str, str], told: int
+def test_what_is_not_known_of_an_agents_list_is_said(
+    tmp_path: Path, target: str, told: str | None
 ) -> None:
-    tokens = check(_plugin(tmp_path / "p", **files), target=target).tokens
-    said = impact.details(tokens, target) if tokens else []
-    line = "names and descriptions are counted; claude_code's own list of them adds about 15 to 43%"
-    assert said.count(line) == told
-
-
-def test_an_instruction_file_is_in_no_list(tmp_path: Path) -> None:
-    (tmp_path / "CLAUDE.md").write_text(TEN)
-    tokens = check(tmp_path / "CLAUDE.md", target="claude_code").tokens
-    assert tokens and tokens["alwaysOn"] == 15
-    assert tokens["listAdds"] is None
+    plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s")})
+    tokens = check(plugin, target=target).tokens
+    assert tokens and tokens["notCounted"] == ([told] if told else [])
+    assert not tokens["atLeast"]
+    empty = _plugin(tmp_path / "q", **{"skills/s/references/a.md": "word"})
+    assert check(empty, target=target).tokens is None, "nothing of it is in a list"
+    (tmp_path / "AGENTS.md").write_text(TEN)
+    alone = check(tmp_path / "AGENTS.md", target=target).tokens
+    assert alone and alone["notCounted"] == [], "an instruction file is in no list"
+    assert alone["alwaysOn"] == estimate(TEN, target)

@@ -183,7 +183,7 @@ def test_aliases_cannot_multiply_the_text_that_is_counted() -> None:
         for i in range(9)
     )
     listed, _ = split_text(SKILL, f"---\n{levels}\ndescription: *a8\n---\nbody\n", "claude_code")
-    assert listed == "body", "a list is not a description, so the first line of the body is used"
+    assert listed == "- : body", "a list is no description, so the first line of the body is used"
 
 
 def test_a_cursor_rule_with_an_unquoted_glob_is_not_always_on() -> None:

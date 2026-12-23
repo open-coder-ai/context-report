@@ -227,11 +227,11 @@ def test_a_limit_is_an_input_too(github: Path) -> None:
     skill = _plugin(github / "p") / "skills" / "s" / "SKILL.md"
     skill.parent.mkdir(parents=True)
     skill.write_text("---\nname: s\ndescription: d\n---\n" + "word " * 100)
-    assert _run_step(github, path="p", max_skill="150", max_session="3")[0] == 0
+    assert _run_step(github, path="p", max_skill="150", max_session="9")[0] == 0
     code, out = _run_step(github, path="p", max_skill="149")
     assert code == 1
     assert "over the limit of 149 for one skill" in out
-    assert _run_step(github, path="p", max_session="2")[0] == 1
+    assert _run_step(github, path="p", max_session="8")[0] == 1
     for wrong in ("-1", "4,400", "4400 --run", "$(touch x)", "*"):
         code, out = _run_step(github, path="p", max_skill=wrong)
         assert code == 2, wrong

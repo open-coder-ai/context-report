@@ -34,6 +34,8 @@ SKILL, COMMAND, AGENT, RULE, REFERENCE, TEXT = (
     "reference",
     "text",
 )
+#: What an agent puts in a list, by name, for the model to choose from.
+LISTED = (SKILL, COMMAND, AGENT)
 _YES = ("true", "yes", "on", "1")
 _MARKDOWN = (".md", ".mdc", ".markdown")
 #: Frontmatter fields the agent lists so the model can choose a part it has not opened.
@@ -463,10 +465,28 @@ def read_fields(text: str, target: str) -> tuple[dict[str, Any], str]:
         return {}, text
 
 
-def split_text(kind: str, text: str, target: str, path: str = "") -> tuple[str, str]:
+@dataclass(frozen=True)
+class Listing:
+    """How the parts of an artifact are listed: as the agent does, or as this tool did until 0.5."""
+
+    #: The plugin they belong to, whose name the agent puts before each; None outside of one.
+    plugin: str | None = None
+    #: False counts the name and the description alone, for a row that was made that way.
+    as_written: bool = True
+
+
+def plugin_name(manifest: Any) -> str | None:
+    """The name the manifest gives. A folder's name would make the count depend on the checkout."""
+    name = manifest.get("name") if isinstance(manifest, dict) else None
+    return name[:_SHOWN] if isinstance(name, str) and name else None
+
+
+def split_text(
+    kind: str, text: str, target: str, path: str = "", listing: Listing | None = None
+) -> tuple[str, str]:
     """(in the context from the start, loaded only when the part is used).
 
-    `path` is the part's own in the plugin: Claude Code lists one that gives no name by that of its
+    `path` is the part's own in the plugin: an agent lists one that gives no name by that of its
     folder, or of its file.
     """
     if kind == TEXT:
@@ -485,12 +505,35 @@ def split_text(kind: str, text: str, target: str, path: str = "") -> tuple[str, 
     hidden = field_text(meta, "disable-model-invocation").lower() in _YES
     if target == "claude_code" and hidden:
         return "", body
+    return _listed(kind, meta, target, path, listing or Listing()), body
+
+
+def list_form(target: str) -> dict[str, Any]:
+    """What is known of the way this agent writes its list of skills and agents."""
+    return facts("context").get(target, {}).get("list") or {}
+
+
+def _listed(kind: str, meta: dict[str, Any], target: str, path: str, listing: Listing) -> str:
+    form = list_form(target) if listing.as_written and kind in LISTED else {}
+    line = form.get("line")
     name, *described = (field_text(meta, f) for f in _LISTED_FIELDS)
-    if not name and target == "claude_code" and kind in (SKILL, COMMAND):
+    unnamed_too = line or (target == "claude_code" and kind in (SKILL, COMMAND))
+    if not name and path and unnamed_too:
         name = Path(path).parent.name if kind == SKILL else Path(path).stem
     most = facts("rules").get(target, {}).get("skill_listing_max_chars")
-    listed = "\n".join(filter(None, described))[: None if kind == AGENT else most]
-    return "\n".join(filter(None, (name, listed))), body
+    said = form.get("joined_by", "\n").join(filter(None, described))
+    said = said[: None if kind == AGENT else most]
+    if "most" in form and len(said) > form["most"]:
+        said = said[: form["most"] - len(form["cut"])] + form["cut"]
+    if not line:
+        return "\n".join(filter(None, (name, said)))
+    full = f"{listing.plugin}:{name}" if listing.plugin else name
+    out = line.format(name=full, description=said)
+    if kind == AGENT and form["tools"]:
+        tools = meta.get("tools")
+        named = ", ".join(map(str, tools)) if isinstance(tools, list) else field_text(meta, "tools")
+        out += form["tools"].format(tools=named or form["all_tools"])
+    return out
 
 
 def is_always_whole(kind: str, start: str) -> bool:

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from context_report.produce.cost import METHOD
+from context_report.produce.cost import METHOD, NAMES_ONLY, SURFACE
 from context_report.produce.discover import discover_hooks, is_plugin
 from context_report.produce.findings import PROBLEM
 from context_report.produce.run import EXEC_ATTRIBUTES, declares_hooks, derived_rows
@@ -27,6 +27,7 @@ from context_report.verify import Diff, recompute_rows, rows_match
 MAX_SAMPLES = 1000
 #: What `cost.context_tokens` was counted by in reports of 0.1.0 to 0.4.0.
 _OLDER_METHODS = ("approx-regex-v1", "approx-regex-v2")
+_OLD_WAY = "counted the old way: names and descriptions, without the rest of the agent's own list"
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,8 @@ class Recomputation:
     missing: list[str] = field(default_factory=list)
     #: rows called `claimed` that can be recomputed: the label would excuse them from this check.
     relabelled: list[str] = field(default_factory=list)
+    #: attribute -> how a row that was checked differs from what this version would write.
+    noted: dict[str, str] = field(default_factory=dict)
     #: attribute -> what in the report keeps it from being checked, though the caller asked.
     refused: dict[str, str] = field(default_factory=dict)
 
@@ -137,6 +140,17 @@ def _counted_otherwise(reported: list[dict[str, Any]]) -> dict[str, str]:
     }
 
 
+def _names_only(reported: list[dict[str, Any]]) -> bool:
+    """Whether the tokens were counted as 0.5 did: this version still can, to check such a row."""
+    return any(
+        row["attribute"] == "cost.context_tokens"
+        and row["basis"] == RE_DERIVABLE
+        and (row.get("conditions") or {}).get("tokenizer") == METHOD
+        and (row.get("conditions") or {}).get("surface") == NAMES_ONLY
+        for row in reported
+    )
+
+
 def _given(hook_command: str | None, kind: str) -> str | None:
     """The command the caller knows, for a report that is about one."""
     if hook_command and kind == "plugin":
@@ -174,6 +188,7 @@ def recompute(
         why = f"the report asks for {n} runs, more than the {MAX_SAMPLES} allowed"
         refused["cost.latency_ms"] = why
     given = _given(hook_command, kind) if run_hooks else None
+    old_way = _names_only(reported)
     derived = {
         r.attribute: r.to_dict()
         for r in derived_rows(
@@ -185,6 +200,7 @@ def recompute(
             n=1 if "cost.latency_ms" in refused else n,
             run_hooks=run_hooks,
             hook_command=given,
+            surface=NAMES_ONLY if old_way else SURFACE,
         )
     }
     refused.update(_counted_otherwise(reported))
@@ -227,6 +243,7 @@ def recompute(
     return Recomputation(
         diffs=recompute_rows(stmt, str(subject), [_Derived(derived)]),
         not_recomputed={a: why for a, why in not_recomputed.items() if a in checked},
+        noted={"cost.context_tokens": _OLD_WAY} if old_way else {},
         refused={a: why for a, why in refused.items() if a in checked},
         missing=[a for a in ATTRIBUTES if a in must_be_checkable - named],
         relabelled=[a for a in ATTRIBUTES if a in must_be_checkable & claimed],

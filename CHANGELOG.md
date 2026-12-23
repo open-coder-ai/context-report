@@ -3,6 +3,27 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
+## [0.6.0] - 2026-12-23
+
+### Changed
+
+- The number for every session counts the list of skills and agents as the model gets it. For Claude Code that is the
+  plugin's name before each part and the tools of each agent, 15 to 43% more for three plugins; compared letter for
+  letter with the lists in its own session logs. For Codex it is the form in its source code. A tight `--max-session`
+  can fail now. What a skill costs when it is used is the same, so nothing changes for `--max-skill`.
+- For Copilot and Cursor, whose form is not known, `check` says so under "not counted" and counts as before.
+- The rows of `cost.context_tokens` name the new way in `conditions.surface`. `verify` still checks reports of 0.5.0 and
+  0.5.1 in the way they were counted, and marks that row "counted the old way".
+- The numbers in `paper/measurements/context-survey` and `context-sample` are counted again.
+
+### Added
+
+- `docs/what-context-costs.md`: the formula for the price of context, with one dated example.
+
+### Removed
+
+- `listAdds` in `--json`, and the sentence it stood for: what it named is counted now.
+
 ## [0.5.1] - 2026-12-23
 
 ### Changed
@@ -321,6 +342,7 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
+[0.6.0]: https://github.com/open-coder-ai/context-report/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/open-coder-ai/context-report/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/open-coder-ai/context-report/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/open-coder-ai/context-report/compare/v0.3.0...v0.4.0

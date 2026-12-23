@@ -1,0 +1,152 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "name": "p",
+      "digest": {
+        "sha256": "0b875516777f2fca7c58f241d118a22308804ee9c986615d449aa6d5353bff7c"
+      }
+    }
+  ],
+  "predicateType": "https://open-coder-ai.github.io/context-report/attestation/v0.1",
+  "predicate": {
+    "subjectKind": "plugin",
+    "target": {
+      "name": "claude_code"
+    },
+    "producer": {
+      "id": "https://github.com/open-coder-ai/context-report#local",
+      "version": {
+        "context-report": "0.5.0"
+      }
+    },
+    "attributes": [
+      {
+        "attribute": "conformance",
+        "basis": "re-derivable",
+        "result": "PASSED",
+        "inputHash": "sha256:5345fbb54760b2ca86c413567bb52c92c09eaed8a53e7143f62ed915dcc1063f",
+        "conditions": {
+          "eventsListComplete": true
+        },
+        "values": {
+          "schemaVersion": "context-report/bundle-rules@2026-12-22.3",
+          "findings": []
+        }
+      },
+      {
+        "attribute": "reachability",
+        "basis": "re-derivable",
+        "result": "NotApplicable",
+        "inputHash": "sha256:8df67bf1108950a718d43130243fb76dd0cdb798509585cd509aab31a75f1345",
+        "reasoning": "the plugin's hooks files declare no hook that runs a command"
+      },
+      {
+        "attribute": "decision",
+        "basis": "re-derivable",
+        "result": "NotAvailable",
+        "inputHash": "sha256:c699af90574405d9442d708914aaa5360284715552032cde493e6ed78b08e90a",
+        "reasoning": "no declared positive/negative cases were supplied; v0.1 has no decision replay"
+      },
+      {
+        "attribute": "fault.scriptMissing",
+        "basis": "re-derivable",
+        "result": "NotApplicable",
+        "inputHash": "sha256:2e7df86608a2e1256165c109cd92358a3f247a94da2c44d656ed25a8a34a9d7b",
+        "reasoning": "the plugin's hooks files declare no hook that runs a command"
+      },
+      {
+        "attribute": "fault.interpreterMissing",
+        "basis": "re-derivable",
+        "result": "NotApplicable",
+        "inputHash": "sha256:aaf6b0541dc72cda06fea232ab174e0b0f484036ea434c36c908a61de8024ead",
+        "reasoning": "the plugin's hooks files declare no hook that runs a command"
+      },
+      {
+        "attribute": "fault.timeout",
+        "basis": "re-derivable",
+        "result": "NotApplicable",
+        "inputHash": "sha256:6431afe19d51ed5d1168c639fab13469e06dae0cc6ff84edc921b9e7866b4a7a",
+        "reasoning": "the plugin's hooks files declare no hook that runs a command"
+      },
+      {
+        "attribute": "fault.malformedOutput",
+        "basis": "re-derivable",
+        "result": "NotApplicable",
+        "inputHash": "sha256:1123ca733883e12ec4b8e74f581e7d253708854bce572ed587c9a8e7d1da5217",
+        "reasoning": "the plugin's hooks files declare no hook that runs a command"
+      },
+      {
+        "attribute": "cost.latency_ms",
+        "basis": "re-derivable",
+        "result": "NotApplicable",
+        "inputHash": "sha256:1043f509cb566ffac9a65ee4096b04b88147fdd6bb6537c35e8e6c129335b757",
+        "reasoning": "the plugin's hooks files declare no hook that runs a command"
+      },
+      {
+        "attribute": "cost.context_tokens",
+        "basis": "re-derivable",
+        "result": "PASSED",
+        "inputHash": "sha256:1971aa7bdba491fdc32978adca3498b3c9daad24bdb037d69f773fd7f66d23d1",
+        "conditions": {
+          "tokenizer": "approx-regex-v3",
+          "percent": 150,
+          "surface": "always-on",
+          "files": 3
+        },
+        "values": {
+          "onInvoke": 8,
+          "separate": 3,
+          "ifOpened": 5,
+          "perFile": {
+            "agents/a.md": {
+              "alwaysOn": 5,
+              "separate": 3
+            },
+            "skills/s/SKILL.md": {
+              "alwaysOn": 5,
+              "onInvoke": 8
+            },
+            "skills/s/more.md": {
+              "alwaysOn": 0,
+              "ifOpened": 5
+            }
+          }
+        },
+        "measurement": {
+          "unit": "tokens",
+          "n": 1,
+          "min": 10,
+          "max": 10,
+          "mean": 10
+        }
+      },
+      {
+        "attribute": "interference",
+        "basis": "re-derivable",
+        "result": "NotAvailable",
+        "inputHash": "sha256:35d835dd02bac0b27010be7d6347ecd6ea249309b4c0964f48ec067960194e2d",
+        "reasoning": "no co-installed artifacts were declared; v0.1 producer does not measure interference"
+      },
+      {
+        "attribute": "efficacy",
+        "basis": "claimed",
+        "result": "NotAvailable",
+        "reasoning": "efficacy (paired ablation) was not run; use `context-report run` with models"
+      }
+    ],
+    "metadata": {
+      "startedOn": "2026-12-23T21:48:52Z",
+      "finishedOn": "2026-12-23T21:48:52Z"
+    },
+    "configuration": [
+      {
+        "name": "produce-args",
+        "digest": {
+          "sha256": "d294bd1415010f07cd001a1cfbb00375fd6b88ee020b94a779206541eda07734"
+        },
+        "mediaType": "application/json"
+      }
+    ]
+  }
+}

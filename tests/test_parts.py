@@ -13,9 +13,11 @@ from context_report.produce.parts import (
     RULE,
     SKILL,
     TEXT,
+    Listing,
     Part,
     beside,
     parts_of,
+    plugin_name,
     split_text,
     uncounted,
 )
@@ -101,8 +103,9 @@ def test_the_other_kinds(tmp_path: Path) -> None:
     [
         (TEXT, "all of it", "codex_cli", ("all of it", "")),
         (REFERENCE, "later", "codex_cli", ("", "later")),
-        (SKILL, "---\nname: n\ndescription: d\n---\nbody", "codex_cli", ("n\nd", "body")),
-        (SKILL, "no frontmatter\nmore", "claude_code", ("no frontmatter", "no frontmatter\nmore")),
+        (SKILL, "---\nname: n\ndescription: d\n---\nbody", "codex_cli", ("- n: d", "body")),
+        (SKILL, "---\nname: n\ndescription: d\n---\nbody", "cursor", ("n\nd", "body")),
+        (SKILL, "no fields\nmore", "claude_code", ("- : no fields", "no fields\nmore")),
         (RULE, "---\nalwaysApply: true\n---\nrule", "cursor", ("rule", "")),
         (RULE, "---\ndescription: d\nalwaysApply: false\n---\nrule", "cursor", ("d", "rule")),
         (RULE, "plain rule", "copilot", ("plain rule", "")),
@@ -116,10 +119,53 @@ def test_split_text(kind: str, text: str, target: str, expected: tuple[str, str]
 def test_a_skill_hidden_from_the_model_costs_nothing_until_used(value: str) -> None:
     text = f"---\ndescription: d\ndisable-model-invocation: {value}\n---\nbody"
     assert split_text(SKILL, text, "claude_code") == ("", "body")
-    assert split_text(SKILL, text, "codex_cli") == ("d", "body"), "the field is Claude Code's own"
+    assert split_text(SKILL, text, "codex_cli") == ("- : d", "body"), "Claude Code's own field"
 
 
 def test_a_folder_named_many_times_is_read_once(plugin: Path) -> None:
     names = ["./commands", "commands/", "commands/../commands"] * 500
     found = _names(plugin, "claude_code", {"commands": names})
     assert len([n for k, n in found if k == COMMAND]) == 1
+
+
+#: Word for word what Claude Code 2.1.357 gave the model for two parts of a plugin of ours.
+SPEC = (
+    "Stage 1 of the engineering loop. Turn an idea or issue into a short, testable spec.md, checked"
+    " by an independent spec critic agent. Use on its own to write or repair a spec."
+)
+CRITIC = (
+    "Checks a draft spec.md for testability, hidden design, gaps and ambiguity, reading it cold."
+    " Used by the engineering-loop spec stage."
+)
+
+
+@pytest.mark.parametrize(
+    ("kind", "path", "meta", "line"),
+    [
+        (SKILL, "skills/spec/SKILL.md", f"description: {SPEC}", f"spec: {SPEC}"),
+        (
+            AGENT,
+            "agents/a.md",
+            f"name: spec-critic-agent\ndescription: {CRITIC}\ntools: Read, Grep, Glob",
+            f"spec-critic-agent: {CRITIC} (Tools: Read, Grep, Glob)",
+        ),
+        (AGENT, "agents/a.md", "description: d\ntools: [Read, Bash]", "a: d (Tools: Read, Bash)"),
+        (AGENT, "agents/a.md", "description: d", "a: d (Tools: All tools)"),
+        (COMMAND, "commands/c.md", "description: d\nwhen_to_use: w {x}", "c: d - w {x}"),
+    ],
+)
+def test_a_part_is_listed_as_claude_code_writes_it(
+    kind: str, path: str, meta: str, line: str
+) -> None:
+    text = f"---\n{meta}\n---\nbody"
+    listed, _ = split_text(kind, text, "claude_code", path, Listing("engineering-loop"))
+    assert listed == f"- engineering-loop:{line}"
+    alone, _ = split_text(kind, text, "claude_code", path)
+    assert alone == f"- {line}", "outside of a plugin there is no name before it"
+
+
+def test_only_a_name_the_manifest_gives_stands_before_a_part() -> None:
+    assert plugin_name({"name": "p"}) == "p"
+    assert plugin_name({"name": "x" * 100_000}) == "x" * 200, "it stands before every part"
+    for none in (None, {}, {"name": ""}, {"name": ["p"]}, ["name"]):
+        assert plugin_name(none) is None

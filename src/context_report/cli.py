@@ -90,7 +90,9 @@ def _row_note(attribute: str, basis: str, recomputation: Recomputation | None) -
         return "  DOES NOT MATCH the artifact"
     diffs = [d for d in recomputation.diffs if d.attribute == attribute]
     left = ", ".join(dict.fromkeys(what for d in diffs for what in d.not_compared))
-    return "  matches" + (f"; not compared: {left}" if left else "")
+    note = recomputation.noted.get(attribute)
+    more = [f"not compared: {left}"] * bool(left) + [note] * bool(note)
+    return "; ".join(["  matches", *more])
 
 
 def _difference(reported: dict[str, Any], recomputed: dict[str, Any]) -> str:

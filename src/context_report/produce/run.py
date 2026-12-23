@@ -14,12 +14,13 @@ from typing import Any
 from context_report import __version__, terminal
 from context_report.produce import added, aggregate, discover, payloads, static
 from context_report.produce.conformance import conformance_row
-from context_report.produce.cost import context_tokens_row, latency_rows
+from context_report.produce.cost import SURFACE, context_tokens_row, latency_rows
 from context_report.produce.fault import client_dependent_rows, malformed_output_row
 from context_report.produce.parts import (
     beside,
     hooks_inside,
     parts_of,
+    plugin_name,
     uncounted,
 )
 from context_report.produce.reachability import reachability_row, start_folders
@@ -297,11 +298,12 @@ def derived_rows(  # noqa: PLR0913 -- keyword-only; everything a row's inputHash
     env: dict[str, str] | None = None,
     n: int = 50,
     run_hooks: bool = True,
+    surface: str = SURFACE,
 ) -> list[Row]:
     """Every `re-derivable` row: what `produce` writes and what `verify` recomputes.
 
     With `run_hooks` false nothing from the subject is executed, and the rows that would need it
-    are absent from the result.
+    are absent from the result. `surface` is how the row of tokens is counted.
     """
     env = dict(env or {})
     if subject_kind == "plugin":
@@ -333,6 +335,8 @@ def derived_rows(  # noqa: PLR0913 -- keyword-only; everything a row's inputHash
             [*parts, *more.parts],
             root=subject,
             target=target,
+            surface=surface,
+            plugin=plugin_name(manifest),
             left_out=[*uncounted(subject, subject_kind, target, manifest), *more.left_out, *said],
             binding=binding,
         )

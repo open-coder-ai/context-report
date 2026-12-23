@@ -32,8 +32,7 @@ my-plugin: plugin for claude_code
   WARNING  hooks/hooks.json: Stop hook 1 failed: it started, then ended with exit code 1: ModuleNotFoundError: No module named 'team_library'
            fix: run it by hand with the same input; an agent treats this as a hook that failed
 
-  Context  about 79 tokens in every session, 35 more as its parts are used
-           names and descriptions are counted; claude_code's own list of them adds about 15 to 43%
+  Context  about 88 tokens in every session, 35 more as its parts are used
            SessionStart hook 1 adds 47 at the start of every session, counted above
            not counted: what 1 hook may add: running it here could not tell
   Hooks    4 found: 1 ran, 1 failed, 2 broken
@@ -64,7 +63,7 @@ Point it at a plugin, a skill, an instruction file, or a marketplace repository 
 
 | Text that comes | What is counted |
 | :--- | :--- |
-| In every session | Instruction files, always-applied rules, and the name and description of each skill, command and agent. |
+| In every session | Instruction files, always-applied rules, and the list of skills, commands and agents, for Claude Code and Codex as the model gets it. |
 | From hooks | With `--run`: what each hook gives the model, at the start, with every prompt or with a tool call. Also what is lost, because it is too long or in another agent's form. |
 | When a part is used | The text of a skill or a command, with the largest named. |
 | If the agent opens it | Other Markdown files in a skill's folder, and any text of the plugin a skill gives a path or a link to. |
@@ -75,9 +74,9 @@ The numbers are estimates, and each output says how they are made. For Claude th
 model took, where 8 in 10 texts were between 8% under and 17% over; for Codex with OpenAI's public tokenizer. In
 Copilot and Cursor you choose the model: with a Claude model, count half as much again.
 
-**Is that much?** Of 107 published plugins with text in them, half add at most 230 tokens to every session, and 9 in 10
-at most 1,858. [What plugins add](paper/measurements/context-survey/README.md) has the numbers for each collection, and
-[what three real plugins cost](paper/measurements/context-sample/README.md) shows our own in detail.
+**Is that much?** Of 107 published plugins with text in them, half add at most 300 tokens to every session, and 9 in 10
+at most 1,936. [What plugins add](paper/measurements/context-survey/README.md) has the numbers for each collection, and
+[what three real plugins cost](paper/measurements/context-sample/README.md) shows our own in detail. [What it costs in money](docs/what-context-costs.md) has the formula to put your own price in.
 
 ### Ask your agent to do it
 
