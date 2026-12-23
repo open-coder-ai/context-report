@@ -74,12 +74,14 @@ names that is not text, such as a template to fill in, is only named.
 With `--strict` the warnings fail too. Give `--target` when a limit is meant for one agent: then that agent is checked
 even if its manifest is gone. Without it, only the agents that have a manifest are checked, and the output names them.
 
-**What the count does not see.** It is a count of texts, not a reader of them. It misses a script or a file without an
-ending that a skill tells the agent to read (`r.py`, `NOTES`), a name with a space in it, a file named only inside a
-command, and what a command prints. A bare name such as `notes.txt` counts only when that file lies beside the skill,
-because it may as well be the user's: for one elsewhere in the plugin the skill has to give a path or a link. The
-plugin's own manifests and hooks files never count. Words glued together without spaces count by their length, which is less than they
-cost.
+**What the count does not see.** It is a count of texts, not a reader of them. For Claude Code it leaves out the
+plugin's name before each listed skill and agent and the tools behind each agent, which [added 15 to
+43%](../paper/measurements/context-sample/README.md) to every session for three plugins. It misses a script or a file
+without an ending that a skill tells the agent to read (`r.py`, `NOTES`), a name with a space in it, a file named only
+inside a command, and what a command prints. A bare name such as `notes.txt` counts only when that file lies beside
+the skill, because it may as well be the user's: for one elsewhere in the plugin the skill has to give a path or a
+link. The plugin's own manifests and hooks files never count. Words glued together without spaces count by their
+length, which is less than they cost.
 
 A hook's `status`:
 

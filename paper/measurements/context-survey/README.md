@@ -29,6 +29,9 @@ by 1.5.
   numbers above: they would count as zero, and that is not what they cost.
 - **Hooks.** 10 plugins have some, and none was started. What a hook says to the model is not counted.
 - **What the skills make the agent read and run.** In real work that is often the larger part.
+- **How Claude Code writes its list.** The plugin's name before each skill, and the tools of each agent, come on top:
+  [15 to 43% more](../context-sample/README.md) in every session for three plugins. It is left out for every
+  plugin here, but plugins with many agents miss more, so compare only roughly.
 - **All plugins there are.** These are collections the vendors look after. Plugins from anyone else may differ.
 - The numbers are estimates, and large is not bad: a big plugin may be worth what it costs.
 

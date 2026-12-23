@@ -37,17 +37,28 @@ this tool's count of words and marks, for each result of 6,000 characters or mor
 That is where the factor of 1.5 for Claude comes from. It was one model and one project, and hardly any of the texts was
 a skill. An older model may take fewer tokens.
 
-**Against Claude Code's own estimate**, `claude plugin details` of version 2.1.357, for the same commits:
+**Against Claude Code's own estimate**, `claude plugin details` of version 2.1.357, for four plugins at the very same
+version. It calls itself an estimate too and does not say how it counts, so this is a comparison and not the truth.
 
-| | This tool | Claude Code |
+| In every session | This tool | Claude Code |
 | :--- | ---: | ---: |
-| session-verdict, in every session | 0 | 88 |
-| code-manifest, in every session | 279 | 271 |
-| engineering-loop, in every session | 2,668 | 2,780 |
-| engineering-loop, its skill `rules` when used | 13,359 | 12,200 |
+| engineering-loop 0.3.151 | 2,668 | 2,780 |
+| claude-security 0.13.1 | 1,704 | 1,944 |
+| frontend-design 1.1.1 | 59 | 80 |
+| session-verdict 0.2.86 | 0 | 88 |
 
-The first line differs because Claude Code's documentation says that a skill with `disable-model-invocation` is not in
-the context, and its command counts it all the same.
+Part by part, this tool says 5% less for what stands in every session (the middle of 49 parts) and 9% more for a text
+when it is used (the middle of 54).
+
+The last line differs because Claude Code's documentation says that a skill with `disable-model-invocation` is not in
+the context, and its command counts it all the same. In a real session with these plugins, the five such skills were
+indeed not in the list the model gets.
+
+**What this tool does not count yet.** That list also has the plugin's name before each skill and agent, and the tools
+of each agent behind it. Written as in that session, the parts of engineering-loop take about 3,224 tokens in every
+session instead of 2,668, those of claude-security 2,441 instead of 1,704, and that of frontend-design 68 instead of 59.
+So for Claude Code the number for every session is too low, most of all for a plugin with many agents. On the other
+side, Claude Code shortens the descriptions when many skills are installed.
 
 `claude plugin details` calls every hook "harness-only — no model context cost". That is not always so. Anthropic's
 own `explanatory-output-style` has nothing but a hook, which gives the model about 390 tokens at the start of every
