@@ -33,6 +33,9 @@ long pause:
 | Claude Haiku 5.5, up to 100,000 tokens in a request | $0.125 | $0.01 | $0.004 |
 | Claude Fable 5.2 | $10.00 | $0.20 | $0.096 |
 
+A long session leaves the first price: a request to Claude Haiku 5.5 with more than 100,000 tokens in it, cached ones
+included, costs five times as much for each token.
+
 100 requests are an example and not a usual session: we have not measured what is usual. The number of tokens is an
 estimate too. For Claude, the real one is most likely between 8% less and 17% more.
 
