@@ -38,7 +38,7 @@ my-plugin: plugin for claude_code
   Hooks    4 found: 1 ran, 1 failed, 2 broken
   Result   2 problems, 1 warning
 
-Tokens for claude_code are estimates: words and marks times 1.5, measured in one session with one Claude model, where 8 in 10 texts took 1.38 to 1.69 times.
+Tokens for claude_code are estimates: words and marks times 1.5, measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times.
 ```
 
 **`--run` runs the plugin's own code, with your permissions.** It works in a copy, so the plugin stays as it
@@ -62,12 +62,12 @@ Point it at a plugin, a skill, an instruction file, or a marketplace repository 
 | In every session | Instruction files, always-applied rules, and the name and description of each skill, command and agent. |
 | From hooks | With `--run`: what each hook gives the model, at the start, with every prompt or with a tool call. Also what is lost, because it is too long or in another agent's form. |
 | When a part is used | The text of a skill or a command, with the largest named. |
-| If the agent opens it | Other Markdown files in a skill's folder. |
+| If the agent opens it | Other Markdown files in a skill's folder, and any text of the plugin a skill names. |
 | In a separate agent | The agent's own instructions, and a Claude Code skill with `context: fork`. They fill a context of their own, never your session's. |
 | After a long session is shortened | For Claude Code: the skills over its documented limit, of which only the first part is sure to stay. |
 
 The numbers are estimates, and each output says how they are made. For Claude they were compared with what one real
-session took, where 8 in 10 texts were between 8% under and 13% over; for Codex with OpenAI's public tokenizer. In
+session took, where 8 in 10 texts were between 9% under and 11% over; for Codex with OpenAI's public tokenizer. In
 Copilot and Cursor you choose the model: with a Claude model, count half as much again.
 [What three real plugins cost](paper/measurements/context-sample/README.md) shows it on plugins of our own.
 

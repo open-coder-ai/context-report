@@ -14,14 +14,16 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   form, is a warning with the form that works.
 - The largest parts are named, and for Claude Code the skills over its documented limit: only the first 5,000 tokens of a
   skill are sure to stay when a long session is shortened.
-- Other Markdown files in a skill's folder are counted apart: they cost something only if the agent opens them.
+- Other Markdown files in a skill's folder, and any text of the plugin a skill names, are counted apart: they cost
+  something only if the agent opens them.
 - `--run` sends a hook the fields its event really brings, such as how the session started.
 - What three plugins of our own cost, next to what Claude Code itself says: `paper/measurements/context-sample`.
 
 ### Changed
 
 - For Claude Code, a text counts half as many tokens again as before. The old count was a third too low: in a real
-  session 91 texts took 1.51 times as many.
+  session 114 texts took 1.49 times as many.
+- A word of more than 16 characters counts as several. Before, any name was one token, however long.
 - The instructions of a plugin's own agents are no longer part of "as its parts are used": they fill a context of their
   own. In `--json` they are in `separate`.
 - A skill with `context: fork` is counted there too, and a long description only as far as Claude Code lists it.

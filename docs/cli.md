@@ -48,7 +48,8 @@ The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three l
 | `hooks` | For each hook that ran: its name, the `tokens` it gave the model, and `when`: `session` (at the start of every session, on top of `alwaysOn`), `prompt` (with every prompt), `tool` (with a tool call), `agent` (in a separate agent), `skill` (only while the skill that holds the hook is in use) or `other`. |
 | `onInvoke`, `largest` | When the skills and commands are used, all together. |
 | `separate`, `separateAgents`, `largestSeparate` | The instructions of the plugin's own agents, and of skills that run in an agent of their own (`context: fork`), and how many there are. They never enter this session. |
-| `ifOpened`, `filesBesideSkills`, `largestIfOpened` | Other Markdown files in the skills' folders, and how many. They cost something only if the agent opens them. |
+| `ifOpened`, `filesBesideSkills`, `largestIfOpened` | Other Markdown files in the skills' folders, any text of the plugin the skills name, and how many. They cost something only if the agent opens them. |
+| `runsApart` | The skills that run in an agent of their own. They are part of `separate`. |
 | `keptOfASkill`, `longerThanKept` | How many tokens of a skill stay when a long session is shortened, as the vendor documents it, or `null` when it does not, and the parts that are longer. The agent may keep more than it promises. |
 | `atLeast` | Whether something that is not counted comes on top in every session. |
 | `notCounted` | What was left out, and why. |

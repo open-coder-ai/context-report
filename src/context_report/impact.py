@@ -62,6 +62,7 @@ def summary(  # noqa: PLR0913 -- what each part of it is taken from
         ],
         "largest": used[:_NAMED],
         "separateAgents": len(separate),
+        "runsApart": [p for p in separate if p["path"] in (row.values or {}).get("runsApart", ())],
         "largestSeparate": separate[:_NAMED],
         "ifOpened": sum(p["tokens"] for p in more),
         "filesBesideSkills": len(more),
@@ -137,8 +138,8 @@ def details(tokens: Mapping[str, Any], target: str) -> list[str]:
     if tokens["ifOpened"]:
         files = _count(tokens["filesBesideSkills"], "more file")
         out.append(
-            f"{files} beside the skills: {tokens['ifOpened']:,} if the agent opens them all; "
-            f"largest: {_named(tokens['largestIfOpened'])}"
+            f"{files} beside the skills or named by them: {tokens['ifOpened']:,} if the agent "
+            f"opens them all; largest: {_named(tokens['largestIfOpened'])}"
         )
     if tokens["separate"]:
         agents = _count(tokens["separateAgents"], "separate agent")
@@ -146,6 +147,9 @@ def details(tokens: Mapping[str, Any], target: str) -> list[str]:
             f"{agents}: {tokens['separate']:,} in contexts of their own, not in this session; "
             f"largest: {_named(tokens['largestSeparate'])}"
         )
+    if tokens["runsApart"]:
+        there = _named(tokens["runsApart"])
+        out.append(f"run as a separate agent, with these tokens there: {there}")
     if tokens["longerThanKept"]:
         kept = f"only the first {tokens['keptOfASkill']:,} tokens of a skill are sure to stay"
         out.append(

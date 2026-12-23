@@ -136,7 +136,7 @@ def _permission(**decision: Any) -> dict[str, Any]:
 
 def test_a_denied_permission_tells_the_model_why() -> None:
     assert _run("PermissionRequest", _permission(behavior="deny", message=TEN)).tokens == 10
-    assert _run("PermissionRequest", _permission(behavior="deny")).tokens == 4, "its own words"
+    assert _run("PermissionRequest", _permission(behavior="deny")).tokens == 5, "its own words"
     assert _run("PermissionRequest", _permission(behavior="allow", message=TEN)).tokens == 0
     for reserved in ({"updatedInput": {}}, {"updatedPermissions": []}, {"interrupt": True}):
         refused = _permission(behavior="deny", message=TEN, **reserved)

@@ -567,10 +567,10 @@
       "any_line": true
     },
     "percent_range": [
-      138,
-      169
+      137,
+      166
     ],
-    "percent_said": "measured in one session with one Claude model, where 8 in 10 texts took 1.38 to 1.69 times"
+    "percent_said": "measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times"
   },
   "watch": [
     {

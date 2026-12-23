@@ -151,43 +151,96 @@ def _markdown_below(root: Path, folder: Path, seen: set[Path], unread: list[str]
                 left.append((here / n, depth + 1))
 
 
+#: What a word of a skill's text may be when it names a file: split where no path goes on.
+_WORDS = re.compile(r"[^\s`'\"()<>\[\],;|*]+")
+#: Files a skill has run or shown, not read by the model as text.
+_NOT_READ = re.compile(
+    r"\.(?:py|sh|bash|zsh|[mc]?js|tsx?|jsx|rb|pl|php|go|rs|java|ps1|bat|cmd|exe|png|jpe?g|gif|svg|ico"
+    r"|webp|pdf|zip|gz|tar|woff2?|ttf|mp4|lock)",
+    re.IGNORECASE,
+)
+
+
+def _named_in(text: str) -> list[str]:
+    """What looks like the path of a file in this text, each once, without what stands before it."""
+    found: dict[str, None] = {}
+    seen: set[str] = set()
+    for match in _WORDS.finditer(text):
+        word = match.group()
+        if len(word) > _SHOWN or "." not in word or "://" in word or word in seen:
+            continue
+        seen.add(word)
+        path = word.split("#")[0].rstrip(".:!?").lstrip("@")
+        if path.startswith("$"):  # the variable that names the plugin's or the skill's folder
+            path = path.partition("/")[2]
+        suffix = Path(path).suffix
+        if suffix and not _NOT_READ.fullmatch(suffix):
+            found.setdefault(path)
+        if len(found) == MAX_BESIDE:
+            break
+    return list(found)
+
+
+class _Reading:
+    """The files beside the skills as they are found, within what may be read of them."""
+
+    def __init__(self, root: Path, parts: list[Part]) -> None:
+        self.root = root
+        self.parts: list[Part] = []
+        self._known = {p.path.resolve() for p in parts}
+        self._room = MAX_BESIDE_BYTES
+        self._more = 0
+        self._large: list[str] = []
+        self.unread: list[str] = []
+
+    def add(self, path: Path) -> None:
+        whole = file_inside(self.root, os.path.relpath(path, self.root))
+        if whole is None or whole in self._known:
+            return
+        self._known.add(whole)
+        size = whole.stat().st_size
+        if len(self.parts) == MAX_BESIDE:
+            self._more += 1
+        elif size > self._room:
+            self._large.append(os.path.relpath(path, self.root))
+        else:
+            self._room -= size
+            self.parts.append(Part(REFERENCE, path))
+
+    def left_out(self) -> list[str]:
+        out = []
+        if self._more:
+            first = f"after the first {len(self.parts):,}"
+            out.append(f"{self._more:,} more files beside the skills, {first}")
+        if self._large:
+            out.append(f"{named(self._large)} beside the skills: too much to read here")
+        if self.unread:
+            count = len(self.unread)
+            out.append(f"what is in {count} of the skills' folders, which can't be read here")
+        return out
+
+
 def beside(root: Path, parts: list[Part]) -> Beside:
-    """What a skill's text may tell the agent to open, and which then costs what it holds."""
+    """What a skill's text may tell the agent to open, and which then costs what it holds.
+
+    That is the Markdown in the skill's own folder, and any text of the plugin the skill names.
+    """
     root = Path(root)
-    known = {p.path.resolve() for p in parts}
+    reading = _Reading(root, parts)
     seen: set[Path] = set()
-    out: list[Part] = []
-    large: list[str] = []
-    unread: list[str] = []
-    room, more = MAX_BESIDE_BYTES, 0
-    for skill in sorted(p.path for p in parts if p.kind == SKILL):
-        folder = skill.parent
-        own = _text_of(skill) if folder == root else ""
-        for path in _markdown_below(root, folder, seen, unread):
-            if path.parent == root and _FOR_PEOPLE.fullmatch(path.name) and path.name not in own:
-                continue
-            whole = file_inside(root, os.path.relpath(path, root))
-            if whole is None or whole in known:
-                continue
-            known.add(whole)
-            size = whole.stat().st_size
-            if len(out) == MAX_BESIDE:
-                more += 1
-            elif size > room:
-                large.append(os.path.relpath(path, root))
-            else:
-                room -= size
-                out.append(Part(REFERENCE, path))
-    left_out = (
-        [f"{more:,} more files beside the skills, after the first {len(out):,}"] if more else []
-    )
-    if large:
-        left_out.append(f"{named(large)} beside the skills: too much to read here")
-    if unread:
-        left_out.append(
-            f"what is in {len(unread)} of the skills' folders, which can't be read here"
-        )
-    return Beside(out, left_out)
+    skills = [(p, _text_of(p)) for p in sorted(p.path for p in parts if p.kind == SKILL)]
+    for skill, own in skills:
+        for path in _markdown_below(root, skill.parent, seen, reading.unread):
+            for_people = path.parent == root and _FOR_PEOPLE.fullmatch(path.name)
+            if not for_people or path.name in own:
+                reading.add(path)
+    for skill, own in skills:
+        for name in _named_in(own):
+            for folder in (skill.parent, root):
+                if file_inside(root, os.path.relpath(folder / name, root)):
+                    reading.add(folder / name)
+                    break
+    return Beside(reading.parts, reading.left_out())
 
 
 def named(paths: list[str]) -> str:

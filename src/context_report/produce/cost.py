@@ -9,10 +9,11 @@ import platform
 import re
 import subprocess
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from context_report.produce.layout import facts
-from context_report.produce.parts import REFERENCE, Part, runs_apart, split_text
+from context_report.produce.parts import AGENT, REFERENCE, Part, runs_apart, split_text
 from context_report.produce.paths import too_large
 from context_report.produce.payloads import portable
 from context_report.produce.start import start_hook, why_it_failed
@@ -33,6 +34,7 @@ from context_report.rows import (
 _WORD = "0-9A-Za-z_\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u1fff"
 TOKEN_RE = re.compile(rf"[{_WORD}]+|[^{_WORD}\s]")
 METHOD = "approx-regex-v3"
+_ONE_WORD, _MORE = 16, 3
 #: All that a plugin's parts may hold together: more than any context, and quick to count.
 MAX_LOADED_BYTES = 10_000_000
 #: The keys under which a part's body is counted: loaded when it is used, in an agent of its own,
@@ -133,8 +135,13 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
 
 
 def count_tokens(text: str) -> int:
-    """Each run of word characters is one, and so is each other mark."""
-    return sum(1 for _ in TOKEN_RE.finditer(text))
+    """Each word is one, a long one more, and so is each other mark.
+
+    Up to 16 characters are one word, and every 3 beyond them count as another: no model takes a
+    name of a thousand characters for one token.
+    """
+    lengths = (m.end() - m.start() for m in TOKEN_RE.finditer(text))
+    return sum(1 if n <= _ONE_WORD else 1 + -(-(n - _ONE_WORD) // _MORE) for n in lengths)
 
 
 def percent(target: str) -> int:
@@ -170,6 +177,7 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
     count under `values.notCounted`. If no file is readable, the row is `NotApplicable`.
     """
     per_file: dict[str, dict[str, int]] = {}
+    apart: list[str] = []
     skipped: list[str] = []
     hashed: list[tuple[str, str, str]] = []
     # A file reached under two names is one file.
@@ -190,18 +198,20 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
             continue
         always, on_invoke = split_text(kind, text, target, name)
         used = _APART if runs_apart(kind, text, target) else _ON_USE
+        apart += [name] * (used == _APART and kind != AGENT)
         used = _IF_OPENED if kind == REFERENCE else used
         per_file[name] = {"alwaysOn": estimate(always, target), used: estimate(on_invoke, target)}
         hashed.append((name, kind, hashlib.sha256(data).hexdigest()))
 
     if not per_file:
-        return not_measured(
+        none = not_measured(
             "cost.context_tokens",
             NOT_APPLICABLE,
             reasoning="; not counted: ".join(["no text files to count", *(left_out or [])]),
             inputs=([name for name, _, _ in named],),
             binding=binding,
         )
+        return replace(none, values={"skipped": skipped}) if skipped else none
 
     scale = percent(target)
     whole = {
@@ -213,6 +223,8 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
         **whole,
         "perFile": per_file,
     }
+    if apart:
+        values["runsApart"] = apart  # skills that start an agent of their own
     if skipped:
         values["skipped"] = skipped
     if left_out:

@@ -889,3 +889,65 @@ def test_every_number_comes_with_how_it_is_made(tmp_path: Path, capsys, target: 
     low, high = known["range"]
     assert low < known["percent"] < high
     assert f"{low / 100:.2f} to {high / 100:.2f} times" in known["said"]
+
+
+@pytest.mark.parametrize(
+    ("text", "tokens"),
+    [
+        ("internationaliz", 1),
+        ("internationalize", 1),
+        ("internationalized", 2),
+        ("a" * 19, 2),
+        ("a" * 20, 3),
+        ("_".join(["word"] * 500), 829),  # OpenAI's tokenizer takes 500, for words apart too
+        ("an ordinary sentence.", 4),
+    ],
+)
+def test_a_long_word_is_no_way_to_hide_text(text: str, tokens: int) -> None:
+    """L2: joined with `_`, five hundred words were one token."""
+    assert cost.count_tokens(text) == tokens
+
+
+def test_any_text_a_skill_names_is_found_wherever_the_plugin_keeps_it(tmp_path: Path) -> None:
+    """L5: in another ending, or outside the skill's folder."""
+    root = "${CLAUDE_PLUGIN_ROOT}"
+    says = f"""Read rules.txt, then `../../docs/style.md#tone`. See [more]({root}/shared/api.json).
+    Run {root}/scripts/go.py, look at logo.png and https://example.com/other.txt.
+    Not /etc/passwd.txt, ../../../outside.txt or gone.md. Twice: rules.txt."""
+    files = {
+        "skills/s/SKILL.md": _skill("s") + says,
+        "skills/s/rules.txt": "word " * 10,
+        "skills/s/unnamed.txt": "word " * 10,
+        "docs/style.md": "word " * 10,
+        "docs/unnamed.md": "word " * 10,
+        "shared/api.json": "word " * 10,
+        "scripts/go.py": "word " * 10,
+        "skills/s/logo.png": "word",
+        "../outside.txt": "word",
+    }
+    plugin = _plugin(tmp_path / "p", **files)
+    tokens = check(plugin).tokens
+    assert tokens and tokens["ifOpened"] == 45
+    found = {p["path"] for p in tokens["largestIfOpened"]}
+    assert found == {"skills/s/rules.txt", "docs/style.md", "shared/api.json"}
+    assert check(plugin).findings == [], "one line, and nothing held against it"
+
+
+def test_a_skill_that_runs_apart_is_named(tmp_path: Path) -> None:
+    """L4: its text does not land in the session, and that is said."""
+    forked = _skill("s", 100).replace("name: s", "name: s\ncontext: fork")
+    files = {"skills/s/SKILL.md": forked, "agents/a.md": _skill("a", 10)}
+    tokens = check(_plugin(tmp_path / "p", **files)).tokens
+    assert tokens and tokens["runsApart"] == [{"path": "skills/s/SKILL.md", "tokens": 150}]
+    told = "run as a separate agent, with these tokens there: skills/s/SKILL.md (150)"
+    assert told in impact.details(tokens, "claude_code")
+
+
+def test_a_plugin_of_which_nothing_can_be_read_is_not_said_to_be_empty(tmp_path: Path) -> None:
+    plugin = _plugin(tmp_path / "p")
+    (plugin / "commands").mkdir()
+    (plugin / "commands" / "go.md").write_bytes(b"\xff\xfe not text")
+    tokens = check(plugin).tokens
+    assert tokens and tokens["atLeast"]
+    assert tokens["notCounted"] == ["commands/go.md: not text, or too much to read here"]
+    assert produce_statement(subject=plugin, subject_kind="plugin", target="claude_code", n=1)

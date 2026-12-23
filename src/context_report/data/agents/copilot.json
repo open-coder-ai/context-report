@@ -446,10 +446,10 @@
     "json_decides": false,
     "background": null,
     "percent_range": [
-      91,
-      104
+      90,
+      103
     ],
-    "percent_said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.91 to 1.04 times; you pick the model, and a Claude model takes about half as much again"
+    "percent_said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
   },
   "watch": [
     {

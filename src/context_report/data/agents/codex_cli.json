@@ -300,10 +300,10 @@
       "any_line": false
     },
     "percent_range": [
-      91,
-      104
+      90,
+      103
     ],
-    "percent_said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.91 to 1.04 times",
+    "percent_said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times",
     "reader": "codex"
   },
   "watch": [

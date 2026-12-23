@@ -351,12 +351,13 @@ opened (name, description, `when_to_use`). `conditions.surface` is `"always-on"`
 (e.g. the count varies with how many other skills are installed alongside it). `values.onInvoke` is
 the total of the skill and command bodies loaded only on use, never added to `measurement`, since no
 session loads them all. `values.separate` is the total of the prompts of a plugin's own agents, and of
-skills that run in an agent of their own, which fill a context of their own, and `values.ifOpened` that of other Markdown files in a skill's folder,
-which cost something only if the agent opens them. `values.perFile` gives the numbers per file;
+skills that run in an agent of their own, which fill a context of their own, and `values.ifOpened` that of other Markdown files in a skill's folder
+and of any text of the plugin the skill names, which cost something only if the agent opens them. `values.perFile` gives the numbers per file;
 `values.notCounted` names anything known to be missing, such as the tool descriptions of a plugin's MCP
 servers or the text its hooks print. Only folders the target is
 documented to load are counted. No `estimate`. `approx-regex-v3` counts each run
-of letters and digits as one and any other mark as one, then takes `conditions.percent` of that for each
+of up to 16 letters and digits as one, every further 3 of a longer run as one more, and any other mark as
+one, then takes `conditions.percent` of that for each
 text, rounded to the nearest token: 150 for `claude_code`, 100 for the others. A verifier that counts
 by another method cannot confirm the row, and says so. `values.skipped` lists files that are not text, or
 that go past 10 MB in all; the letters are fixed ranges, so the

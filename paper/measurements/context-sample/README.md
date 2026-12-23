@@ -6,11 +6,11 @@ separate agents, and one covers a whole development process.
 
 In Claude Code, in tokens:
 
-| Plugin, at its commit | In every session | From its hooks | When used, all parts | In separate agents | Files beside its skills |
+| Plugin, at its commit | In every session | From its hooks | When used, all parts | In separate agents | Files beside its skills, or named by them |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | [session-verdict](https://github.com/open-coder-ai/session-verdict/tree/e0f27b3cb13ad86595e978f93affe44a1228c9ff) | 0 | 0 of 1 hook | 4,622 | none | none |
 | [code-manifest](https://github.com/open-coder-ai/code-manifest/tree/26cae76682b5fb63161baf08437cd52c774adea2) | 279 | no hooks | 3,445 | 3,734 in 2 agents | none |
-| [engineering-loop](https://github.com/open-coder-ai/engineering-loop/tree/b2978b216842739c9118bb4ccfe7afc13d264615) | 2,668 | 0 of 3 hooks | 93,115 | 34,946 in 17 agents | 101,419 in 41 files |
+| [engineering-loop](https://github.com/open-coder-ai/engineering-loop/tree/b2978b216842739c9118bb4ccfe7afc13d264615) | 2,668 | 0 of 3 hooks | 93,222 | 34,960 in 17 agents | 106,981 in 46 files |
 
 ## What it shows
 
@@ -19,15 +19,15 @@ In Claude Code, in tokens:
 - **code-manifest** keeps more text out of the session than it puts in: over half is for two agents with a context of
   their own. Version 0.4.0 of this tool added the two together.
 - **engineering-loop** has eight skills over Claude Code's documented limit: when it shortens a long session, it promises
-  to keep the first 5,000 tokens of a skill. The longest, `rules`, is about 13,300. Its authors report that in a real
+  to keep the first 5,000 tokens of a skill. The longest, `rules`, is about 13,400. Its authors report that in a real
   session on Windows, with Claude Code 2.1.355, all eight came back complete. So the end is not always lost, but nobody
-  should count on it. One file beside `rules`, `gate-layers.md`, is about 55,400 tokens if an agent opens it.
+  should count on it. One file beside `rules`, `gate-layers.md`, is about 55,600 tokens if an agent opens it.
 
 ## How good the numbers are
 
-**Against a real session.** In one long Claude Code session, the input of the model grew after each tool result by 1.51
-times this tool's count of words and marks: 91 results of 6,000 characters or more, 8 in 10 between 1.38 and 1.69. That
-is where the factor for Claude comes from. It was one session and one model; an older model may take fewer tokens.
+**Against a real session.** In one long Claude Code session, the input of the model grew after each tool result by 1.49
+times this tool's count of words and marks: 114 results of 6,000 characters or more, 8 in 10 between 1.37 and 1.66. That
+is where the factor of 1.5 for Claude comes from. It was one session and one model; an older model may take fewer tokens.
 
 **Against Claude Code's own estimate**, `claude plugin details` of version 2.1.357, for the same commits:
 
@@ -36,7 +36,7 @@ is where the factor for Claude comes from. It was one session and one model; an 
 | session-verdict, in every session | 0 | 88 |
 | code-manifest, in every session | 279 | 271 |
 | engineering-loop, in every session | 2,668 | 2,780 |
-| engineering-loop, its skill `rules` when used | 13,346 | 12,200 |
+| engineering-loop, its skill `rules` when used | 13,359 | 12,200 |
 
 The first line differs because Claude Code's documentation says that a skill with `disable-model-invocation` is not in
 the context, and its command counts it all the same.
