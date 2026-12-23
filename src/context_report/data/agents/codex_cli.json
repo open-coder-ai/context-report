@@ -176,7 +176,6 @@
   },
   "context": {
     "percent": 100,
-    "percent_basis": "OpenAI's public tokenizer o200k_base took 0.97 times this count on 188 skill files, 2026-12-23",
     "moments": {
       "session": [
         "SessionStart"
@@ -186,7 +185,8 @@
       ],
       "tool": [
         "PreToolUse",
-        "PostToolUse"
+        "PostToolUse",
+        "PermissionRequest"
       ],
       "agent": [
         "SubagentStart",
@@ -210,9 +210,7 @@
           "UserPromptSubmit",
           "PreToolUse",
           "PostToolUse"
-        ],
-        "limit": "own",
-        "in_background": true
+        ]
       },
       {
         "path": [
@@ -229,32 +227,36 @@
             "decision"
           ],
           "block"
-        ],
-        "limit": "default"
+        ]
       },
       {
         "path": [
           "hookSpecificOutput",
-          "permissionDecisionReason"
+          "decision",
+          "message"
         ],
         "events": [
-          "PreToolUse"
+          "PermissionRequest"
         ],
         "only_if": [
           [
             "hookSpecificOutput",
-            "permissionDecision"
+            "decision",
+            "behavior"
           ],
           "deny"
-        ],
-        "limit": "default"
+        ]
       }
     ],
-    "names_event": null,
+    "names_event": [
+      "hookSpecificOutput",
+      "hookEventName"
+    ],
     "limit": {
-      "unit": "tokens",
+      "unit": "bytes",
       "most": 2500,
-      "kept": 2500,
+      "per_token": 4,
+      "kept": null,
       "setting": "additionalContextLimit"
     },
     "startup": "startup",
@@ -275,7 +277,7 @@
     },
     "skill_kept": null,
     "told_when_lost": true,
-    "source": "https://learn.chatgpt.com/docs/hooks",
+    "source": "https://learn.chatgpt.com/docs/hooks, https://github.com/openai/codex (codex-rs/hooks, read at 46819280253eb9f1eb4a2d4ea19b50cccaa055a9)",
     "continues": [
       "Stop",
       "SubagentStop"
@@ -283,6 +285,7 @@
     "exit_2": {
       "stderr": [
         "PreToolUse",
+        "PermissionRequest",
         "PostToolUse",
         "Stop",
         "SubagentStop"
@@ -295,7 +298,13 @@
         "async"
       ],
       "any_line": false
-    }
+    },
+    "percent_range": [
+      91,
+      104
+    ],
+    "percent_said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.91 to 1.04 times",
+    "reader": "codex"
   },
   "watch": [
     {

@@ -5,10 +5,11 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from context_report.produce.added import SESSION, WHEN, can_add, moment, unmeasured
+from context_report.produce.added import SESSION, WHEN, can_add, moment, unmeasured, unstarted
+from context_report.produce.cost import METHOD, percent
 from context_report.produce.discover import Hook
 from context_report.produce.layout import facts
-from context_report.produce.parts import MCP_TOOLS
+from context_report.produce.parts import MCP_TOOLS, named
 from context_report.rows import Row
 
 _NAMED = 3  #: how many of the largest parts are named
@@ -22,23 +23,28 @@ def _largest(per_file: Mapping[str, Mapping[str, int]], key: str) -> list[dict[s
     return [{"path": name, "tokens": n} for n, name in sizes if n]
 
 
-def summary(
+def summary(  # noqa: PLR0913 -- what each part of it is taken from
     row: Row,
     target: str,
     left_out: list[str],
     *,
     hooks: Iterable[Hook] = (),
+    others: Iterable[Hook] = (),
     added: Mapping[str, int] | None = None,
 ) -> dict[str, Any] | None:
     """`tokens` of a check; None when the artifact holds nothing that could reach the context.
 
     `left_out` is what the count of the files is known to miss. `added` is what each hook that ran
-    put in the context, by hook id; None when none was run.
+    put in the context, by hook id; None when none was run. `others` are hooks that are no command.
     """
     ran, added = added is not None, added or {}
-    able = [h for h in hooks if can_add(target, h.event)]
+    able = [h for h in hooks if can_add(target, h)]
     unheard = [h for h in able if h.hook_id not in added]
-    left_out = [*left_out, *unmeasured(target, unheard, ran=ran)]
+    never = [h for h in others if can_add(target, h)]
+    skipped = (row.values or {}).get("skipped", [])
+    if skipped:
+        left_out = [*left_out, f"{named(skipped)}: not text, or too much to read here"]
+    left_out = [*left_out, *unmeasured(target, unheard, ran=ran), *unstarted(target, never)]
     counted = [h for h in able if h.hook_id in added]
     if not (row.measurement or left_out or counted):
         return None
@@ -62,9 +68,30 @@ def summary(
         "largestIfOpened": more[:_NAMED],
         "keptOfASkill": kept,
         "longerThanKept": [p for p in used if kept and p["tokens"] > kept * _MARGIN],
-        "atLeast": MCP_TOOLS in left_out or any(moment(target, h) == SESSION for h in unheard),
+        "atLeast": MCP_TOOLS in left_out
+        or bool(skipped)
+        or any(moment(target, h) == SESSION for h in [*unheard, *never]),
+        "estimate": method(target),
         "notCounted": left_out,
     }
+
+
+def method(target: str) -> dict[str, Any]:
+    """How the numbers for this agent are made, and how far off they may be."""
+    rules = facts("context").get(target, {})
+    return {
+        "method": METHOD,
+        "percent": percent(target),
+        "range": rules.get("percent_range"),
+        "said": rules.get("percent_said", "never compared with a model of this agent"),
+    }
+
+
+def how(target: str) -> str:
+    """The same in a sentence, for a reader who sees `about N tokens`."""
+    known = method(target)
+    times = f"{known['percent'] / 100:g}"
+    return f"Tokens for {target} are estimates: words and marks times {times}, {known['said']}."
 
 
 def in_every_session(tokens: Mapping[str, Any]) -> int:

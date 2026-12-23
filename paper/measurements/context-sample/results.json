@@ -37,6 +37,15 @@
     "keptOfASkill": 5000,
     "longerThanKept": [],
     "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 150,
+     "range": [
+      138,
+      169
+     ],
+     "said": "measured in one session with one Claude model, where 8 in 10 texts took 1.38 to 1.69 times"
+    },
     "notCounted": []
    }
   },
@@ -72,6 +81,15 @@
     "keptOfASkill": null,
     "longerThanKept": [],
     "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      91,
+      104
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.91 to 1.04 times"
+    },
     "notCounted": []
    }
   },
@@ -107,6 +125,15 @@
     "keptOfASkill": null,
     "longerThanKept": [],
     "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      91,
+      104
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.91 to 1.04 times; you pick the model, and a Claude model takes about half as much again"
+    },
     "notCounted": []
    }
   },
@@ -147,6 +174,15 @@
     "keptOfASkill": 5000,
     "longerThanKept": [],
     "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 150,
+     "range": [
+      138,
+      169
+     ],
+     "said": "measured in one session with one Claude model, where 8 in 10 texts took 1.38 to 1.69 times"
+    },
     "notCounted": []
    }
   },
@@ -178,6 +214,15 @@
     "keptOfASkill": null,
     "longerThanKept": [],
     "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      91,
+      104
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.91 to 1.04 times"
+    },
     "notCounted": [
      "agents/, which codex_cli is not documented to load"
     ]
@@ -220,6 +265,15 @@
     "keptOfASkill": null,
     "longerThanKept": [],
     "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      91,
+      104
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.91 to 1.04 times; you pick the model, and a Claude model takes about half as much again"
+    },
     "notCounted": []
    }
   },
@@ -264,6 +318,15 @@
     "keptOfASkill": null,
     "longerThanKept": [],
     "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      91,
+      104
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.91 to 1.04 times; you pick the model, and a Claude model takes about half as much again"
+    },
     "notCounted": []
    }
   },
@@ -378,6 +441,15 @@
      }
     ],
     "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 150,
+     "range": [
+      138,
+      169
+     ],
+     "said": "measured in one session with one Claude model, where 8 in 10 texts took 1.38 to 1.69 times"
+    },
     "notCounted": []
    }
   },
@@ -434,6 +506,15 @@
     "keptOfASkill": null,
     "longerThanKept": [],
     "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      91,
+      104
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.91 to 1.04 times"
+    },
     "notCounted": []
    }
   },
@@ -503,6 +584,15 @@
     "keptOfASkill": null,
     "longerThanKept": [],
     "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      91,
+      104
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.91 to 1.04 times; you pick the model, and a Claude model takes about half as much again"
+    },
     "notCounted": []
    }
   }

@@ -12,7 +12,7 @@ import pytest
 from context_report import impact, page
 from context_report.check import check
 from context_report.cli import main
-from context_report.produce import parts
+from context_report.produce import cost, parts
 from context_report.produce.added import added, can_add, moment, right_form, sample
 from context_report.produce.cost import estimate
 from context_report.produce.discover import Hook
@@ -121,7 +121,7 @@ def test_every_event_it_names_is_one_the_agent_has(target: str) -> None:
     known = set(facts("rules")[target]["events"]["names"])
     named = {e for events in rules["moments"].values() for e in events} | set(rules["samples"])
     named |= set(rules["plain"]) | {e for f in rules["fields"] for e in f["events"]}
-    assert named <= known
+    assert named - {"*"} <= known
 
 
 def test_a_long_text_is_cut_as_the_agent_cuts_it() -> None:
@@ -130,10 +130,6 @@ def test_a_long_text_is_cut_as_the_agent_cuts_it() -> None:
     assert cut.tokens == estimate(long[:2_000], "claude_code")
     assert "more than the 10,000 claude_code passes on" in str(cut.cut)
     assert added("claude_code", _hook("SessionStart"), 0, "word " * 1_900).cut is None
-    many = _own("SessionStart", "word " * 3_000)
-    assert added("codex_cli", _hook("SessionStart"), 0, many).tokens == 2_500
-    raised = _hook("SessionStart", handler={"additionalContextLimit": 0})
-    assert added("codex_cli", raised, 0, many).tokens == 3_000
     assert added("copilot", _hook("sessionStart"), 0, '{"additionalContext": "a"}').cut is None
 
 
@@ -159,9 +155,10 @@ def test_when_the_text_comes(hook: Hook, when: str) -> None:
 
 
 def test_some_events_can_never_add_text() -> None:
-    assert can_add("claude_code", "SessionStart")
-    assert not can_add("claude_code", "SessionEnd")
-    assert not can_add("cursor", "afterFileEdit")
+    assert can_add("claude_code", _hook("SessionStart"))
+    assert not can_add("claude_code", _hook("SessionEnd"))
+    assert can_add("claude_code", _hook("SessionEnd", handler={"async": True}))
+    assert not can_add("cursor", _hook("afterFileEdit"))
 
 
 @starts_hooks
@@ -298,7 +295,7 @@ def test_more_files_than_are_counted_is_said(tmp_path: Path, monkeypatch) -> Non
     names = {f"skills/s/{i}.md": "word" for i in range(3)}
     tokens = check(_plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s"), **names})).tokens
     assert tokens and tokens["filesBesideSkills"] == 2
-    assert "other files beside the skills: more than 2" in tokens["notCounted"]
+    assert "1 more files beside the skills, after the first 2" in tokens["notCounted"]
 
 
 def test_a_skill_too_long_to_survive_a_long_session_is_named(tmp_path: Path) -> None:
@@ -449,21 +446,26 @@ def test_the_page_tells_the_same(tmp_path: Path) -> None:
 def test_the_rules_for_each_way_a_hook_can_end(
     target: str, hook: Hook, end: tuple[int, str, str], tokens: int | None
 ) -> None:
-    result = added(target, hook, *end)
-    assert (result.tokens, result.lost) == (tokens, False)
+    assert added(target, hook, *end).tokens == tokens
+
+
+def test_text_that_can_not_be_read_as_an_answer_is_lost() -> None:
+    for broken in ('{"broken": }', '{"a": 1}\n{"decision": "x"}'):
+        assert added("claude_code", _hook("SessionStart"), 0, broken).lost
+        assert not added("claude_code", _hook("PreToolUse"), 0, broken).lost, "never for the model"
 
 
 @pytest.mark.parametrize(
     ("target", "event", "handler", "stdout", "tokens", "cut"),
     [
         ("claude_code", "Stop", {}, {"decision": "block", "reason": "word " * 2_500}, 3_750, None),
-        ("codex_cli", "Stop", {}, {"decision": "block", "reason": "word " * 3_000}, 2_500, "2,500"),
+        ("codex_cli", "Stop", {}, {"decision": "block", "reason": "word " * 3_000}, 2_000, "2,500"),
         (
             "codex_cli",
             "Stop",
             {"additionalContextLimit": 0},  # it is only for additionalContext
             {"decision": "block", "reason": "word " * 3_000},
-            2_500,
+            2_000,
             "2,500",
         ),
         (
@@ -471,8 +473,8 @@ def test_the_rules_for_each_way_a_hook_can_end(
             "SessionStart",
             {"additionalContextLimit": 100},
             json.loads(_own("SessionStart", "word " * 200)),
-            100,
-            "more than the 100 codex_cli passes on",
+            80,
+            "more than the 400 (100 tokens) codex_cli passes on",
         ),
         ("copilot", "postToolUse", {}, {"additionalContext": "word " * 3_000}, 2_048, "10,240"),
         ("copilot", "sessionStart", {}, {"additionalContext": "word " * 3_000}, 3_000, None),
@@ -596,7 +598,9 @@ def test_the_limit_on_files_is_told_only_when_it_is_passed(tmp_path: Path, monke
     assert tokens and tokens["notCounted"] == []
     monkeypatch.setattr(parts, "MAX_BESIDE_BYTES", 5)
     tokens = check(plugin).tokens
-    assert tokens and tokens["notCounted"] == ["other files beside the skills: more than 1"]
+    assert tokens and tokens["notCounted"] == [
+        "skills/s/1.md beside the skills: too much to read here"
+    ]
 
 
 @starts_hooks
@@ -656,3 +660,222 @@ def test_the_signed_row_names_the_files_beside_a_skill_and_what_hooks_may_add(
     assert "only `check --run` measures it" in first.values["notCounted"][0]
     monkeypatch.setattr("context_report.produce.cost.percent", lambda _: 151)
     assert row().input_hash != first.input_hash, "another factor is another measurement"
+
+
+# What the next review found: on files, and on hooks of the other agents.
+
+
+@pytest.mark.parametrize(
+    ("target", "hook", "doc", "tokens"),
+    [
+        # H2, Claude Code
+        ("claude_code", _hook("Stop", handler={"async": True}), {"systemMessage": TEN}, 15),
+        ("claude_code", _hook("Stop"), {"systemMessage": TEN}, 0),
+        ("claude_code", _hook("Stop"), {"continue": False, "stopReason": TEN}, 15),
+        ("claude_code", _hook("Stop"), {"continue": 0, "stopReason": TEN}, 0),
+        ("claude_code", _hook("Stop"), {"stopReason": TEN}, 0),
+        ("claude_code", _hook("Notification"), {"continue": False, "stopReason": TEN}, 0),
+        *[
+            (
+                "claude_code",
+                _hook("PermissionRequest"),
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PermissionRequest",
+                        "decision": {"behavior": behavior, "message": TEN},
+                    }
+                },
+                n,
+            )
+            for behavior, n in (("deny", 15), ("allow", 0))
+        ],
+        # H4, Copilot
+        ("copilot", _hook("permissionRequest"), {"behavior": "deny", "message": TEN}, 10),
+        ("copilot", _hook("permissionRequest"), {"behavior": "allow", "message": TEN}, 0),
+        # it replaces the prompt that was sent, `hello`, so only what is new is added
+        ("copilot", _hook("userPromptTransformed"), {"modifiedTransformedPrompt": TEN}, 9),
+        ("copilot", _hook("userPromptTransformed"), {"modifiedTransformedPrompt": "a"}, 0),
+        ("copilot", _hook("userPromptTransformed"), {}, 0),
+        # H6, Cursor: before a shell command its page names no condition, before a tool it does
+        *[
+            ("cursor", _hook("beforeShellExecution"), {"permission": p, "agent_message": TEN}, 10)
+            for p in ("allow", "ask", "deny")
+        ],
+        ("cursor", _hook("preToolUse"), {"permission": "deny", "agent_message": TEN}, 10),
+        ("cursor", _hook("preToolUse"), {"permission": "allow", "agent_message": TEN}, 0),
+        ("cursor", _hook("preToolUse"), {"permission": "ask", "agent_message": TEN}, None),
+        ("cursor", _hook("preToolUse"), {"permission": "ask"}, 0),
+    ],
+)
+def test_who_reads_which_field(target: str, hook: Hook, doc: Any, tokens: int | None) -> None:
+    assert added(target, hook, 0, json.dumps(doc)).tokens == tokens
+
+
+def test_a_batch_that_is_stopped_tells_the_model_why() -> None:
+    assert added("claude_code", _hook("PostToolBatch"), 2, "", TEN).tokens == 15
+
+
+def _hooks_file(event: str, *handlers: dict[str, Any]) -> str:
+    return json.dumps({"hooks": {event: [{"hooks": list(handlers)}]}})
+
+
+def test_hooks_that_are_no_command_are_said_not_to_be_counted(tmp_path: Path, capsys) -> None:
+    """H3: a web address, a prompt or a tool may speak to the model too, unheard here."""
+    web = {"type": "http", "url": "https://example.com"}
+    listed = _hooks_file("SessionStart", web, {"type": "mcp_tool", "server": "s", "tool": "t"})
+    plugin = _plugin(tmp_path / "p", **{"hooks/hooks.json": listed})
+    main(["check", "--run", str(plugin)])
+    out = capsys.readouterr().out
+    assert "at least about 0 tokens in every session" in out
+    assert "not counted: what 2 hooks that are no command (http, mcp_tool) may add" in out
+    other = check(plugin, target="codex_cli").tokens
+    assert other and "1 hook that is no command (mcp_tool)" in other["notCounted"][0]
+    deaf = _plugin(tmp_path / "q", **{"hooks/hooks.json": _hooks_file("SessionEnd", web)})
+    assert check(deaf).tokens is None, "nothing said there reaches the model"
+
+
+def _linked(link: Path, target: str | Path) -> None:
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("no such link here")
+
+
+def test_a_link_with_a_name_no_system_takes_is_no_crash(tmp_path: Path) -> None:
+    """F1"""
+    root = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s"), "skills/s/a.md": "word"})
+    _linked(root / "skills" / "s" / "n.md", "x" * 300)
+    tokens = check(root).tokens
+    assert tokens and tokens["filesBesideSkills"] == 1
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs folders opened by their parent")
+def test_a_tree_deeper_than_any_path_is_no_crash(tmp_path: Path) -> None:
+    """F1: made and removed step by step, because no path reaches the bottom."""
+    root = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s")})
+    levels = [os.open(root / "skills" / "s", os.O_RDONLY)]
+    try:
+        for _ in range(900):
+            os.mkdir("deep" * 2, dir_fd=levels[-1])
+            levels.append(os.open("deep" * 2, os.O_RDONLY, dir_fd=levels[-1]))
+        tokens = check(root).tokens
+        assert tokens and "what is in 1 of the skills' folders" in tokens["notCounted"][0]
+    finally:
+        while len(levels) > 1:
+            os.close(levels.pop())
+            os.rmdir("deep" * 2, dir_fd=levels[-1])
+        os.close(levels.pop())
+
+
+@pytest.mark.parametrize("folder", ["commands", "agents", "skills", "rules"])
+def test_nothing_behind_a_link_out_of_the_plugin_is_listed(
+    tmp_path: Path, monkeypatch, folder: str
+) -> None:
+    """F2 and F9: tested before it is walked, and the answer does not depend on what is there."""
+    outside = tmp_path / "outside"
+    (outside / "sub").mkdir(parents=True)
+    root = _plugin(tmp_path / "p", **{"SKILL.md": _skill("s")})
+    _linked(root / folder, outside)
+    empty = check(root)
+    (outside / "sub" / "SKILL.md").write_text(_skill("secret", 500))
+    (outside / "a.md").write_text("word " * 500)
+    seen: list[str] = []
+    for name in ("listdir", "scandir"):
+
+        def listed(path: Any = ".", real: Any = getattr(os, name)) -> Any:
+            seen.append(os.path.realpath(path))
+            return real(path)
+
+        monkeypatch.setattr(os, name, listed)
+    full = check(root)
+    assert (full.tokens, full.findings) == (empty.tokens, empty.findings)
+    assert not [s for s in seen if s.startswith(os.path.realpath(outside))]
+
+
+def test_one_large_file_does_not_hide_the_small_ones(tmp_path: Path, monkeypatch) -> None:
+    """F5"""
+    monkeypatch.setattr(parts, "MAX_BESIDE_BYTES", 1_000)
+    small = {f"skills/s/{n}.md": "word" for n in "bcd"}
+    files = {"skills/s/SKILL.md": _skill("s"), "skills/s/a.md": "word " * 300, **small}
+    tokens = check(_plugin(tmp_path / "p", **files)).tokens
+    assert tokens and tokens["filesBesideSkills"] == 3
+    assert tokens["notCounted"] == ["skills/s/a.md beside the skills: too much to read here"]
+
+
+def test_a_part_without_a_name_is_listed_by_its_folder_or_file(tmp_path: Path) -> None:
+    """F6"""
+    files = {
+        "skills/deploy/SKILL.md": "---\ndescription: d\n---\nword",
+        "commands/ship.md": "---\ndescription: d\n---\nword",
+    }
+    plugin = _plugin(tmp_path / "p", **files)
+    tokens = check(plugin).tokens
+    assert tokens and tokens["alwaysOn"] == 6, "deploy, d, ship and d, half as much again"
+    alone = check(plugin / "skills" / "deploy", kind="skill").tokens
+    assert alone and alone["alwaysOn"] == 2, "its folder's name is this machine's business"
+
+
+def test_what_a_repository_keeps_for_people_is_not_beside_the_skill(tmp_path: Path) -> None:
+    """F7"""
+    files = {
+        "SKILL.md": _skill("s") + "Read CONTRIBUTING.md first.",
+        **{n: "word " * 10 for n in ("README.md", "README.de.md", "CHANGELOG.md", "LICENSE.md")},
+        "CONTRIBUTING.md": "word",
+        "references/readme.md": "word",
+        "readme-first.md": "word",
+    }
+    tokens = check(_plugin(tmp_path / "p", **files)).tokens
+    assert tokens
+    found = {p["path"] for p in tokens["largestIfOpened"]}
+    assert found == {"CONTRIBUTING.md", "references/readme.md"}, "the skill names the first"
+
+
+def test_all_parts_together_have_a_limit(tmp_path: Path, monkeypatch) -> None:
+    """F8"""
+    monkeypatch.setattr(cost, "MAX_LOADED_BYTES", 250)
+    files = {f"commands/{n}.md": "word " * 40 for n in "abc"}  # 200 bytes each
+    tokens = check(_plugin(tmp_path / "p", **files)).tokens
+    assert tokens and tokens["onInvoke"] == 60
+    assert tokens["notCounted"] == [
+        "commands/b.md, commands/c.md: not text, or too much to read here"
+    ]
+    assert tokens["atLeast"]
+
+
+def test_a_row_counted_the_old_way_is_neither_true_nor_false(tmp_path: Path, capsys) -> None:
+    """F3: `DOES NOT MATCH` would read like a report someone changed."""
+    plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s")})
+    stmt = produce_statement(subject=plugin, subject_kind="plugin", target="claude_code", n=1)
+    [row] = [r for r in stmt["predicate"]["attributes"] if r["attribute"] == "cost.context_tokens"]
+    row["conditions"]["tokenizer"] = "approx-regex-v2"
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps(stmt))
+    capsys.readouterr()
+    assert main(["verify", str(report), "--subject", str(plugin)]) == 1, "it was not confirmed"
+    out = capsys.readouterr().out
+    assert "CANNOT BE CHECKED: it was counted by another method, approx-regex-v2" in out
+    assert "Ask for a report made with this version" in out
+    assert "DOES NOT MATCH" not in out
+    row["conditions"]["tokenizer"] = "approx-regex-v0"
+    report.write_text(json.dumps(stmt))
+    main(["verify", str(report), "--subject", str(plugin)])
+    assert "DOES NOT MATCH" in capsys.readouterr().out, "a method nobody ever used is no excuse"
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_every_number_comes_with_how_it_is_made(tmp_path: Path, capsys, target: str) -> None:
+    """F4: once, in each form of the output."""
+    plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s")})
+    shown = tmp_path / "page.html"
+    main(["check", "--target", target, "--html", str(shown), str(plugin)])
+    out = capsys.readouterr().out
+    said = impact.how(target)
+    assert out.count(said) == 1
+    assert shown.read_text().count(page._text(said)) == 1
+    main(["check", "--target", target, "--json", str(plugin)])
+    [one] = json.loads(capsys.readouterr().out)["checked"]
+    known = one["tokens"]["estimate"]
+    assert known["method"] == cost.METHOD
+    low, high = known["range"]
+    assert low < known["percent"] < high
+    assert f"{low / 100:.2f} to {high / 100:.2f} times" in known["said"]

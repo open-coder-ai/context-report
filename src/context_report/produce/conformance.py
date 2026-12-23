@@ -109,7 +109,9 @@ def _manifest_findings(root: Path, bundle: Bundle, target: str, *, listed: bool)
                 f"move it to {d}/ at the top of the plugin",
             )
             for d in _PLUGIN_FOLDERS
-            if (root / folder / d).is_dir() and holds_something(root / folder / d)
+            if (own := inside(root, folder / d)) is not None
+            and own.is_dir()
+            and holds_something(own)
         )
     return out
 

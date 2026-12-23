@@ -199,10 +199,11 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
     target = target or (targets_of(path)[0] if kind == "plugin" else DEFAULT_TARGET)
     found = structure_findings(path, kind, target, listed=listed)
     hooks: dict[str, dict[str, str]] = {}
-    manifest, declared, put = None, [], {}
+    manifest, declared, others, put = None, [], [], {}
     if kind == "plugin":
         bundle = discover.read_bundle(path, target)
         manifest, declared = bundle.manifest, discover.hooks_in(bundle)
+        others = discover.not_commands(bundle, target)
         hooks, hook_findings, put = _check_hooks(declared, path, target, run=run, env=env or {})
         found.extend(hook_findings)
     for h in discover.lone_hooks(path, kind, target):
@@ -214,7 +215,9 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
         found.append(problem(path.name, "can't be read as UTF-8 text", "save it as UTF-8"))
     alive = [h for h in declared if hooks[h.hook_id]["status"] != static.BROKEN]
     left_out = [*uncounted(path, kind, target, manifest), *more.left_out]
-    tokens = impact.summary(row, target, left_out, hooks=alive, added=put if run else None)
+    tokens = impact.summary(
+        row, target, left_out, hooks=alive, others=others, added=put if run else None
+    )
     found.sort(key=lambda f: f.severity != PROBLEM)  # problems first, otherwise in file order
     folder = str(path if path.is_dir() else path.parent)
     return Checked(path.resolve().name, kind, target, found, hooks, tokens, folder)
@@ -355,6 +358,9 @@ def _text(checked: list[Checked], listing: list[Finding], *, ran: bool) -> str:
         f"{f.severity.upper()} {f.path}: {printable(f.message)}\n  fix: {f.fix}\n" for f in listing
     ]
     parts.extend(_render(c, ran=ran) for c in checked)
+    counted = dict.fromkeys(c.target for c in checked if c.tokens)
+    if counted:
+        parts.append("".join(f"{impact.how(t)}\n" for t in counted))
     age = rules_age()
     if age > OLD_RULES_DAYS:
         parts.append(

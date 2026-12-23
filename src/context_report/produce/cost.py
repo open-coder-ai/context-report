@@ -33,6 +33,8 @@ from context_report.rows import (
 _WORD = "0-9A-Za-z_\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u1fff"
 TOKEN_RE = re.compile(rf"[{_WORD}]+|[^{_WORD}\s]")
 METHOD = "approx-regex-v3"
+#: All that a plugin's parts may hold together: more than any context, and quick to count.
+MAX_LOADED_BYTES = 10_000_000
 #: The keys under which a part's body is counted: loaded when it is used, in an agent of its own,
 #: or only if the agent opens the file.
 _ON_USE, _APART, _IF_OPENED = "onInvoke", "separate", "ifOpened"
@@ -173,17 +175,20 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
     # A file reached under two names is one file.
     found = {_subject_relative(p.path, root): (p.kind, p.path) for p in parts}
     named = [(name, kind, path) for name, (kind, path) in sorted(found.items())]
+    room = MAX_LOADED_BYTES
     for name, kind, path in named:
         try:
-            if too_large(path):
+            size = path.stat().st_size
+            if too_large(path) or (kind != REFERENCE and size > room):
                 skipped.append(name)
                 continue
+            room -= size * (kind != REFERENCE)  # those have a limit of their own, in `beside`
             data = path.read_bytes()
             text = data.decode("utf-8")
         except (OSError, UnicodeDecodeError):
             skipped.append(name)
             continue
-        always, on_invoke = split_text(kind, text, target)
+        always, on_invoke = split_text(kind, text, target, name)
         used = _APART if runs_apart(kind, text, target) else _ON_USE
         used = _IF_OPENED if kind == REFERENCE else used
         per_file[name] = {"alwaysOn": estimate(always, target), used: estimate(on_invoke, target)}

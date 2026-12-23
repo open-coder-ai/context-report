@@ -296,7 +296,6 @@
   },
   "context": {
     "percent": 100,
-    "percent_basis": "as for codex_cli; the user picks the model, and with Claude it is more, as for claude_code",
     "moments": {
       "session": [
         "SessionStart",
@@ -304,13 +303,16 @@
       ],
       "prompt": [
         "UserPromptSubmit",
-        "userPromptSubmitted"
+        "userPromptSubmitted",
+        "userPromptTransformed"
       ],
       "tool": [
         "PostToolUse",
         "postToolUse",
         "PostToolUseFailure",
-        "postToolUseFailure"
+        "postToolUseFailure",
+        "PermissionRequest",
+        "permissionRequest"
       ],
       "agent": [
         "SubagentStart",
@@ -376,6 +378,30 @@
           ],
           "deny"
         ]
+      },
+      {
+        "path": [
+          "message"
+        ],
+        "events": [
+          "PermissionRequest",
+          "permissionRequest"
+        ],
+        "only_if": [
+          [
+            "behavior"
+          ],
+          "deny"
+        ]
+      },
+      {
+        "path": [
+          "modifiedTransformedPrompt"
+        ],
+        "events": [
+          "userPromptTransformed"
+        ],
+        "instead_of": "transformedPrompt"
       }
     ],
     "names_event": null,
@@ -398,6 +424,10 @@
       },
       "userPromptSubmitted": {
         "prompt": "hello"
+      },
+      "userPromptTransformed": {
+        "prompt": "hello",
+        "transformedPrompt": "hello"
       }
     },
     "skill_kept": null,
@@ -414,7 +444,12 @@
       "known": false
     },
     "json_decides": false,
-    "background": null
+    "background": null,
+    "percent_range": [
+      91,
+      104
+    ],
+    "percent_said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.91 to 1.04 times; you pick the model, and a Claude model takes about half as much again"
   },
   "watch": [
     {

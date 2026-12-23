@@ -364,7 +364,6 @@
   },
   "context": {
     "percent": 150,
-    "percent_basis": "measured 2026-12-23 with the Claude model then current: 91 tool results of 6,000 characters or more in one session took 1.51 times this count, 8 in 10 between 1.38 and 1.69; older models may take fewer",
     "moments": {
       "session": [
         "SessionStart"
@@ -377,7 +376,8 @@
         "PreToolUse",
         "PostToolUse",
         "PostToolUseFailure",
-        "PostToolBatch"
+        "PostToolBatch",
+        "PermissionRequest"
       ],
       "agent": [
         "SubagentStart",
@@ -455,6 +455,55 @@
           ],
           "deny"
         ]
+      },
+      {
+        "path": [
+          "hookSpecificOutput",
+          "decision",
+          "message"
+        ],
+        "events": [
+          "PermissionRequest"
+        ],
+        "only_if": [
+          [
+            "hookSpecificOutput",
+            "decision",
+            "behavior"
+          ],
+          "deny"
+        ]
+      },
+      {
+        "path": [
+          "stopReason"
+        ],
+        "events": [
+          "SessionStart",
+          "UserPromptSubmit",
+          "PreToolUse",
+          "PostToolUse",
+          "PostToolUseFailure",
+          "PostToolBatch",
+          "Stop",
+          "SubagentStop"
+        ],
+        "only_if": [
+          [
+            "continue"
+          ],
+          false
+        ]
+      },
+      {
+        "path": [
+          "systemMessage"
+        ],
+        "events": [
+          "*"
+        ],
+        "limit": "default",
+        "only_in_background": true
       }
     ],
     "names_event": [
@@ -504,7 +553,8 @@
         "SubagentStop",
         "TaskCreated",
         "TaskCompleted",
-        "TeammateIdle"
+        "TeammateIdle",
+        "PostToolBatch"
       ],
       "known": true
     },
@@ -515,7 +565,12 @@
         "asyncRewake"
       ],
       "any_line": true
-    }
+    },
+    "percent_range": [
+      138,
+      169
+    ],
+    "percent_said": "measured in one session with one Claude model, where 8 in 10 texts took 1.38 to 1.69 times"
   },
   "watch": [
     {

@@ -37,6 +37,8 @@ my-plugin: plugin for claude_code
            not counted: what 1 hook may add: running it here could not tell
   Hooks    4 found: 1 ran, 1 failed, 2 broken
   Result   2 problems, 1 warning
+
+Tokens for claude_code are estimates: words and marks times 1.5, measured in one session with one Claude model, where 8 in 10 texts took 1.38 to 1.69 times.
 ```
 
 **`--run` runs the plugin's own code, with your permissions.** It works in a copy, so the plugin stays as it
@@ -64,8 +66,9 @@ Point it at a plugin, a skill, an instruction file, or a marketplace repository 
 | In a separate agent | The agent's own instructions, and a Claude Code skill with `context: fork`. They fill a context of their own, never your session's. |
 | After a long session is shortened | For Claude Code: the skills over its documented limit, of which only the first part is sure to stay. |
 
-The numbers are estimates. For Claude they were compared with what a real session took, for Codex with OpenAI's public
-tokenizer. In Copilot and Cursor you choose the model: with a Claude model, count half as much again.
+The numbers are estimates, and each output says how they are made. For Claude they were compared with what one real
+session took, where 8 in 10 texts were between 8% under and 13% over; for Codex with OpenAI's public tokenizer. In
+Copilot and Cursor you choose the model: with a Claude model, count half as much again.
 [What three real plugins cost](paper/measurements/context-sample/README.md) shows it on plugins of our own.
 
 ### Ask your agent to do it
@@ -158,6 +161,7 @@ the output says so when these rules are more than 90 days old.
   A failed hook is therefore a warning, not a problem. For the same reason a hook may give the model more text in real
   work, such as the reason why it refuses a call.
 - What comes into the context through the tools a skill makes the agent use: files it reads, output of commands.
+- What a hook says that is no command, such as a web address or a prompt. The output names it as not counted.
 - Whether a hook it cannot follow works. It is listed as "can't tell", never counted as working.
 - Whether a hook starts on Windows. It notices a script that a command written for Windows names and that is
   missing, not whether a command meant for a Unix shell works there.

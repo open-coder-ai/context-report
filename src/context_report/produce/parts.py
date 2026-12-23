@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,6 +36,8 @@ MCP_TOOLS = "MCP tool descriptions, which only the running server can list"
 #: The most files beside a plugin's skills that are counted, and how much they may hold together.
 MAX_BESIDE = 2_000
 MAX_BESIDE_BYTES = 10_000_000
+_DEEPEST = 30  #: how many folders below a skill's own are looked into
+_SHOWN = 200
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,8 @@ def _inside(root: Path, declared: Any) -> list[Path]:
 
 def _markdown(root: Path, folder: Path, kind: str) -> list[Path]:
     """The kind's files in `folder`; a link that leaves the plugin is not one of its files."""
+    if inside(root, os.path.relpath(folder, root)) is None:
+        return []  # known before anything out there is listed
     if folder.is_file():
         found = [folder]
     elif kind == SKILL:  # one folder per skill; a SKILL.md deeper down is that skill's own material
@@ -92,37 +97,51 @@ def _folders(target: str) -> dict[str, Any]:
     return info["parts"] if info else {SKILL: {"folders": ["skills"], "declared": "add"}}
 
 
-def _markdown_below(root: Path, folder: Path, seen: set[Path]) -> Iterator[Path]:
-    """Every Markdown file in this folder of `root`, without hidden folders and installed packages.
-
-    A link is followed only inside `root`, and no folder is walked twice: `seen` holds those done.
-    """
-    left = [folder]
-    while left:
-        here = left.pop()
-        real = inside(root, os.path.relpath(here, root))
-        if real is None or real in seen or not real.is_dir():
-            continue
-        seen.add(real)
-        try:
-            names = sorted(os.listdir(here))
-        except OSError:  # a folder nobody may read
-            continue
-        yield from (here / n for n in names if Path(n).suffix in _MARKDOWN)
-        left.extend(
-            here / n
-            for n in reversed(names)
-            if not n.startswith(".") and n != "node_modules" and (here / n).is_dir()
-        )
-
-
 @dataclass(frozen=True)
 class Beside:
     """The Markdown in the folders of a subject's skills that no agent loads by itself."""
 
     parts: list[Part]
-    #: What is left out when there is more than is read here.
+    #: What is there and was not read.
     left_out: list[str]
+
+
+#: What a repository keeps at its top for people: no material of a skill, unless that names it.
+_FOR_PEOPLE = re.compile(
+    r"(?:readme|changelog|changes|history|license|licence|notice|contributing|code_of_conduct"
+    r"|security|support|governance|authors|maintainers)(?:[.-].*)?",
+    re.IGNORECASE,
+)
+
+
+def _markdown_below(root: Path, folder: Path, seen: set[Path], unread: list[str]) -> Iterator[Path]:
+    """Every Markdown file in this folder of `root`, without hidden folders and installed packages.
+
+    A link is followed only inside `root`, and no folder is walked twice: `seen` holds those done.
+    A folder that can't be read is added to `unread`.
+    """
+    left = [(folder, 0)]
+    while left:
+        here, depth = left.pop()
+        real = inside(root, os.path.relpath(here, root))
+        if real is None or real in seen:
+            continue
+        seen.add(real)
+        try:
+            names = sorted(os.listdir(here))
+        except OSError:
+            unread.append(os.path.relpath(here, root))
+            continue
+        yield from (here / n for n in names if Path(n).suffix in _MARKDOWN)
+        for n in reversed(names):
+            if n.startswith(".") or n == "node_modules":
+                continue
+            if not os.path.isdir(here / n):  # never raises, unlike the same of `Path`
+                continue
+            if depth == _DEEPEST:
+                unread.append(os.path.relpath(here / n, root))
+            else:
+                left.append((here / n, depth + 1))
 
 
 def beside(root: Path, parts: list[Part]) -> Beside:
@@ -131,18 +150,43 @@ def beside(root: Path, parts: list[Part]) -> Beside:
     known = {p.path.resolve() for p in parts}
     seen: set[Path] = set()
     out: list[Part] = []
-    room = MAX_BESIDE_BYTES
-    for folder in sorted({p.path.parent for p in parts if p.kind == SKILL}):
-        for path in _markdown_below(root, folder, seen):
+    large: list[str] = []
+    unread: list[str] = []
+    room, more = MAX_BESIDE_BYTES, 0
+    for skill in sorted(p.path for p in parts if p.kind == SKILL):
+        folder = skill.parent
+        own = _text_of(skill) if folder == root else ""
+        for path in _markdown_below(root, folder, seen, unread):
+            if path.parent == root and _FOR_PEOPLE.fullmatch(path.name) and path.name not in own:
+                continue
             whole = file_inside(root, os.path.relpath(path, root))
             if whole is None or whole in known:
                 continue
-            room -= whole.stat().st_size
-            if len(out) == MAX_BESIDE or room < 0:
-                return Beside(out, [f"other files beside the skills: more than {len(out):,}"])
             known.add(whole)
-            out.append(Part(REFERENCE, path))
-    return Beside(out, [])
+            size = whole.stat().st_size
+            if len(out) == MAX_BESIDE:
+                more += 1
+            elif size > room:
+                large.append(os.path.relpath(path, root))
+            else:
+                room -= size
+                out.append(Part(REFERENCE, path))
+    left_out = (
+        [f"{more:,} more files beside the skills, after the first {len(out):,}"] if more else []
+    )
+    if large:
+        left_out.append(f"{named(large)} beside the skills: too much to read here")
+    if unread:
+        left_out.append(
+            f"what is in {len(unread)} of the skills' folders, which can't be read here"
+        )
+    return Beside(out, left_out)
+
+
+def named(paths: list[str]) -> str:
+    """The first few of these files, and how many more there are."""
+    shown = ", ".join(Path(p).as_posix()[:_SHOWN] for p in paths[:3])
+    return shown + (f" and {len(paths) - 3} more" if len(paths) > 3 else "")  # noqa: PLR2004
 
 
 def _files(folder: Path, pattern: str) -> list[Path]:
@@ -259,7 +303,10 @@ def uncounted(subject: Path, subject_kind: str, target: str, manifest: Any = Non
     out.extend(
         f"{d}/, which {target} is not documented to load"
         for d in ("skills", "commands", "agents", "rules")
-        if d not in read and (Path(subject) / d).is_dir() and holds_something(Path(subject) / d)
+        if d not in read
+        and (own := inside(Path(subject), d)) is not None  # what a link leads to is not its own
+        and own.is_dir()
+        and holds_something(own)
     )
     return out
 
@@ -284,8 +331,12 @@ def read_fields(text: str, target: str) -> tuple[dict[str, Any], str]:
         return {}, text
 
 
-def split_text(kind: str, text: str, target: str) -> tuple[str, str]:
-    """(in the context from the start, loaded only when the part is used)."""
+def split_text(kind: str, text: str, target: str, path: str = "") -> tuple[str, str]:
+    """(in the context from the start, loaded only when the part is used).
+
+    `path` is the part's own in the plugin: Claude Code lists one that gives no name by that of its
+    folder, or of its file.
+    """
     if kind == TEXT:
         return text, ""
     if kind == REFERENCE:
@@ -303,6 +354,8 @@ def split_text(kind: str, text: str, target: str) -> tuple[str, str]:
     if target == "claude_code" and hidden:
         return "", body
     name, *described = (field_text(meta, f) for f in _LISTED_FIELDS)
+    if not name and target == "claude_code" and kind in (SKILL, COMMAND):
+        name = Path(path).parent.name if kind == SKILL else Path(path).stem
     most = facts("rules").get(target, {}).get("skill_listing_max_chars")
     listed = "\n".join(filter(None, described))[: None if kind == AGENT else most]
     return "\n".join(filter(None, (name, listed))), body

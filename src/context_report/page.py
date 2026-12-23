@@ -136,6 +136,7 @@ def _unseen(checked: list[Checked], *, ran: bool) -> str:
         out.append("Whether a hook's matcher picks the tools you mean.")
     if any(c.target == "codex_cli" and c.hooks for c in checked):
         out.append("Whether the hooks are trusted: Codex runs none until the user trusts them.")
+    out.extend(impact.how(t) for t in dict.fromkeys(c.target for c in checked if c.tokens))
     out.extend(dict.fromkeys(n for c in checked if c.tokens for n in c.tokens["notCounted"]))
     out.append("Anything about Windows.")
     return "<ul>" + "".join(f"<li>{_text(line)}</li>" for line in out) + "</ul>"

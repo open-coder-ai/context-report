@@ -357,7 +357,9 @@ which cost something only if the agent opens them. `values.perFile` gives the nu
 servers or the text its hooks print. Only folders the target is
 documented to load are counted. No `estimate`. `approx-regex-v3` counts each run
 of letters and digits as one and any other mark as one, then takes `conditions.percent` of that for each
-text, rounded to the nearest token: 150 for `claude_code`, 100 for the others; the letters are fixed ranges, so the
+text, rounded to the nearest token: 150 for `claude_code`, 100 for the others. A verifier that counts
+by another method cannot confirm the row, and says so. `values.skipped` lists files that are not text, or
+that go past 10 MB in all; the letters are fixed ranges, so the
 count is the same everywhere. A character outside them, such as a Chinese or Korean one, counts as one token.
 
 **result semantics**: `PASSED` means "measured; see `measurement.mean`" — there is no per-artifact

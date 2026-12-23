@@ -28,7 +28,18 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 - When something that is not counted comes on top in every session, such as the tools of an MCP server, also one declared
   in the manifest, `check` says "at least".
 - A hook that gives Claude Code a valid JSON answer has run, whatever its exit code: Claude Code takes the answer.
-- `verify` does not accept a `cost.context_tokens` row of 0.4.0 or earlier, because it was counted in another way.
+- `verify` cannot check a `cost.context_tokens` row of 0.4.0 or earlier, because it was counted by another method. It says
+  so, and still ends with exit code 1.
+- What Codex takes of a hook's output follows its source code: it refuses a whole answer for one field it does not know.
+- Hooks that are no command (`http`, `mcp_tool`, `prompt`, `agent`) are named as not counted.
+- `README`, `CHANGELOG`, `LICENSE` and the like at the top of a plugin that is one skill do not count as files beside it,
+  unless the skill names them.
+- No plugin can keep the count busy: at most 10 MB of its parts, and 10 MB beside its skills, are read.
+
+### Fixed
+
+- A folder tree too deep for any path, or a link to a name too long for the system, crashed `check`.
+- `check` listed everything behind a `commands` or `agents` link that leads out of the plugin before it refused it.
 
 ## [0.4.0] - 2026-12-23
 

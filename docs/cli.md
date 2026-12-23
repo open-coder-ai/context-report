@@ -51,7 +51,8 @@ The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three l
 | `ifOpened`, `filesBesideSkills`, `largestIfOpened` | Other Markdown files in the skills' folders, and how many. They cost something only if the agent opens them. |
 | `keptOfASkill`, `longerThanKept` | How many tokens of a skill stay when a long session is shortened, as the vendor documents it, or `null` when it does not, and the parts that are longer. The agent may keep more than it promises. |
 | `atLeast` | Whether something that is not counted comes on top in every session. |
-| `notCounted` | What was left out. |
+| `notCounted` | What was left out, and why. |
+| `estimate` | How the numbers are made: `method`, `percent` (tokens for 100 words and marks), `range` (between which numbers most texts were) and `said`, the same in words. |
 
 A hook's `status`:
 
