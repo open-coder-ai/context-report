@@ -20,6 +20,17 @@ inputs:
     description: Fail on warnings too.
     required: false
     default: 'false'
+  max-skill:
+    description: >-
+      The most tokens one skill or command may take when it is used, such as 4400. More is a problem. Default: no limit.
+    required: false
+    default: ''
+  max-session:
+    description: >-
+      The most tokens the plugin may add to every session, such as 500. More is a problem. What its hooks add counts only
+      with run: true. Default: no limit.
+    required: false
+    default: ''
   run:
     description: >-
       Also start every hook, in a copy of the plugin, to see whether it really runs. This runs the plugin's own code on
@@ -70,6 +81,8 @@ runs:
         CHECK_PATH: ${{ inputs.path }}
         CHECK_TARGET: ${{ inputs.target }}
         CHECK_STRICT: ${{ inputs.strict }}
+        CHECK_MAX_SKILL: ${{ inputs.max-skill }}
+        CHECK_MAX_SESSION: ${{ inputs.max-session }}
         CHECK_RUN: ${{ inputs.run }}
       run: |
         args=(--github)
@@ -81,6 +94,13 @@ runs:
             *:true) args+=("--${flag%%:*}") ;;
             *:false) ;;
             *) echo "::error title=context-report::The ${flag%%:*} input must be true or false."; exit 2 ;;
+          esac
+        done
+        for limit in max-skill:"$CHECK_MAX_SKILL" max-session:"$CHECK_MAX_SESSION"; do
+          case "${limit#*:}" in
+            '') ;;
+            *[!0-9]*) echo "::error title=context-report::The ${limit%%:*} input must be a number of tokens."; exit 2 ;;
+            *) args+=("--${limit%%:*}=${limit#*:}") ;;
           esac
         done
         case "$CHECK_RUN:$GITHUB_EVENT_NAME" in

@@ -20,10 +20,12 @@ class Finding:
     #: What a parser said. Shown by `check`, kept out of rows: Python and YAML versions word it
     #: differently, and a row must come out the same everywhere.
     detail: str = field(default="", compare=False)
+    #: Nothing is broken: it is more than a limit the user set for `check`. Never in a row.
+    over_limit: bool = field(default=False, compare=False)
 
     def to_dict(self) -> dict[str, str]:
         """The finding as it goes into a row."""
-        return {k: v for k, v in asdict(self).items() if k != "detail"}
+        return {k: v for k, v in asdict(self).items() if k not in ("detail", "over_limit")}
 
 
 @dataclass(frozen=True)

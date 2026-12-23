@@ -656,3 +656,98 @@ def test_the_signed_row_names_the_files_beside_a_skill_and_what_hooks_may_add(
     assert "only `check --run` measures it" in first.values["notCounted"][0]
     monkeypatch.setattr("context_report.produce.cost.percent", lambda _: 151)
     assert row().input_hash != first.input_hash, "another factor is another measurement"
+
+
+# Limits a user sets.
+
+
+def _exit(*args: str | Path) -> int:
+    return main(["check", *map(str, args)])
+
+
+def test_a_skill_over_the_limit_fails_the_check_and_is_named(tmp_path: Path, capsys) -> None:
+    files = {f"skills/{n}/SKILL.md": _skill(n, w) for n, w in {"a": 100, "b": 99, "c": 5}.items()}
+    files["agents/big.md"] = _skill("big", 1_000)
+    files["skills/a/more.md"] = "word " * 1_000
+    plugin = _plugin(tmp_path / "p", **files)
+    assert _exit(plugin) == 0, "no limit, no change"
+    assert _exit("--max-skill", 150, plugin) == 0, "the limit itself is allowed"
+    capsys.readouterr()
+    assert _exit("--max-skill", 149, plugin) == 1
+    out = capsys.readouterr().out
+    assert "PROBLEM  skills/a/SKILL.md: about 150 tokens when it is used in claude_code" in out
+    assert out.count("PROBLEM") == 1, "agents and files beside a skill have no part in it"
+
+
+def test_every_part_over_the_limit_is_found_not_only_the_largest(tmp_path: Path) -> None:
+    files = {f"skills/s{i}/SKILL.md": _skill(f"s{i}", 100 + i) for i in range(6)}
+    found = check(_plugin(tmp_path / "p", **files), limits=impact.Limits(skill=1)).findings
+    assert len(found) == 6
+    assert all(f.over_limit and f.severity == "problem" for f in found)
+
+
+@starts_hooks
+def test_what_stands_in_every_session_has_a_limit_of_its_own(tmp_path: Path, capsys) -> None:
+    hooks = {"SessionStart": TEN, "PostToolUse": _own("PostToolUse", TEN)}
+    plugin = _plugin(tmp_path / "p", hooks, **{"skills/s/SKILL.md": _skill("s", 500)})
+    assert _exit("--run", "--max-session", 20, plugin) == 0, "5 listed and 15 at the start"
+    capsys.readouterr()
+    assert _exit("--run", "--max-session", 19, plugin) == 1
+    out = capsys.readouterr().out
+    assert "PROBLEM  hooks/hooks.json: about 20 tokens in every claude_code session" in out
+    assert "shorten the largest: SessionStart hook 1 (15), skills/s/SKILL.md (5)" in out
+
+
+@starts_hooks
+def test_a_hook_nobody_heard_does_not_slip_past_the_limit(tmp_path: Path, capsys) -> None:
+    plugin = _plugin(tmp_path / "p", {"SessionStart": TEN, "PostToolUse": TEN})
+    assert _exit("--max-session", 100, plugin) == 0
+    assert "WARNING  hooks/hooks.json: what SessionStart hook 1 adds" in capsys.readouterr().out
+    assert _exit("--max-session", 100, "--strict", plugin) == 1
+    assert _exit("--max-session", 100, "--strict", "--run", plugin) == 0
+    (plugin / "SessionStart.txt").unlink()
+    capsys.readouterr()
+    _exit("--max-session", 100, "--run", plugin)
+    assert "the limit of 100 may be passed" in capsys.readouterr().out
+
+
+def test_nothing_at_all_is_a_limit_too(tmp_path: Path) -> None:
+    hidden = _skill("v").replace("name: v", "name: v\ndisable-model-invocation: true")
+    for name, text, code in (("a", hidden, 0), ("b", _skill("v"), 1)):
+        plugin = _plugin(tmp_path / name, **{"skills/v/SKILL.md": text})
+        assert _exit("--max-session", 0, plugin) == code
+    assert _exit("--max-session", 0, _plugin(tmp_path / "c")) == 0
+
+
+@pytest.mark.parametrize("wrong", ["-1", "4,400", "many", "", "1e3", "\u0664", "9" * 5_000])
+def test_a_limit_is_a_number(tmp_path: Path, wrong: str) -> None:
+    assert _exit(f"--max-skill={wrong}", tmp_path) == 2
+
+
+def test_a_limit_holds_for_every_plugin_and_every_agent(tmp_path: Path, capsys) -> None:
+    listed = {"name": "m", "plugins": [{"name": n, "source": f"./{n}"} for n in "ab"]}
+    _plugin(tmp_path / "a", **{"skills/s/SKILL.md": _skill("s", 10)})
+    _plugin(tmp_path / "b", **{"skills/s/SKILL.md": _skill("s", 90)})
+    (tmp_path / ".claude-plugin").mkdir()
+    (tmp_path / ".claude-plugin" / "marketplace.json").write_text(json.dumps(listed))
+    args = ("--max-skill", 100, "--target", "claude_code", "--target", "codex_cli", "--json")
+    assert _exit(*args, tmp_path) == 1
+    checked = json.loads(capsys.readouterr().out)["checked"]
+    wrong = [(c["name"], c["target"]) for c in checked if not c["ok"]]
+    assert wrong == [("b", "claude_code")], "90 words are 135 tokens there and 90 in Codex"
+    assert [f["over_limit"] for c in checked for f in c["findings"]] == [True]
+
+
+def test_the_page_calls_it_over_a_limit_and_not_broken(tmp_path: Path) -> None:
+    plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s", 100)})
+    shown = page.render([check(plugin, limits=impact.Limits(skill=1))], [], ran=False)
+    assert "Over limit" in shown
+    assert "It is more than a limit you set" in shown
+    assert "Broken" not in shown
+
+
+def test_a_limit_never_reaches_a_report(tmp_path: Path) -> None:
+    """A row says what is true of the artifact, not what one user allows."""
+    plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s", 100)})
+    [found] = check(plugin, limits=impact.Limits(skill=1)).findings
+    assert set(found.to_dict()) == {"severity", "path", "message", "fix"}

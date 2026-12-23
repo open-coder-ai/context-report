@@ -187,10 +187,12 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
     run: bool = False,
     env: dict[str, str] | None = None,
     listed: bool = False,
+    limits: impact.Limits | None = None,
 ) -> Checked:
     """Check one artifact for one agent. Runs the plugin's own hooks only when `run` is true.
 
-    `listed` is a plugin named by a marketplace, whose entry may stand in for a manifest.
+    `listed` is a plugin named by a marketplace, whose entry may stand in for a manifest. What is
+    more than `limits` allows is a problem.
     """
     path = Path(path)
     if path.name == "SKILL.md" and kind in (None, "skill"):
@@ -215,6 +217,8 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
     alive = [h for h in declared if hooks[h.hook_id]["status"] != static.BROKEN]
     left_out = [*uncounted(path, kind, target, manifest), *more.left_out]
     tokens = impact.summary(row, target, left_out, hooks=alive, added=put if run else None)
+    if limits and tokens:
+        found.extend(impact.over(limits, row, tokens, target, alive))
     found.sort(key=lambda f: f.severity != PROBLEM)  # problems first, otherwise in file order
     folder = str(path if path.is_dir() else path.parent)
     return Checked(path.resolve().name, kind, target, found, hooks, tokens, folder)
@@ -270,6 +274,13 @@ def _render(c: Checked, *, ran: bool) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _tokens(text: str) -> int:
+    """A limit: a whole number of tokens, 0 to allow none."""
+    if not (text.isascii() and text.isdigit()):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number of tokens, such as 4400")
+    return int(text)
+
+
 def add_check_parser(subparsers: Any) -> None:
     p = subparsers.add_parser(
         "check",
@@ -294,6 +305,18 @@ def add_check_parser(subparsers: Any) -> None:
     p.add_argument("--env", action="append", default=[], metavar="VAR=VALUE", help="used by --run")
     p.add_argument("--strict", action="store_true", help="exit 1 on warnings too")
     p.add_argument(
+        "--max-skill",
+        type=_tokens,
+        metavar="TOKENS",
+        help="a skill or command that takes more than this when it is used is a problem",
+    )
+    p.add_argument(
+        "--max-session",
+        type=_tokens,
+        metavar="TOKENS",
+        help="more than this in every session is a problem; with --run what hooks add there counts",
+    )
+    p.add_argument(
         "--html", metavar="FILE", help="also write the result as a page to read or share"
     )
     form = p.add_mutually_exclusive_group()
@@ -310,6 +333,7 @@ def _check_all(args: argparse.Namespace) -> tuple[list[Checked], list[Finding]]:
     if not root.exists():
         raise FileNotFoundError(f"{args.path} does not exist")
     env = parse_env(args.env)
+    limits = impact.Limits(args.max_skill, args.max_session)
     market = None if args.kind else marketplace_of(root)
     plugins = dict(market.plugins) if market else {}
     own = market is None or bool(discover.manifests_in(root)) or _has_parts(root)
@@ -327,7 +351,8 @@ def _check_all(args: argparse.Namespace) -> tuple[list[Checked], list[Finding]]:
             targets = manifest_targets(path) or named or [DEFAULT_TARGET]
         listed = bool(named)
         out.extend(
-            check(path, kind=kind, target=t, run=args.run, env=env, listed=listed) for t in targets
+            check(path, kind=kind, target=t, run=args.run, env=env, listed=listed, limits=limits)
+            for t in targets
         )
     problems = market.problems if market else []
     if not out and not problems:

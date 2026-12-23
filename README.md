@@ -49,6 +49,8 @@ was, but a copy is not a sandbox: use `--run` only on code you trust. Without it
 | `--html FILE` | Also write the result as a page to read or share. |
 | `--json` | Print the result for a script. The fields are in [`docs/cli.md`](docs/cli.md#check). |
 | `--strict` | Fail on warnings too. |
+| `--max-skill TOKENS` | Fail when one skill or command takes more than this when it is used. |
+| `--max-session TOKENS` | Fail when more than this stands in every session. With `--run`, what hooks add there counts too. |
 
 It exits 0 when it found no problem, 1 when it found one, and 2 when it could not check at all.
 Point it at a plugin, a skill, an instruction file, or a marketplace repository to check every plugin in it.
@@ -127,6 +129,8 @@ Each version is named by its commit, so nobody can change what you run. For a ne
 | `path` | `.` | What to check. |
 | `target` | every agent the plugin has a manifest for | Agents to check for, separated by spaces. |
 | `strict` | `false` | Fail on warnings too. |
+| `max-skill` | no limit | The most tokens one skill or command may take when it is used. For Claude Code, 4400 leaves room below the 5,000 it is sure to keep. |
+| `max-session` | no limit | The most tokens the plugin may add to every session. What its hooks add counts only with `run: true`. |
 | `run` | `false` | Also start every hook. This runs the plugin's own code on the runner. It is refused for events that can hold secrets while running someone else's code, such as `pull_request_target`. |
 
 The outputs `problems` and `warnings` hold the counts, and are empty when the check could not start. GitHub

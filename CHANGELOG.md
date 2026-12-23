@@ -15,6 +15,8 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 - The largest parts are named, and for Claude Code the skills over its documented limit: only the first 5,000 tokens of a
   skill are sure to stay when a long session is shortened.
 - Other Markdown files in a skill's folder are counted apart: they cost something only if the agent opens them.
+- `--max-skill` and `--max-session`, in the action `max-skill` and `max-session`: limits you set, over which `check` fails.
+  Without them nothing changes.
 - `--run` sends a hook the fields its event really brings, such as how the session started.
 - What three plugins of our own cost, next to what Claude Code itself says: `paper/measurements/context-sample`.
 

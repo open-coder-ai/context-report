@@ -16,7 +16,7 @@ not a sandbox. `context-report COMMAND --help` lists every option.
 | Code | Meaning |
 | :--- | :--- |
 | 0 | `check`: no problem found. `verify`: every check that was asked for holds. Others: done. |
-| 1 | `check`: a problem was found, or a warning with `--strict`. `verify`: the report is not well-formed, is about something else, or has a row that is not true. |
+| 1 | `check`: a problem was found, a limit set with `--max-skill` or `--max-session` was passed, or there was a warning with `--strict`. `verify`: the report is not well-formed, is about something else, or has a row that is not true. |
 | 2 | It could not do what was asked: a file is missing, an option is wrong, no model was named. |
 
 ## check
@@ -36,7 +36,7 @@ An entry in `checked`:
 | :--- | :--- |
 | `name`, `folder`, `kind`, `target` | What was checked, where it is, and for which agent. |
 | `ok` | Whether it has no problem; it may have warnings. |
-| `findings` | A list of `{severity, path, message, fix, detail}`. `severity` is `problem` or `warning`; `path` is relative to `folder`; `detail` is a parser's own words, or empty. |
+| `findings` | A list of `{severity, path, message, fix, detail, over_limit}`. `severity` is `problem` or `warning`; `path` is relative to `folder`; `detail` is a parser's own words, or empty; `over_limit` is true for a problem that is only more than a limit you set. |
 | `hooks` | For each hook, named `EVENT:NUMBER` from 0, its `status` and a `detail`. |
 | `tokens` | About how many tokens it adds to the context, and when; the next table explains it. `null` when it holds no text for the model. |
 
@@ -44,7 +44,7 @@ The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three l
 
 | Field | Meaning |
 | :--- | :--- |
-| `alwaysOn` | In every session, from files: instructions, and the names and descriptions of skills, commands and agents. |
+| `alwaysOn`, `largestAlwaysOn` | In every session, from files: instructions, and the names and descriptions of skills, commands and agents. |
 | `hooks` | For each hook that ran: its name, the `tokens` it gave the model, and `when`: `session` (at the start of every session, on top of `alwaysOn`), `prompt` (with every prompt), `tool` (with a tool call), `agent` (in a separate agent), `skill` (only while the skill that holds the hook is in use) or `other`. |
 | `onInvoke`, `largest` | When the skills and commands are used, all together. |
 | `separate`, `separateAgents`, `largestSeparate` | The instructions of the plugin's own agents, and of skills that run in an agent of their own (`context: fork`), and how many there are. They never enter this session. |
@@ -52,6 +52,11 @@ The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three l
 | `keptOfASkill`, `longerThanKept` | How many tokens of a skill stay when a long session is shortened, as the vendor documents it, or `null` when it does not, and the parts that are longer. The agent may keep more than it promises. |
 | `atLeast` | Whether something that is not counted comes on top in every session. |
 | `notCounted` | What was left out. |
+
+**Limits.** `--max-skill` holds for each skill and command that is loaded into the session, `--max-session` for
+`alwaysOn` and the hooks whose `when` is `session`. The agents differ, so give `--target` too when the limit is meant for
+one. The numbers are estimates: for Claude Code a text may take about a tenth more. When a hook that speaks at the start
+of a session was not started, `--max-session` warns that the limit may be passed; with `--strict` that fails.
 
 A hook's `status`:
 

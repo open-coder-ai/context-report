@@ -29,6 +29,7 @@ _MARKS = {
     "starts": ("Can start", "good", "Its script is there and can be run. Nothing was run."),
     "failed": ("Failed", "bad", "It was started here, and it ended with an error."),
     "broken": ("Broken", "bad", "It cannot work as written."),
+    "over": ("Over limit", "bad", "It is more than a limit you set. It may still work."),
     "warning": ("Check", "warn", "It may not do what you expect."),
     "unknown": ("Can't tell", "", "This check could not judge it."),
 }
@@ -64,8 +65,13 @@ def _rows(items: list[str]) -> str:
 def _finding(f: Finding) -> str:
     said = f'<span class="more said">{_text(f.detail)}</span>' if f.detail else ""
     fix = f'<span class="more"><b>Fix:</b> {_text(f.fix)}</span>'
-    mark = "broken" if f.severity == PROBLEM else "warning"
-    return _row(mark, _text(f.message) + said + fix, f.path)
+    return _row(_mark(f), _text(f.message) + said + fix, f.path)
+
+
+def _mark(f: Finding) -> str:
+    if f.over_limit:
+        return "over"
+    return "broken" if f.severity == PROBLEM else "warning"
 
 
 def _hook(hook_id: str, hook: dict[str, str]) -> str:
@@ -200,8 +206,10 @@ def render(checked: list[Checked], listing: list[Finding], *, ran: bool) -> str:
     verdict, look = "No problems found", "good"
     if findings:
         verdict, look = ("Broken", "bad") if problems else ("Check", "warn")
+        if problems and all(f.over_limit for f in findings if f.severity == PROBLEM):
+            verdict = "Over limit"
     used = {h["status"] for c in checked for h in c.hooks.values()}
-    used |= {"broken" if f.severity == PROBLEM else "warning" for f in findings}
+    used |= {_mark(f) for f in findings}
     names = {c.name for c in checked}
     age = rules_age()
     sections = _sections(checked, listing, ran=ran)
