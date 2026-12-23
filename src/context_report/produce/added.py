@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
+from context_report.produce import codex
+from context_report.produce.codex import Text
 from context_report.produce.cost import estimate
 from context_report.produce.discover import Hook
 from context_report.produce.layout import facts
@@ -32,8 +34,6 @@ _ANSWERS = frozenset(
 )
 #: No more than this is counted of one text: it is more than any context holds.
 _MOST_READ = 1_000_000
-#: A text for the model, and which limit holds for it: `default`, `own` or none.
-_Text = tuple[str, "str | None"]
 
 
 @dataclass(frozen=True)
@@ -58,13 +58,15 @@ def _at(doc: Any, path: Iterable[str]) -> Any:
     return doc
 
 
-def can_add(target: str, event: str) -> bool:
-    """Whether anything a hook on this event says can reach the model."""
+def can_add(target: str, hook: Hook) -> bool:
+    """Whether anything this hook says can reach the model."""
     rules = _rules(target)
     if not rules:
         return False
-    listed = [rules["plain"], rules["exit_2"]["stderr"], *(f["events"] for f in rules["fields"])]
-    return any(event in events for events in listed)
+    background = _in_background(target, hook)
+    fields = [f["events"] for f in rules["fields"] if background or not f.get("only_in_background")]
+    listed = [rules["plain"], rules["exit_2"]["stderr"], *fields]
+    return any(hook.event in events or "*" in events for events in listed)
 
 
 def _picks(target: str, hook: Hook, value: str | None) -> bool:
@@ -110,19 +112,43 @@ def _is_plain(text: str) -> bool:
     return whole and not any(isinstance(ln, dict) and _ANSWERS & ln.keys() for ln in lines)
 
 
-def _taken(target: str, event: str, doc: Any, *, background: bool = False) -> list[_Text]:
+def _is(doc: Any, condition: list[Any]) -> bool:
+    """Whether the field named first in `condition` holds just the value named second."""
+    value = _at(doc, condition[0])
+    return type(value) is type(condition[1]) and value == condition[1]
+
+
+def _fields(target: str, event: str, *, background: bool) -> list[dict[str, Any]]:
+    """The entries of `fields` that count for this event, in the background or not."""
+    kind = "in_background" if background else ""
+    return [
+        f
+        for f in _rules(target)["fields"]
+        if event in f["events"] or "*" in f["events"]
+        if f.get("only_in_background", False) <= background
+        if not kind or f.get(kind) or f.get("only_in_background")
+    ]
+
+
+def _taken(target: str, event: str, doc: Any, *, background: bool = False) -> list[Text]:
     """The texts this client takes for its model from the JSON a hook printed."""
-    rules = _rules(target)
-    own = rules["names_event"]
+    own = _rules(target)["names_event"]
     if not isinstance(doc, dict) or (own and own[0] in doc and _at(doc, own) != event):
         return []
     return [
         (value, field.get("limit"))
-        for field in rules["fields"]
-        if event in field["events"] and (field.get("in_background") or not background)
-        if "only_if" not in field or _at(doc, field["only_if"][0]) == field["only_if"][1]
+        for field in _fields(target, event, background=background)
+        if "only_if" not in field or _is(doc, field["only_if"])
         if isinstance(value := _at(doc, field["path"]), str) and value.strip()
     ]
+
+
+def _undocumented(target: str, event: str, doc: Any) -> bool:
+    """Whether this answer holds text of which the vendor does not say who reads it."""
+    return any(
+        "unknown_if" in f and _is(doc, f["unknown_if"]) and _at(doc, f["path"])
+        for f in _fields(target, event, background=False)
+    )
 
 
 def _meant(doc: Any) -> bool:
@@ -138,7 +164,7 @@ def _in_background(target: str, hook: Hook) -> bool:
     return bool(known) and any(hook.handler.get(s) is True for s in known["settings"])
 
 
-def _from_background(target: str, event: str, text: str) -> tuple[list[_Text], Any]:
+def _from_background(target: str, event: str, text: str) -> tuple[list[Text], Any]:
     """What a hook that ran in the background tells the model, and the JSON that was in."""
     lines = text.splitlines() if _rules(target)["background"]["any_line"] else []
     docs = [d for d in map(_parsed, [text, *lines]) if isinstance(d, dict)]
@@ -153,30 +179,48 @@ def answered(target: str, hook: Hook, stdout: str) -> bool:
     return bool(_taken(target, hook.event, printed(target, stdout.strip())))
 
 
-def _one(text: str, which: str | None, target: str, handler: dict[str, Any]) -> Added:
-    """The tokens of this text that are passed on, and what became of the rest."""
+def _limit(target: str, which: str | None, hook: Hook) -> dict[str, Any] | None:
+    """The limit that holds for a text, with what the hook's own entry says of it."""
     limit = _rules(target)["limit"] if which else None
+    own = hook.handler.get(limit["setting"]) if limit and which == "own" else None
+    if limit and isinstance(own, int) and not isinstance(own, bool) and own >= 0:
+        return {**limit, "most": own} if own else None  # 0 asks for no limit
+    return limit
+
+
+def _one(text: str, which: str | None, target: str, hook: Hook) -> Added:
+    """The tokens of this text that are passed on, and what became of the rest."""
+    limit = _limit(target, which, hook)
     if limit and limit["unit"] == "characters" and len(text) > limit["most"]:
         said = f"{len(text):,} characters, more than the {limit['most']:,} {target} passes on"
         kept = limit["kept"]
         return Added(estimate(text[:kept], target), f"{said}: it keeps the first {kept:,}")
-    tokens = estimate(text[:_MOST_READ], target)
-    if limit and limit["unit"] == "tokens":
-        most = limit["most"]
-        own = handler.get(limit["setting"]) if which == "own" else None
-        if isinstance(own, int) and not isinstance(own, bool) and own >= 0:
-            most = own  # 0 asks for no limit
-        if most and tokens > most:
-            said = f"about {tokens:,} tokens, more than the {most:,} {target} passes on"
-            return Added(most, f"{said}: it keeps a shorter preview")
+    if limit and limit["unit"] == "bytes":  # it counts so many bytes as one token
+        size, most = len(text.encode("utf-8", "replace")), limit["most"] * limit["per_token"]
+        if size > most:
+            said = f"{size:,} bytes, more than the {most:,} ({limit['most']:,} tokens) {target}"
+            return Added(estimate(text[:most], target), f"{said} passes on: it keeps a preview")
     if len(text) > _MOST_READ:
-        return Added(tokens, f"{len(text):,} characters, more than any context holds")
-    return Added(tokens)
+        said = f"{len(text):,} characters, more than any context holds"
+        return Added(estimate(text[:_MOST_READ], target), said)
+    return Added(estimate(text, target))
 
 
-def _passed_on(texts: list[_Text], target: str, hook: Hook) -> Added:
-    parts = [_one(text, which, target, hook.handler) for text, which in texts]
+def _passed_on(texts: list[Text], target: str, hook: Hook) -> Added:
+    parts = [_one(text, which, target, hook) for text, which in texts]
     return Added(sum(p.tokens or 0 for p in parts), next((p.cut for p in parts if p.cut), None))
+
+
+def _by_codex(target: str, hook: Hook, exit_code: int, text: str, stderr: str) -> Added:
+    background = _in_background(target, hook)
+    if exit_code == REFUSES and not background:
+        told = stderr.strip() if hook.event in codex.ON_EXIT_2 else ""
+        return _passed_on([(told, codex.ON_EXIT_2.get(hook.event))] if told else [], target, hook)
+    if exit_code != 0:
+        return Added(None)
+    found, refused = codex.texts(hook.event, text, background=background)
+    meant = hook.event in _rules(target)["plain"] or _meant(_parsed(text))
+    return Added(0, lost=meant) if refused else _passed_on(found, target, hook)
 
 
 def added(target: str, hook: Hook, exit_code: int, stdout: str, stderr: str = "") -> Added:
@@ -185,30 +229,64 @@ def added(target: str, hook: Hook, exit_code: int, stdout: str, stderr: str = ""
     if not rules:
         return Added(None)
     text = stdout.strip()
+    read = _by_codex if rules.get("reader") == "codex" else _by_the_rules
+    return read(target, hook, exit_code, text, stderr)
+
+
+def _by_the_rules(target: str, hook: Hook, exit_code: int, text: str, stderr: str) -> Added:
+    """The same, by what is recorded of this client in its file."""
+    rules = _rules(target)
     if _in_background(target, hook):
         if exit_code == REFUSES and hook.handler.get("asyncRewake") is True:
             return _passed_on([(stderr.strip() or text, None)], target, hook)
-        taken, doc = _from_background(target, hook.event, text)
-    else:
-        doc = printed(target, text) if text else None
-        taken = _taken(target, hook.event, doc)
-        if exit_code == REFUSES and not taken:
-            told = stderr.strip() if hook.event in rules["exit_2"]["stderr"] else ""
-            known = rules["exit_2"]["known"]
-            return _passed_on([(told, None)], target, hook) if known else Added(None)
-        if exit_code not in (0, REFUSES) and not (rules["json_decides"] and taken):
-            return Added(None)
-        if text and not isinstance(doc, dict) and hook.event in rules["plain"] and _is_plain(text):
-            taken = [(text, "default")]
+        return _answer(target, hook, *_from_background(target, hook.event, text))
+    doc = printed(target, text) if text else None
+    taken = _taken(target, hook.event, doc)
+    if exit_code != 0 and (not taken or (exit_code != REFUSES and not rules["json_decides"])):
+        return _on_failure(target, hook, exit_code, stderr)
+    if text and not isinstance(doc, dict) and hook.event in rules["plain"]:
+        return _passed_on([(text, "default")], target, hook) if _is_plain(text) else _lost(target)
+    return _answer(target, hook, taken, doc)
+
+
+def _lost(target: str) -> Added:
+    """Text for the model in a form this client does not read, where that is documented."""
+    return Added(0, lost=True) if _rules(target)["told_when_lost"] else Added(None)
+
+
+def _on_failure(target: str, hook: Hook, exit_code: int, stderr: str) -> Added:
+    """What the model gets of a hook that ended with an error and gave no answer."""
+    known = _rules(target)["exit_2"]
+    if exit_code != REFUSES or not known["known"]:
+        return Added(None)
+    told = stderr.strip() if hook.event in known["stderr"] else ""
+    return _passed_on([(told, None)], target, hook)
+
+
+def _answer(target: str, hook: Hook, taken: list[Text], doc: Any) -> Added:
+    if not taken and _undocumented(target, hook.event, doc):
+        return Added(None)
     if not taken and _meant(doc):
-        return Added(0, lost=True) if rules["told_when_lost"] else Added(None)
-    return _passed_on(taken, target, hook)
+        return _lost(target)
+    result = _passed_on(taken, target, hook)
+    before = sum(estimate(t, target) for t in _replaced(target, hook, doc))
+    return replace(result, tokens=max(0, (result.tokens or 0) - before))
+
+
+def _replaced(target: str, hook: Hook, doc: Any) -> list[str]:
+    """The texts sent to the hook that its answer stands in for: only the rest is added."""
+    sent = sample(target, hook)
+    entries = _fields(target, hook.event, background=False)
+    named = [f["instead_of"] for f in entries if "instead_of" in f and _at(doc, f["path"])]
+    return [str(sent.get(n, "")) for n in named]
 
 
 def right_form(target: str, event: str) -> str:
     """How a hook on this event gives text to the model, for one that does it another way."""
     rules = _rules(target)
-    free = [f for f in rules["fields"] if "only_if" not in f]
+    free = [
+        f for f in rules["fields"] if not {"only_if", "instead_of", "only_in_background"} & f.keys()
+    ]
     for field in free:
         if event in field["events"]:
             doc: Any = "..."
@@ -224,9 +302,19 @@ def right_form(target: str, event: str) -> str:
     return f"{target} takes no such text on {event}; use an event that does, such as {other}"
 
 
+def unstarted(target: str, hooks: Iterable[Hook]) -> list[str]:
+    """What hooks that are no command may add: `Hook.command` holds their kind."""
+    able = [h for h in hooks if can_add(target, h)]
+    if not able:
+        return []
+    kinds = ", ".join(sorted({h.command for h in able}))
+    which = "1 hook that is" if len(able) == 1 else f"{len(able)} hooks that are"
+    return [f"what {which} no command ({kinds}) may add: this tool starts only commands"]
+
+
 def unmeasured(target: str, hooks: Iterable[Hook], *, ran: bool = False) -> list[str]:
     """What the count must say it leaves out: the text of these hooks, which nobody has heard."""
-    n = sum(can_add(target, h.event) for h in hooks)
+    n = sum(can_add(target, h) for h in hooks)
     if not n:
         return []
     which = "1 hook" if n == 1 else f"{n} hooks"

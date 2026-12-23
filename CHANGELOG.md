@@ -14,23 +14,37 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   form, is a warning with the form that works.
 - The largest parts are named, and for Claude Code the skills over its documented limit: only the first 5,000 tokens of a
   skill are sure to stay when a long session is shortened.
-- Other Markdown files in a skill's folder are counted apart: they cost something only if the agent opens them.
+- Other Markdown files in a skill's folder, and any text of the plugin a skill names, are counted apart: they cost
+  something only if the agent opens them.
 - `--max-skill` and `--max-session`, in the action `max-skill` and `max-session`: limits you set, over which `check` fails.
-  Without them nothing changes.
+  A limit that could not be checked is not met. Without them nothing changes.
+- The output names the agents that were checked.
 - `--run` sends a hook the fields its event really brings, such as how the session started.
 - What three plugins of our own cost, next to what Claude Code itself says: `paper/measurements/context-sample`.
 
 ### Changed
 
 - For Claude Code, a text counts half as many tokens again as before. The old count was a third too low: in a real
-  session 91 texts took 1.51 times as many.
+  session 114 texts took 1.49 times as many.
+- A word of more than 16 characters counts as several. Before, any name was one token, however long.
 - The instructions of a plugin's own agents are no longer part of "as its parts are used": they fill a context of their
   own. In `--json` they are in `separate`.
 - A skill with `context: fork` is counted there too, and a long description only as far as Claude Code lists it.
 - When something that is not counted comes on top in every session, such as the tools of an MCP server, also one declared
   in the manifest, `check` says "at least".
 - A hook that gives Claude Code a valid JSON answer has run, whatever its exit code: Claude Code takes the answer.
-- `verify` does not accept a `cost.context_tokens` row of 0.4.0 or earlier, because it was counted in another way.
+- `verify` cannot check a `cost.context_tokens` row of 0.4.0 or earlier, because it was counted by another method. It says
+  so, and still ends with exit code 1.
+- What Codex takes of a hook's output follows its source code: it refuses a whole answer for one field it does not know.
+- Hooks that are no command (`http`, `mcp_tool`, `prompt`, `agent`) are named as not counted.
+- `README`, `CHANGELOG`, `LICENSE` and the like at the top of a plugin that is one skill do not count as files beside it,
+  unless the skill names them.
+- No plugin can keep the count busy: at most 10 MB of its parts, and 10 MB beside its skills, are read.
+
+### Fixed
+
+- A folder tree too deep for any path, or a link to a name too long for the system, crashed `check`.
+- `check` listed everything behind a `commands` or `agents` link that leads out of the plugin before it refused it.
 
 ## [0.4.0] - 2026-12-23
 

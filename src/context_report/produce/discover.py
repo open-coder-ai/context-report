@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from context_report.produce.findings import Finding, problem, warning
-from context_report.produce.layout import is_open_format, layout, table, targets
+from context_report.produce.layout import facts, is_open_format, layout, table, targets
 from context_report.produce.parts import AGENT, SKILL, hooks_inside
 from context_report.produce.paths import TOO_LARGE, file_inside, inside, too_large, why_not
 
@@ -267,7 +268,7 @@ def _declared_docs(
 
 def _present(root: Path, name: str) -> bool:
     """Whether the plugin has this file, even as a link that leads nowhere it may be read from."""
-    return (root / name).is_symlink() or file_inside(root, name) is not None
+    return os.path.islink(root / name) or file_inside(root, name) is not None
 
 
 def client_settings(manifest: Any, key: str | None) -> dict[str, Any] | None:
@@ -376,7 +377,7 @@ def read_bundle(subject_path: Path, target: str) -> Bundle:
 def manifests_in(root: Path) -> list[str]:
     """Every plugin manifest this folder carries, whichever client it is for."""
     names = dict.fromkeys(m for info in table().values() for m in info["manifests"])
-    return [m for m in names if (Path(root) / m).is_file()]
+    return [m for m in names if os.path.isfile(Path(root) / m)]
 
 
 def user_setting(target: str) -> str:
@@ -444,6 +445,28 @@ def hooks_in(bundle: Bundle) -> list[Hook]:
                 )
                 index_by_event[event] = index + 1
     return discovered
+
+
+def not_commands(bundle: Bundle, target: str) -> list[Hook]:
+    """The hooks this client runs that are no command: a web address, a prompt, a tool.
+
+    `command` holds their kind. They are not started here, so what they say is never heard.
+    """
+    rules = facts("rules").get(target)
+    if rules is None:
+        return []
+    kinds = {k for k in rules["handlers"] if k != "command"} - set(rules["skipped_handlers"])
+    found = []
+    for doc in bundle.docs:
+        for event, entry in event_entries(doc):
+            for handler in handlers_in(entry):
+                kind = handler.get("type")
+                if isinstance(kind, str) and kind in kinds:
+                    where, inside = entry.get("matcher"), doc.source.endswith(".md")
+                    found.append(
+                        Hook(event, len(found), kind, doc.source, None, handler, {}, where, inside)
+                    )
+    return found
 
 
 def discover_hooks(subject_path: Path, target: str) -> list[Hook]:

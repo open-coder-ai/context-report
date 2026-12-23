@@ -29,7 +29,11 @@ _MARKS = {
     "starts": ("Can start", "good", "Its script is there and can be run. Nothing was run."),
     "failed": ("Failed", "bad", "It was started here, and it ended with an error."),
     "broken": ("Broken", "bad", "It cannot work as written."),
-    "over": ("Over limit", "bad", "It is more than a limit you set. It may still work."),
+    "over": (
+        "Over limit",
+        "bad",
+        "A limit you set is passed or can't be checked. It may still work.",
+    ),
     "warning": ("Check", "warn", "It may not do what you expect."),
     "unknown": ("Can't tell", "", "This check could not judge it."),
 }
@@ -142,6 +146,7 @@ def _unseen(checked: list[Checked], *, ran: bool) -> str:
         out.append("Whether a hook's matcher picks the tools you mean.")
     if any(c.target == "codex_cli" and c.hooks for c in checked):
         out.append("Whether the hooks are trusted: Codex runs none until the user trusts them.")
+    out.extend(impact.how(t) for t in dict.fromkeys(c.target for c in checked if c.tokens))
     out.extend(dict.fromkeys(n for c in checked if c.tokens for n in c.tokens["notCounted"]))
     out.append("Anything about Windows.")
     return "<ul>" + "".join(f"<li>{_text(line)}</li>" for line in out) + "</ul>"

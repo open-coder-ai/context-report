@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -29,10 +30,10 @@ def kind_of(path: Path) -> str:
         raise ValueError(f"{path}: not a plugin, skill or Markdown file; name its --kind")
     if discover.manifests_in(path):
         return "plugin"
-    if (path / "SKILL.md").is_file():
+    if os.path.isfile(path / "SKILL.md"):
         return "skill"
     known = ("hooks/hooks.json", "skills", "commands", "agents", "com.github.copilot")
-    if any((path / k).exists() for k in known):
+    if any(os.path.exists(path / k) for k in known):
         return "plugin"
     raise ValueError(
         f"{path}: found no plugin manifest, SKILL.md, hooks/ or skills/ here; name its --kind, or "
@@ -43,7 +44,7 @@ def kind_of(path: Path) -> str:
 def _root_manifest_targets(path: Path) -> list[str]:
     """Who a root `plugin.json` is for: every client that reads the open format, or Copilot, whose
     own manifest has the same name."""
-    if not (path / discover.OPEN_MANIFEST).is_file():
+    if not os.path.isfile(path / discover.OPEN_MANIFEST):
         return []
     body, _ = discover.load_json(path, discover.OPEN_MANIFEST)
     formats = {t: (discover.layout(t) or {}).get("open_format") for t in discover.targets()}
@@ -57,7 +58,7 @@ def _root_manifest_targets(path: Path) -> list[str]:
 
 def manifest_targets(path: Path) -> list[str]:
     """The agents whose manifest this plugin carries."""
-    own = [t for m, t in _OWN_MANIFEST.items() if (path / m).is_file()]
+    own = [t for m, t in _OWN_MANIFEST.items() if os.path.isfile(path / m)]
     return list(dict.fromkeys([*own, *_root_manifest_targets(path)]))
 
 
@@ -93,7 +94,7 @@ def marketplace_of(root: Path) -> Marketplace | None:
     for target in discover.targets():
         info = discover.layout(target) or {}
         for listing in info["marketplaces"]:
-            if not (root / listing).is_file():
+            if not os.path.isfile(root / listing):
                 continue
             if (root / listing) not in seen:
                 seen.add(root / listing)

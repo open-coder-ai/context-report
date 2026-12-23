@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from context_report.produce.cost import METHOD
 from context_report.produce.discover import discover_hooks, is_plugin
 from context_report.produce.findings import PROBLEM
 from context_report.produce.run import EXEC_ATTRIBUTES, declares_hooks, derived_rows
@@ -24,6 +25,8 @@ from context_report.verify import Diff, recompute_rows, rows_match
 
 #: More latency samples than this would let a report keep its verifier busy for hours.
 MAX_SAMPLES = 1000
+#: What `cost.context_tokens` was counted by in reports of 0.1.0 to 0.4.0.
+_OLDER_METHODS = ("approx-regex-v1", "approx-regex-v2")
 
 
 @dataclass(frozen=True)
@@ -123,6 +126,17 @@ def _really_is(subject: Path, kind: str, target: str, given: str | None) -> str 
     return alone if hidden else None
 
 
+def _counted_otherwise(reported: list[dict[str, Any]]) -> dict[str, str]:
+    """The rows an older version counted in its own way, and which are neither true nor false."""
+    return {
+        row["attribute"]: f"it was counted by another method, {method}; this version counts by "
+        f"{METHOD}. Ask for a report made with this version, or check it with the one that made it"
+        for row in reported
+        if row["attribute"] == "cost.context_tokens" and row["basis"] == RE_DERIVABLE
+        if (method := (row.get("conditions") or {}).get("tokenizer")) in _OLDER_METHODS
+    }
+
+
 def _given(hook_command: str | None, kind: str) -> str | None:
     """The command the caller knows, for a report that is about one."""
     if hook_command and kind == "plugin":
@@ -168,11 +182,12 @@ def recompute(
             target=target["name"],
             binding=binding,
             env=env,
-            n=1 if refused else n,
+            n=1 if "cost.latency_ms" in refused else n,
             run_hooks=run_hooks,
             hook_command=given,
         )
     }
+    refused.update(_counted_otherwise(reported))
     for attribute in refused:
         derived.pop(attribute, None)
     not_recomputed = (

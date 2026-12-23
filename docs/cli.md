@@ -48,15 +48,28 @@ The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three l
 | `hooks` | For each hook that ran: its name, the `tokens` it gave the model, and `when`: `session` (at the start of every session, on top of `alwaysOn`), `prompt` (with every prompt), `tool` (with a tool call), `agent` (in a separate agent), `skill` (only while the skill that holds the hook is in use) or `other`. |
 | `onInvoke`, `largest` | When the skills and commands are used, all together. |
 | `separate`, `separateAgents`, `largestSeparate` | The instructions of the plugin's own agents, and of skills that run in an agent of their own (`context: fork`), and how many there are. They never enter this session. |
-| `ifOpened`, `filesBesideSkills`, `largestIfOpened` | Other Markdown files in the skills' folders, and how many. They cost something only if the agent opens them. |
+| `ifOpened`, `filesBesideSkills`, `largestIfOpened` | Other Markdown files in the skills' folders, any text of the plugin the skills name, and how many. They cost something only if the agent opens them. |
+| `runsApart` | The skills that run in an agent of their own. They are part of `separate`. |
 | `keptOfASkill`, `longerThanKept` | How many tokens of a skill stay when a long session is shortened, as the vendor documents it, or `null` when it does not, and the parts that are longer. The agent may keep more than it promises. |
 | `atLeast` | Whether something that is not counted comes on top in every session. |
-| `notCounted` | What was left out. |
+| `notCounted` | What was left out, and why. |
+| `estimate` | How the numbers are made: `method`, `percent` (tokens for 100 words and marks), `range` (between which numbers most texts were) and `said`, the same in words. |
 
 **Limits.** `--max-skill` holds for each skill and command that is loaded into the session, `--max-session` for
-`alwaysOn` and the hooks whose `when` is `session`. The agents differ, so give `--target` too when the limit is meant for
-one. The numbers are estimates: for Claude Code a text may take about a tenth more. When a hook that speaks at the start
-of a session was not started, `--max-session` warns that the limit may be passed; with `--strict` that fails.
+`alwaysOn` and the hooks whose `when` is `session`. `tokens.limits` repeats them. A skill that runs in an agent of its
+own has no limit; the output says so. The numbers are estimates: for Claude Code a text may take about a tenth more.
+
+A limit that could not be checked is not met:
+
+| What is in the way | Result |
+| :--- | :--- |
+| A part that is not text, or more than is read here | a problem |
+| A session-start hook that was started and failed, or whose end does not tell what it adds | a problem, for `--max-session` |
+| A session-start hook that was not started, because `--run` was not given | a warning, for `--max-session` |
+| MCP servers, or a session-start hook that is no command: neither is ever measured here | a warning, for `--max-session` |
+
+With `--strict` the warnings fail too. Give `--target` when a limit is meant for one agent: then that agent is checked
+even if its manifest is gone. Without it, only the agents that have a manifest are checked, and the output names them.
 
 A hook's `status`:
 

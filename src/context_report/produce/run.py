@@ -310,7 +310,9 @@ def derived_rows(  # noqa: PLR0913 -- keyword-only; everything a row's inputHash
         rows = _plugin_exec_rows(subject, target, env, n, binding, run_hooks=run_hooks)
         bundle = discover.read_bundle(subject, target)
         rows = _told_of_unread(rows, bundle.unread_parts, binding)
-        manifest, said = bundle.manifest, added.unmeasured(target, discover.hooks_in(bundle))
+        manifest = bundle.manifest
+        said = added.unmeasured(target, discover.hooks_in(bundle))
+        said += added.unstarted(target, discover.not_commands(bundle, target))
     else:
         manifest, said = None, []
         if hook_command:

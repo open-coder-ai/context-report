@@ -100,6 +100,9 @@ the agent may open or not.
   tokens were taken for 100 words and marks, for the model this agent uses.
 - `NotApplicable`: there is no text to count.
 
+The method has a name, `conditions.tokenizer`. A row counted by an older one is neither true nor false for this version:
+`verify` says that it cannot be checked, and asks for a new report.
+
 `values.notCounted` says what is missing from the count, such as the tool descriptions of an MCP server, or what hooks
 add while the agent works. `check --run` measures the hooks' part.
 

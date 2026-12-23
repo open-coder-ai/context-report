@@ -26,7 +26,8 @@ from context_report.produce.conformance import OLD_RULES_DAYS, never_runs, rules
 from context_report.produce.conformance import findings as structure_findings
 from context_report.produce.cost import context_tokens_row
 from context_report.produce.findings import PROBLEM, Checked, Finding, problem, warning
-from context_report.produce.parts import beside, parts_of, uncounted
+from context_report.produce.parts import beside, mcp_list, parts_of, uncounted
+from context_report.produce.paths import file_inside, inside
 from context_report.produce.reachability import (
     Attempt,
     HookError,
@@ -201,10 +202,11 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
     target = target or (targets_of(path)[0] if kind == "plugin" else DEFAULT_TARGET)
     found = structure_findings(path, kind, target, listed=listed)
     hooks: dict[str, dict[str, str]] = {}
-    manifest, declared, put = None, [], {}
+    manifest, declared, others, put = None, [], [], {}
     if kind == "plugin":
         bundle = discover.read_bundle(path, target)
         manifest, declared = bundle.manifest, discover.hooks_in(bundle)
+        others = discover.not_commands(bundle, target)
         hooks, hook_findings, put = _check_hooks(declared, path, target, run=run, env=env or {})
         found.extend(hook_findings)
     for h in discover.lone_hooks(path, kind, target):
@@ -216,9 +218,15 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
         found.append(problem(path.name, "can't be read as UTF-8 text", "save it as UTF-8"))
     alive = [h for h in declared if hooks[h.hook_id]["status"] != static.BROKEN]
     left_out = [*uncounted(path, kind, target, manifest), *more.left_out]
-    tokens = impact.summary(row, target, left_out, hooks=alive, added=put if run else None)
+    tokens = impact.summary(
+        row, target, left_out, hooks=alive, others=others, added=put if run else None
+    )
     if limits and tokens:
-        found.extend(impact.over(limits, row, tokens, target, alive))
+        tokens["limits"] = dataclasses.asdict(limits)
+        mcp = mcp_list(path, target, manifest) or ""
+        found.extend(
+            impact.over(limits, row, tokens, target, alive, others=others, ran=run, mcp=mcp)
+        )
     found.sort(key=lambda f: f.severity != PROBLEM)  # problems first, otherwise in file order
     folder = str(path if path.is_dir() else path.parent)
     return Checked(path.resolve().name, kind, target, found, hooks, tokens, folder)
@@ -362,7 +370,9 @@ def _check_all(args: argparse.Namespace) -> tuple[list[Checked], list[Finding]]:
 
 def _has_parts(root: Path) -> bool:
     """A marketplace's own folder may be a plugin without a manifest; its files say so."""
-    return (root / "hooks" / "hooks.json").is_file() or any(root.glob("skills/*/SKILL.md"))
+    skills = inside(root, "skills")  # a link out of the repository is not listed
+    has_skill = skills is not None and any(skills.glob("*/SKILL.md"))
+    return has_skill or file_inside(root, "hooks/hooks.json") is not None
 
 
 def _document(checked: list[Checked], listing: list[Finding], *, passed: bool) -> dict[str, Any]:
@@ -380,6 +390,12 @@ def _text(checked: list[Checked], listing: list[Finding], *, ran: bool) -> str:
         f"{f.severity.upper()} {f.path}: {printable(f.message)}\n  fix: {f.fix}\n" for f in listing
     ]
     parts.extend(_render(c, ran=ran) for c in checked)
+    if checked:
+        agents = ", ".join(dict.fromkeys(c.target for c in checked))
+        parts.append(f"Checked for: {agents}\n")
+    counted = dict.fromkeys(c.target for c in checked if c.tokens)
+    if counted:
+        parts.append("".join(f"{impact.how(t)}\n" for t in counted))
     age = rules_age()
     if age > OLD_RULES_DAYS:
         parts.append(
