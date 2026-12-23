@@ -3,21 +3,28 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
-## [0.5.1] - 2026-12-23
+## [0.6.0] - 2026-12-23
+
+0.5.1 was prepared and never published; what it had is in here.
 
 ### Changed
 
+- The number for every session counts the list of skills and agents as the model gets it. For Claude Code that is the
+  plugin's name before each part and the tools of each agent, 15 to 43% more for three plugins; compared letter for
+  letter with the list in its own session log. For Codex it is the form in its source code. A tight `--max-session`
+  can fail now. What a skill costs when it is used is the same, so nothing changes for `--max-skill`.
+- For Copilot and Cursor, whose form is not known, `check` says so under "not counted" and counts as before.
+- The rows of `cost.context_tokens` name the new way in `conditions.surface`. `verify` still checks reports of 0.5.0 in
+  the way they were counted, and marks that row "counted the old way".
 - The likely range for Claude Code is 1.38 to 1.75 instead of 1.37 to 1.66: a second measurement, in eight more
-  contexts, was wider at the top. The count itself is the same, so reports of 0.5.0 stay valid.
+  contexts, was wider at the top.
 - The advice for `--max-skill` is 4200 instead of 4400, for the same reason.
 
 ### Added
 
-- `check` says next to the number for every session what it leaves out for Claude Code: its own list has the plugin's
-  name before each skill and agent, and the tools of each agent. For three plugins that was 15 to 43% more. In `--json`
-  it is `listAdds`.
 - What 543 published plugins add to the context, as a yardstick: `paper/measurements/context-survey`.
 - The count beside Claude Code's own estimate, for four plugins: `paper/measurements/context-sample`.
+- `docs/what-context-costs.md`: the formula for the price of context, with one dated example.
 
 ## [0.5.0] - 2026-12-23
 
@@ -321,7 +328,7 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
-[0.5.1]: https://github.com/open-coder-ai/context-report/compare/v0.5.0...v0.5.1
+[0.6.0]: https://github.com/open-coder-ai/context-report/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/open-coder-ai/context-report/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/open-coder-ai/context-report/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/open-coder-ai/context-report/compare/v0.2.0...v0.3.0

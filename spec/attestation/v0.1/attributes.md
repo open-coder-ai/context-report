@@ -346,7 +346,10 @@ description).
 
 **Shape**: `measurement` — `unit: "tokens"`, the **always-on** count: an instruction file or an
 always-applied rule whole, and of a skill, command or subagent only what the agent lists before it is
-opened (name, description, `when_to_use`). `conditions.surface` is `"always-on"`. `n` is typically
+opened (name, description, `when_to_use`). `conditions.surface` says how these were counted:
+`"always-on-as-listed"` in the form the agent gives them to the model, with the plugin's name before
+each and what stands around it, where that form is known; `"always-on"` by name and description
+alone, as context-report did until 0.5. A verifier counts a row in the way it names. `n` is typically
 `1` for a single deterministic count, but MAY be greater when sampling multiple injection contexts
 (e.g. the count varies with how many other skills are installed alongside it). `values.onInvoke` is
 the total of the skill and command bodies loaded only on use, never added to `measurement`, since no

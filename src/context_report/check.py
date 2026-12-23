@@ -30,6 +30,7 @@ from context_report.produce.parts import (
     mcp_list,
     out_of_reach,
     parts_of,
+    plugin_name,
     uncounted,
 )
 from context_report.produce.paths import file_inside, inside
@@ -218,7 +219,9 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
         hooks[h.hook_id] = {"status": static.UNKNOWN, "detail": ALONE}
     parts = parts_of(path, kind, target, manifest)
     more = beside(path, parts)
-    row = context_tokens_row([*parts, *more.parts], root=path, target=target)
+    row = context_tokens_row(
+        [*parts, *more.parts], root=path, target=target, plugin=plugin_name(manifest)
+    )
     if kind == "instruction-file" and not row.measurement:
         found.append(problem(path.name, "can't be read as UTF-8 text", "save it as UTF-8"))
     alive = [h for h in declared if hooks[h.hook_id]["status"] != static.BROKEN]

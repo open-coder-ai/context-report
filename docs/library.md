@@ -52,6 +52,7 @@ for attribute, row in ((d.attribute, d.recomputed_row) for d in again.diffs):
 ```
 
 With `run_hooks=False` nothing runs, and `again.not_recomputed` names the rows that still rest on the sender's word.
+`again.noted` names a row that was checked in an older way of counting.
 
 ## A plugin author's CI making one
 

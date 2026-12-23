@@ -104,7 +104,7 @@ def _row_left_out(stmt: dict) -> None:
 @pytest.mark.parametrize(
     ("tamper", "says"),
     [
-        (_fewer_tokens, "report says 1, the artifact gives 3"),
+        (_fewer_tokens, "report says 1, the artifact gives 6"),
         (_fewer_tokens_called_environment, "cost.context_tokens"),
         (_unmeasured_as_passed, "report says PASSED, the artifact gives NotAvailable"),
         (_other_values, "its values differ"),
@@ -206,3 +206,44 @@ def test_without_a_subject_the_output_says_nothing_was_checked(
     path.write_text(json.dumps(report))
     assert main(["verify", str(path)]) == 0
     assert "no row was checked against the artifact" in capsys.readouterr().out
+
+
+OLD_REPORT = Path(__file__).parent / "fixtures" / "report-0.5.0.json"
+OLD_FILES = {
+    ".claude-plugin/plugin.json": '{"name": "p", "version": "1.0.0", "description": "d"}\n',
+    "agents/a.md": "---\nname: a\ndescription: Does a\ntools: Read\n---\nword word\n",
+    "skills/s/SKILL.md": "---\nname: s\ndescription: Does s\n---\nSee more.md.\n",
+    "skills/s/more.md": "word word word\n",
+}
+
+
+@pytest.fixture
+def old_plugin(tmp_path: Path) -> Path:
+    for name, text in OLD_FILES.items():
+        path = tmp_path / "p" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode())
+    return tmp_path / "p"
+
+
+def test_a_report_the_released_0_5_0_made_is_still_checked(
+    tmp_path: Path, old_plugin: Path, capsys
+) -> None:
+    old = json.loads(OLD_REPORT.read_text("utf-8"))
+    assert old["predicate"]["producer"]["version"]["context-report"] == "0.5.0"
+    assert _verify(tmp_path, old, old_plugin) == 0
+    said = capsys.readouterr().out
+    assert "matches; counted the old way: names and descriptions" in said
+    assert recompute(old, old_plugin).noted.keys() == {"cost.context_tokens"}
+    _fewer_tokens(old)
+    assert _verify(tmp_path, old, old_plugin) == 1, "the old way is a way to count, not a pass"
+
+
+def test_a_row_can_not_name_a_way_of_counting_of_its_own(
+    tmp_path: Path, old_plugin: Path, capsys
+) -> None:
+    for surface in ("nothing", "always-on-as-listed", ["always-on"], None):
+        old = json.loads(OLD_REPORT.read_text("utf-8"))
+        _row(old, "cost.context_tokens")["conditions"]["surface"] = surface
+        assert _verify(tmp_path, old, old_plugin) == 1
+        assert "counted the old way" not in capsys.readouterr().out

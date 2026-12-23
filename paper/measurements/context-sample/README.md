@@ -40,25 +40,26 @@ a skill. An older model may take fewer tokens.
 **Against Claude Code's own estimate**, `claude plugin details` of version 2.1.357, for four plugins at the very same
 version. It calls itself an estimate too and does not say how it counts, so this is a comparison and not the truth.
 
-| In every session | This tool | Claude Code |
+| In every session | This tool | Claude Code's estimate |
 | :--- | ---: | ---: |
-| engineering-loop 0.3.151 | 2,668 | 2,780 |
-| claude-security 0.13.1 | 1,704 | 1,944 |
-| frontend-design 1.1.1 | 59 | 80 |
+| engineering-loop 0.3.151 | 3,224 | 2,780 |
+| claude-security 0.13.1 | 2,441 | 1,944 |
+| frontend-design 1.1.1 | 68 | 80 |
 | session-verdict 0.2.86 | 0 | 88 |
 
-Part by part, this tool says 5% less for what stands in every session (the middle of 49 parts) and 9% more for a text
-when it is used (the middle of 54).
+A text when it is used counts 9% more here than there (the middle of 54 parts).
 
 The last line differs because Claude Code's documentation says that a skill with `disable-model-invocation` is not in
 the context, and its command counts it all the same. In a real session with these plugins, the five such skills were
 indeed not in the list the model gets.
 
-**What this tool does not count yet.** That list also has the plugin's name before each skill and agent, and the tools
-of each agent behind it. Written as in that session, the parts of engineering-loop take about 3,224 tokens in every
-session instead of 2,668, those of claude-security 2,441 instead of 1,704, and that of frontend-design 68 instead of 59.
-So for Claude Code the number for every session is too low, most of all for a plugin with many agents. On the other
-side, Claude Code shortens the descriptions when many skills are installed.
+**Against the list the model really gets.** Claude Code writes that list into its own session logs. We compared the one of
+version 2.1.357 with the lines this tool counts for the first three plugins. All 34 agents are the same to the letter.
+So are the 17 skills, as far as they go: Claude Code had cut 10 of them short, which it does when many skills are
+installed. Then the number for every session is too high. Versions 2.1.354 to 2.1.356 write the list in the same form.
+An agent that names no tools was not among them; how it is listed is our assumption.
+
+Until 0.5 this tool counted the names and descriptions only. The same three plugins now come to 15 to 43% more.
 
 `claude plugin details` calls every hook "harness-only — no model context cost". That is not always so. Anthropic's
 own `explanatory-output-style` has nothing but a hook, which gives the model about 390 tokens at the start of every

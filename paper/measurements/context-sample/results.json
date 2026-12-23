@@ -24,7 +24,6 @@
      }
     ],
     "largestAlwaysOn": [],
-    "listAdds": null,
     "largest": [
      {
       "path": "skills/session-verdict/SKILL.md",
@@ -64,7 +63,7 @@
     "SessionStart:0": "ran"
    },
    "tokens": {
-    "alwaysOn": 60,
+    "alwaysOn": 66,
     "onInvoke": 3081,
     "separate": 0,
     "hooks": [
@@ -77,10 +76,9 @@
     "largestAlwaysOn": [
      {
       "path": "skills/session-verdict/SKILL.md",
-      "tokens": 60
+      "tokens": 66
      }
     ],
-    "listAdds": null,
     "largest": [
      {
       "path": "skills/session-verdict/SKILL.md",
@@ -105,7 +103,9 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times"
     },
-    "notCounted": [],
+    "notCounted": [
+     "the path of each skill, which some versions of codex_cli put in their list"
+    ],
     "limits": {
      "skill": null,
      "session": null
@@ -136,7 +136,6 @@
       "tokens": 60
      }
     ],
-    "listAdds": null,
     "largest": [
      {
       "path": "skills/session-verdict/SKILL.md",
@@ -161,7 +160,9 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
     },
-    "notCounted": [],
+    "notCounted": [
+     "how cursor writes its list of skills, which is not known"
+    ],
     "limits": {
      "skill": null,
      "session": null
@@ -174,25 +175,24 @@
    "findings": [],
    "hooks": {},
    "tokens": {
-    "alwaysOn": 279,
+    "alwaysOn": 382,
     "onInvoke": 3445,
     "separate": 3734,
     "hooks": [],
     "largestAlwaysOn": [
      {
+      "path": "agents/explainer.md",
+      "tokens": 116
+     },
+     {
       "path": "skills/code-manifest/SKILL.md",
-      "tokens": 89
+      "tokens": 98
      },
      {
       "path": "skills/check-report/SKILL.md",
-      "tokens": 87
-     },
-     {
-      "path": "agents/explainer.md",
-      "tokens": 56
+      "tokens": 96
      }
     ],
-    "listAdds": "about 15 to 43%",
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -243,21 +243,20 @@
    "findings": [],
    "hooks": {},
    "tokens": {
-    "alwaysOn": 117,
+    "alwaysOn": 129,
     "onInvoke": 2296,
     "separate": 0,
     "hooks": [],
     "largestAlwaysOn": [
      {
       "path": "skills/code-manifest/SKILL.md",
-      "tokens": 59
+      "tokens": 65
      },
      {
       "path": "skills/check-report/SKILL.md",
-      "tokens": 58
+      "tokens": 64
      }
     ],
-    "listAdds": null,
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -287,7 +286,8 @@
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times"
     },
     "notCounted": [
-     "agents/, which codex_cli is not documented to load"
+     "agents/, which codex_cli is not documented to load",
+     "the path of each skill, which some versions of codex_cli put in their list"
     ],
     "limits": {
      "skill": null,
@@ -319,7 +319,6 @@
       "tokens": 35
      }
     ],
-    "listAdds": null,
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -357,7 +356,9 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
     },
-    "notCounted": [],
+    "notCounted": [
+     "how cursor writes its list of skills, which is not known"
+    ],
     "limits": {
      "skill": null,
      "session": null
@@ -388,7 +389,6 @@
       "tokens": 41
      }
     ],
-    "listAdds": null,
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -430,7 +430,9 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
     },
-    "notCounted": [],
+    "notCounted": [
+     "how copilot writes its list of skills, which is not known"
+    ],
     "limits": {
      "skill": null,
      "session": null
@@ -447,7 +449,7 @@
     "PostToolUse:0": "ran"
    },
    "tokens": {
-    "alwaysOn": 2668,
+    "alwaysOn": 3224,
     "onInvoke": 93222,
     "separate": 34960,
     "hooks": [
@@ -470,18 +472,17 @@
     "largestAlwaysOn": [
      {
       "path": "skills/project-lead/SKILL.md",
-      "tokens": 170
+      "tokens": 179
      },
      {
       "path": "skills/setup/SKILL.md",
-      "tokens": 158
+      "tokens": 167
      },
      {
-      "path": "skills/idea-to-pr/SKILL.md",
-      "tokens": 147
+      "path": "skills/idea-to-pr/agents/backlog-challenger-agent.md",
+      "tokens": 164
      }
     ],
-    "listAdds": "about 15 to 43%",
     "largest": [
      {
       "path": "skills/rules/SKILL.md",
@@ -588,7 +589,7 @@
     "PreToolUse:0": "ran"
    },
    "tokens": {
-    "alwaysOn": 941,
+    "alwaysOn": 1025,
     "onInvoke": 62146,
     "separate": 0,
     "hooks": [
@@ -601,18 +602,17 @@
     "largestAlwaysOn": [
      {
       "path": "skills/project-lead/SKILL.md",
-      "tokens": 113
+      "tokens": 119
      },
      {
       "path": "skills/setup/SKILL.md",
-      "tokens": 105
+      "tokens": 111
      },
      {
       "path": "skills/idea-to-pr/SKILL.md",
-      "tokens": 98
+      "tokens": 104
      }
     ],
-    "listAdds": null,
     "largest": [
      {
       "path": "skills/rules/SKILL.md",
@@ -658,7 +658,9 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times"
     },
-    "notCounted": [],
+    "notCounted": [
+     "the path of each skill, which some versions of codex_cli put in their list"
+    ],
     "limits": {
      "skill": null,
      "session": null
@@ -697,7 +699,6 @@
       "tokens": 98
      }
     ],
-    "listAdds": null,
     "largest": [
      {
       "path": "skills/rules/SKILL.md",
@@ -756,7 +757,9 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
     },
-    "notCounted": [],
+    "notCounted": [
+     "how cursor writes its list of skills, which is not known"
+    ],
     "limits": {
      "skill": null,
      "session": null

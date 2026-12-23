@@ -304,7 +304,17 @@
       103
     ],
     "percent_said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times",
-    "reader": "codex"
+    "reader": "codex",
+    "list": {
+      "line": "- {name}: {description}",
+      "joined_by": " - ",
+      "tools": null,
+      "all_tools": null,
+      "more": "the path of each skill, which some versions of codex_cli put in their list",
+      "source": "https://github.com/openai/codex/blob/46819280253eb9f1eb4a2d4ea19b50cccaa055a9/codex-rs/ext/skills/src/render.rs",
+      "most": 1024,
+      "cut": "..."
+    }
   },
   "watch": [
     {

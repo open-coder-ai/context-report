@@ -7,6 +7,7 @@ import sys
 
 from context_report import rows
 from context_report.produce.cost import (
+    NAMES_ONLY,
     context_tokens_row,
     latency_rows,
     pretooluse_payload,
@@ -178,10 +179,15 @@ def test_a_skill_is_counted_by_its_listing_and_its_body_apart(tmp_path):
     skill = tmp_path / "SKILL.md"
     skill.write_text("---\nname: deploy\ndescription: Ship it safely\n---\n" + "word " * 300)
     row = context_tokens_row([Part(SKILL, skill)], root=tmp_path)
-    assert row.measurement.mean == 6  # deploy, Ship, it, safely: 4 words, and half as much again
+    # - deploy : Ship it safely, half as much again
+    assert row.measurement.mean == 9
     assert row.values["onInvoke"] == 450
-    assert row.values["perFile"]["SKILL.md"] == {"alwaysOn": 6, "onInvoke": 450}
-    assert row.conditions["surface"] == "always-on"
+    assert row.values["perFile"]["SKILL.md"] == {"alwaysOn": 9, "onInvoke": 450}
+    assert row.conditions["surface"] == "always-on-as-listed"
+    old = context_tokens_row([Part(SKILL, skill)], root=tmp_path, surface=NAMES_ONLY)
+    assert old.measurement.mean == 6  # deploy, Ship, it, safely
+    assert old.conditions["surface"] == "always-on"
+    assert old.input_hash != row.input_hash
 
 
 def test_what_the_count_leaves_out_is_on_the_row(tmp_path):

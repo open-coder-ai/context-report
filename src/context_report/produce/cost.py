@@ -16,9 +16,12 @@ from pathlib import Path
 from context_report.produce.layout import facts
 from context_report.produce.parts import (
     AGENT,
+    LISTED,
     REFERENCE,
+    Listing,
     Part,
     is_always_whole,
+    list_form,
     runs_apart,
     split_text,
 )
@@ -49,8 +52,9 @@ MAX_LOADED_BYTES = 10_000_000
 #: The keys under which a part's body is counted: loaded when it is used, in an agent of its own,
 #: or only if the agent opens the file.
 _ON_USE, _APART, _IF_OPENED = "onInvoke", "separate", "ifOpened"
-#: Which part of the context the headline number counts.
-SURFACE = "always-on"
+#: Which part of the context the headline number counts: with the agent's list as it writes it, and
+#: as it was until 0.5, with the names and descriptions alone.
+SURFACE, NAMES_ONLY = "always-on-as-listed", "always-on"
 
 
 def pretooluse_payload(tool: str = "Bash", command: str = "ls") -> dict:
@@ -188,7 +192,7 @@ def _start_of(path: Path) -> tuple[str, bytes, int]:
     return codecs.getincrementaldecoder("utf-8")().decode(data, final=whole), data, size
 
 
-def _count_parts(named: list[tuple[str, str, Path]], target: str) -> _Counted:
+def _count_parts(named: list[tuple[str, str, Path]], target: str, listing: Listing) -> _Counted:
     """Count the start of every part first, where its name and description are, then the bodies.
 
     What stands in every session is small, so no body, however long, may keep it from being counted.
@@ -202,7 +206,7 @@ def _count_parts(named: list[tuple[str, str, Path]], target: str) -> _Counted:
         except (OSError, UnicodeDecodeError):
             (out.no_text if kind == REFERENCE else out.skipped).append(name)
             continue
-        always, _ = split_text(kind, start, target, name)
+        always, _ = split_text(kind, start, target, name, listing)
         body = _APART if runs_apart(kind, start, target) else _ON_USE
         body = _IF_OPENED if kind == REFERENCE else body
         out.apart += [name] * (body == _APART and kind != AGENT)
@@ -218,7 +222,7 @@ def _count_parts(named: list[tuple[str, str, Path]], target: str) -> _Counted:
             _give_up(out, name, kind, later=later)
             continue
         room -= size * (kind != REFERENCE)
-        always, on_use = split_text(kind, data.decode("utf-8"), target, name)
+        always, on_use = split_text(kind, data.decode("utf-8"), target, name, listing)
         out.per_file[name] = {"alwaysOn": estimate(always, target), body: estimate(on_use, target)}
         out.hashed.append((name, kind, hashlib.sha256(data).hexdigest()))
     for names in (out.skipped, out.unread_bodies, out.no_text):
@@ -251,6 +255,8 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
     root: Path | None = None,
     target: str = "claude_code",
     method: str = METHOD,
+    surface: str = SURFACE,
+    plugin: str | None = None,
     left_out: list[str] | None = None,
     binding: tuple[object, ...] = (),
 ) -> Row:
@@ -262,6 +268,9 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
     own prompt is in `values.separate`: it fills a context of its own, never this session's. What
     lies beside a skill is in `values.ifOpened`: it costs something only if the agent opens it.
 
+    `plugin` is the name the agent puts before each listed part. `surface` is `NAMES_ONLY` to count
+    as this tool did until 0.5.
+
     Files are named relative to `root` (the subject) in `values.perFile` and the `inputHash`, so
     the row recomputes to the same hash wherever the subject is checked out. A file that cannot be
     read as utf-8 is listed under `values.skipped`, one of which only the listing was read under
@@ -271,8 +280,12 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
     # A file reached under two names is one file.
     found = {_subject_relative(p.path, root): (p.kind, p.path) for p in parts}
     named = [(name, kind, path) for name, (kind, path) in sorted(found.items())]
-    seen = _count_parts(named, target)
+    written = surface == SURFACE
+    seen = _count_parts(named, target, Listing(plugin, as_written=written))
     per_file, hashed = seen.per_file, sorted(seen.hashed)
+    listed = any(kind in LISTED and per_file.get(n, {}).get("alwaysOn") for n, kind, _ in named)
+    if written and listed and (more := list_form(target).get("more")):
+        left_out = [*(left_out or []), more]
 
     if not per_file:
         none = not_measured(
@@ -308,14 +321,22 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
         attribute="cost.context_tokens",
         basis=RE_DERIVABLE,
         result=PASSED,
-        input_hash=input_hash(*binding, "cost.context_tokens", hashed, method, scale, SURFACE),
+        input_hash=input_hash(
+            *binding,
+            "cost.context_tokens",
+            hashed,
+            method,
+            scale,
+            surface,
+            *([plugin] if written else []),
+        ),
         measurement=Measurement(
             unit="tokens", n=1, mean=total, min=total, max=total, percentiles={}
         ),
         conditions={
             "tokenizer": method,
             "percent": scale,
-            "surface": SURFACE,
+            "surface": surface,
             "files": len(per_file),
         },
         values=values,

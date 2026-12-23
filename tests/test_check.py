@@ -40,7 +40,7 @@ def test_a_sound_plugin_exits_zero(tmp_path: Path, capsys) -> None:
     out = capsys.readouterr().out
     assert "p: plugin for claude_code" in out
     assert "1 found: 1 can start, 0 broken" in out
-    assert "about 6 tokens in every session, 75 more as its parts are used" in out
+    assert "about 12 tokens in every session, 75 more as its parts are used" in out
     assert "0 problems, 0 warnings" in out
 
 

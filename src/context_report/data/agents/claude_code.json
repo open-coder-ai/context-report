@@ -554,7 +554,6 @@
       }
     },
     "skill_kept": 5000,
-    "list_adds": "about 15 to 43%",
     "told_when_lost": true,
     "source": "https://code.claude.com/docs/en/hooks, https://code.claude.com/docs/en/skills",
     "continues": [
@@ -612,6 +611,14 @@
         "mcp_tool",
         "prompt"
       ]
+    },
+    "list": {
+      "line": "- {name}: {description}",
+      "joined_by": " - ",
+      "tools": " (Tools: {tools})",
+      "all_tools": "All tools",
+      "more": null,
+      "source": "the list Claude Code 2.1.357 gave the model, read in its own session log 2026-12-23: 34 agents and 17 skills of three plugins, letter for letter; 2.1.354 to 2.1.356 have the same form. An agent without `tools` was not among them, so `all_tools` is assumed"
     }
   },
   "watch": [
