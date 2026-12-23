@@ -25,9 +25,17 @@ In Claude Code, in tokens:
 
 ## How good the numbers are
 
-**Against a real session.** In one long Claude Code session, the input of the model grew after each tool result by 1.49
-times this tool's count of words and marks: 114 results of 6,000 characters or more, 8 in 10 between 1.37 and 1.66. That
-is where the factor of 1.5 for Claude comes from. It was one session and one model; an older model may take fewer tokens.
+**Against real sessions.** In Claude Code, the input of the model grows after each tool result. We divided that growth by
+this tool's count of words and marks, for each result of 6,000 characters or more:
+
+| | Results | Half at most | 8 in 10 |
+| :--- | ---: | ---: | :--- |
+| One long session | 120 | 1.49 | 1.37 to 1.66 |
+| Eight separate agents, each with a context of its own | 58 | 1.56 | 1.43 to 1.88 |
+| Together | 178 | 1.51 | 1.38 to 1.75 |
+
+That is where the factor of 1.5 for Claude comes from. It was one model and one project, and hardly any of the texts was
+a skill. An older model may take fewer tokens.
 
 **Against Claude Code's own estimate**, `claude plugin details` of version 2.1.357, for the same commits:
 

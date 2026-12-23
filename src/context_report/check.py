@@ -291,7 +291,7 @@ def _render(c: Checked, *, ran: bool) -> str:
 def _tokens(text: str) -> int:
     """A limit: a whole number of tokens, 0 to allow none."""
     if not (text.isascii() and text.isdigit()):
-        raise argparse.ArgumentTypeError(f"{text!r} is not a number of tokens, such as 4400")
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number of tokens, such as 4200")
     return int(text)
 
 

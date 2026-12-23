@@ -22,7 +22,7 @@ inputs:
     default: 'false'
   max-skill:
     description: >-
-      The most tokens one skill or command may take when it is used, such as 4400. More is a problem. Default: no limit.
+      The most tokens one skill or command may take when it is used, such as 4200. More is a problem. Default: no limit.
     required: false
     default: ''
   max-session:

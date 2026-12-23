@@ -1253,7 +1253,7 @@ def test_the_page_says_beside_each_number_how_sure_it_is(tmp_path: Path) -> None
     files = {"skills/s/SKILL.md": _skill("s", 1_000), "agents/a.md": _skill("a", 100)}
     shown = page.render([check(_plugin(tmp_path / "p", **files))], [], ran=False)
     panes = shown.split('<div class="pane">')[1:]
-    assert "<p>About 1,500 tokens</p><small>most likely 1,370 to 1,660</small>" in panes[1]
+    assert "<p>About 1,500 tokens</p><small>most likely 1,380 to 1,750</small>" in panes[1]
     assert all("<small>" in p for p in panes)
     assert len(panes) == 3
     assert impact.likely(0, "claude_code") == "an estimate"

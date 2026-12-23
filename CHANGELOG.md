@@ -3,6 +3,18 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
+## [Unreleased]
+
+### Changed
+
+- The likely range for Claude Code is 1.38 to 1.75 instead of 1.37 to 1.66: a second measurement, in eight more
+  contexts, was wider at the top. The count itself is the same, so reports of 0.5.0 stay valid.
+- The advice for `--max-skill` is 4200 instead of 4400, for the same reason.
+
+### Added
+
+- What 543 published plugins add to the context, as a yardstick: `paper/measurements/context-survey`.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

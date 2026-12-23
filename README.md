@@ -40,7 +40,7 @@ my-plugin: plugin for claude_code
 
 Checked for: claude_code
 
-Tokens for claude_code are estimates: words and marks times 1.5, measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times.
+Tokens for claude_code are estimates: words and marks times 1.5, measured with one Claude model, where 8 in 10 texts took 1.38 to 1.75 times.
 ```
 
 **`--run` runs the plugin's own code, with your permissions.** It works in a copy, so the plugin stays as it
@@ -66,14 +66,17 @@ Point it at a plugin, a skill, an instruction file, or a marketplace repository 
 | In every session | Instruction files, always-applied rules, and the name and description of each skill, command and agent. |
 | From hooks | With `--run`: what each hook gives the model, at the start, with every prompt or with a tool call. Also what is lost, because it is too long or in another agent's form. |
 | When a part is used | The text of a skill or a command, with the largest named. |
-| If the agent opens it | Other Markdown files in a skill's folder, and any text of the plugin a skill names. |
+| If the agent opens it | Other Markdown files in a skill's folder, and any text of the plugin a skill gives a path or a link to. |
 | In a separate agent | The agent's own instructions, and a Claude Code skill with `context: fork`. They fill a context of their own, never your session's. |
 | After a long session is shortened | For Claude Code: the skills over its documented limit, of which only the first part is sure to stay. |
 
 The numbers are estimates, and each output says how they are made. For Claude they were compared with what one real
-session took, where 8 in 10 texts were between 9% under and 11% over; for Codex with OpenAI's public tokenizer. In
+model took, where 8 in 10 texts were between 8% under and 17% over; for Codex with OpenAI's public tokenizer. In
 Copilot and Cursor you choose the model: with a Claude model, count half as much again.
-[What three real plugins cost](paper/measurements/context-sample/README.md) shows it on plugins of our own.
+
+**Is that much?** Of 107 published plugins with text in them, half add at most 230 tokens to every session, and 9 in 10
+at most 1,858. [What plugins add](paper/measurements/context-survey/README.md) has the numbers for each collection, and
+[what three real plugins cost](paper/measurements/context-sample/README.md) shows our own in detail.
 
 ### Ask your agent to do it
 
@@ -134,7 +137,7 @@ Each version is named by its commit, so nobody can change what you run. For a ne
 | `path` | `.` | What to check. |
 | `target` | every agent the plugin has a manifest for | Agents to check for, separated by spaces. |
 | `strict` | `false` | Fail on warnings too. |
-| `max-skill` | no limit | From v0.5.0. The most tokens one skill or command may take when it is used. For Claude Code, 4400 leaves room below the 5,000 it is sure to keep. |
+| `max-skill` | no limit | From v0.5.0. The most tokens one skill or command may take when it is used. For Claude Code, 4200 leaves room below the 5,000 it is sure to keep. |
 | `max-session` | no limit | From v0.5.0. The most tokens the plugin may add to every session. What its hooks add counts only with `run: true`. |
 | `run` | `false` | Also start every hook. This runs the plugin's own code on the runner. It is refused for events that can hold secrets while running someone else's code, such as `pull_request_target`. |
 
