@@ -749,6 +749,17 @@ def test_a_link_with_a_name_no_system_takes_is_no_crash(tmp_path: Path) -> None:
     assert tokens and tokens["filesBesideSkills"] == 1
 
 
+@pytest.mark.parametrize("where", ["skills/x", "commands/x.md", "agents/x.md", "hooks", "x"])
+def test_such_a_link_is_no_crash_anywhere(tmp_path: Path, where: str) -> None:
+    root = _plugin(tmp_path / "p", **{"SKILL.md": _skill("s")})
+    (root / where).parent.mkdir(exist_ok=True)
+    _linked(root / where, "x" * 300)
+    assert check(root).findings, "it leads nowhere, and that is told"
+    assert main(["check", str(root)]) in {0, 1}
+    with pytest.raises(ValueError, match="cannot be covered by the digest"):
+        produce_statement(subject=root, subject_kind="plugin", target="claude_code", n=1)
+
+
 @pytest.mark.skipif(os.name == "nt", reason="needs folders opened by their parent")
 def test_a_tree_deeper_than_any_path_is_no_crash(tmp_path: Path) -> None:
     """F1: made and removed step by step, because no path reaches the bottom."""
@@ -780,13 +791,12 @@ def test_nothing_behind_a_link_out_of_the_plugin_is_listed(
     (outside / "sub" / "SKILL.md").write_text(_skill("secret", 500))
     (outside / "a.md").write_text("word " * 500)
     seen: list[str] = []
-    for name in ("listdir", "scandir"):
 
-        def listed(path: Any = ".", real: Any = getattr(os, name)) -> Any:
-            seen.append(os.path.realpath(path))
-            return real(path)
+    def watched(real: Any) -> Any:
+        return lambda path=".": (seen.append(os.path.realpath(path)), real(path))[1]
 
-        monkeypatch.setattr(os, name, listed)
+    monkeypatch.setattr(os, "listdir", watched(os.listdir))
+    monkeypatch.setattr(os, "scandir", watched(os.scandir))
     full = check(root)
     assert (full.tokens, full.findings) == (empty.tokens, empty.findings)
     assert not [s for s in seen if s.startswith(os.path.realpath(outside))]

@@ -63,6 +63,14 @@ def _below(root: Path) -> Iterator[tuple[str, Path]]:
             yield whole, Path(os.path.relpath(whole, root))
 
 
+def files_below(folder: Path) -> Iterator[Path]:
+    """Every name in this folder that is no folder, a broken link too; no link is followed.
+
+    `Path.rglob` would do, but before Python 3.13 it raises for a name the system cannot hold.
+    """
+    return (Path(here) / n for here, _, names in os.walk(folder) for n in names)
+
+
 def files_in_lower_case(root: Path) -> set[str]:
     """Every file of the plugin as Windows compares names, where `Run.ps1` is also `run.ps1`."""
     names = (n for whole, n in _below(root) if os.path.isfile(whole))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -267,7 +268,7 @@ def _declared_docs(
 
 def _present(root: Path, name: str) -> bool:
     """Whether the plugin has this file, even as a link that leads nowhere it may be read from."""
-    return (root / name).is_symlink() or file_inside(root, name) is not None
+    return os.path.islink(root / name) or file_inside(root, name) is not None
 
 
 def client_settings(manifest: Any, key: str | None) -> dict[str, Any] | None:
@@ -376,7 +377,7 @@ def read_bundle(subject_path: Path, target: str) -> Bundle:
 def manifests_in(root: Path) -> list[str]:
     """Every plugin manifest this folder carries, whichever client it is for."""
     names = dict.fromkeys(m for info in table().values() for m in info["manifests"])
-    return [m for m in names if (Path(root) / m).is_file()]
+    return [m for m in names if os.path.isfile(Path(root) / m)]
 
 
 def user_setting(target: str) -> str:

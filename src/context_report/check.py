@@ -27,6 +27,7 @@ from context_report.produce.conformance import findings as structure_findings
 from context_report.produce.cost import context_tokens_row
 from context_report.produce.findings import PROBLEM, Checked, Finding, problem, warning
 from context_report.produce.parts import beside, parts_of, uncounted
+from context_report.produce.paths import file_inside, inside
 from context_report.produce.reachability import (
     Attempt,
     HookError,
@@ -340,7 +341,9 @@ def _check_all(args: argparse.Namespace) -> tuple[list[Checked], list[Finding]]:
 
 def _has_parts(root: Path) -> bool:
     """A marketplace's own folder may be a plugin without a manifest; its files say so."""
-    return (root / "hooks" / "hooks.json").is_file() or any(root.glob("skills/*/SKILL.md"))
+    skills = inside(root, "skills")  # a link out of the repository is not listed
+    has_skill = skills is not None and any(skills.glob("*/SKILL.md"))
+    return has_skill or file_inside(root, "hooks/hooks.json") is not None
 
 
 def _document(checked: list[Checked], listing: list[Finding], *, passed: bool) -> dict[str, Any]:

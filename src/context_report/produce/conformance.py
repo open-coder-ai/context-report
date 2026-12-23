@@ -459,9 +459,11 @@ def _unread_findings(root: Path, bundle: Bundle, target: str) -> list[Finding]:
                 f"add {layout(target)['manifests'][0]} if the hooks are meant for {target} too",
             )
         )
-    skills = root / "skills"
-    folders = sorted(skills.iterdir()) if skills.is_dir() else []
-    for folder in (f for f in folders if f.is_dir() and inside(root, f.relative_to(root))):
+    skills = inside(root, "skills")  # a link out of the plugin is not listed
+    folders = sorted((root / "skills").iterdir()) if skills and skills.is_dir() else []
+    for folder in (
+        f for f in folders if (own := inside(root, f.relative_to(root))) and own.is_dir()
+    ):
         names = {p.name for p in folder.iterdir()}
         wrong = next((n for n in sorted(names) if n.lower() == "skill.md"), None)
         if wrong and "SKILL.md" not in names:

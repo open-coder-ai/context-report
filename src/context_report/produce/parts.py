@@ -16,7 +16,13 @@ from context_report.frontmatter import (
     split_loosely,
 )
 from context_report.produce.layout import facts, is_open_format, layout
-from context_report.produce.paths import file_inside, holds_something, inside, too_large
+from context_report.produce.paths import (
+    file_inside,
+    files_below,
+    holds_something,
+    inside,
+    too_large,
+)
 
 SKILL, COMMAND, AGENT, RULE, REFERENCE, TEXT = (
     "skill",
@@ -61,12 +67,13 @@ def _markdown(root: Path, folder: Path, kind: str) -> list[Path]:
     """The kind's files in `folder`; a link that leaves the plugin is not one of its files."""
     if inside(root, os.path.relpath(folder, root)) is None:
         return []  # known before anything out there is listed
-    if folder.is_file():
+    if os.path.isfile(folder):
         found = [folder]
     elif kind == SKILL:  # one folder per skill; a SKILL.md deeper down is that skill's own material
-        found = [folder / "SKILL.md", *folder.glob("*/SKILL.md")]
+        own = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+        found = [folder / "SKILL.md", *(folder / n / "SKILL.md" for n in own)]
     else:
-        found = [p for p in folder.rglob("*") if p.suffix in _MARKDOWN]
+        found = [p for p in files_below(folder) if p.suffix in _MARKDOWN]
     return [p for p in found if file_inside(root, os.path.relpath(p, root))]
 
 
@@ -81,7 +88,7 @@ def _plugin_parts(root: Path, target: str, manifest: Any) -> list[Part]:
             continue
         declared = _inside(root, fields.get(f"{kind}s"))
         if where.get("declared_files_only"):
-            declared = [p for p in declared if not p.is_dir()]
+            declared = [p for p in declared if not os.path.isdir(p)]
         keep = not declared or where["declared"] == "add"
         folders = [*([root / f for f in where["folders"]] if keep else []), *declared]
         found = [p for f in folders for p in _markdown(root, f, kind)]
@@ -295,7 +302,7 @@ def uncounted(subject: Path, subject_kind: str, target: str, manifest: Any = Non
     if subject_kind != "plugin":
         return []
     out = []
-    if target == "claude_code" and (Path(subject) / "CLAUDE.md").is_file():
+    if target == "claude_code" and os.path.isfile(Path(subject) / "CLAUDE.md"):
         out.append("CLAUDE.md, which Claude Code does not load from a plugin")
     if _has_mcp_servers(Path(subject), target, manifest):
         out.append(MCP_TOOLS)
