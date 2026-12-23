@@ -360,7 +360,7 @@ def test_one_file_that_cannot_be_read_does_not_blank_the_other_hooks(tmp_path: P
 
 def test_a_list_of_ordinary_patterns_is_judged() -> None:
     assert "picks no claude_code tool" in _said("bash.*|edit.*|write.*|read.*")
-    assert _said("[^)]" + "(|||||)" * 20 + "!") == ""
+    assert "picks no claude_code tool" in _said("[^)]" + "(|||||)" * 20 + "!")
 
 
 def test_the_time_for_all_matchers_of_a_plugin_is_limited(tmp_path: Path) -> None:
@@ -368,3 +368,82 @@ def test_the_time_for_all_matchers_of_a_plugin_is_limited(tmp_path: Path) -> Non
     start = time.perf_counter()
     check(_plugin(tmp_path / "p", {"PreToolUse": hooks}))
     assert time.perf_counter() - start < 15
+
+
+# --- the last look
+
+
+@pytest.mark.parametrize(
+    "pattern", [r"\bbash\b", "^[bB]ash_tool$", "^bash[a-z]*$", r"^\w+file$", "[Ee]xecute"]
+)
+def test_common_forms_of_a_pattern_are_judged(pattern: str) -> None:
+    assert "picks no claude_code tool" in _said(pattern)
+    assert _said(pattern.replace("ash", "[Aa]sh").replace("^b", "^[Bb]") + "|Bash") == ""
+
+
+def test_matchers_there_was_no_time_for_are_said(tmp_path: Path) -> None:
+    sound = "^(Bash|Edit|Write|NotebookEdit|WebFetch|WebSearch|Glob|Grep|Read|Skill|TodoWrite|{})$"
+    hooks = [_hook(matcher=sound.format(f"mine{i}")) for i in range(30)]
+    found = check(_plugin(tmp_path / "p", {"PreToolUse": [*hooks, _hook(matcher="^bash$")]}))
+    assert ["`^bash$` picks no" in f.message for f in found.findings] == [True]
+    slow = [_hook(matcher=f"{'(a|b)*' * 32}x{i}") for i in range(4_000)]
+    found = check(_plugin(tmp_path / "q", {"PreToolUse": slow}))
+    assert "were not checked" in found.findings[-1].message
+
+
+def test_an_instruction_file_may_say_hooks(tmp_path: Path) -> None:
+    text = tmp_path / "CLAUDE.md"
+    text.write_text("---\nhooks: see docs/hooks.md\n---\nBe brief.\n")
+    how = {"subject": text, "subject_kind": "instruction-file", "target": "claude_code"}
+    assert recompute(produce_statement(**how, n=1), text).ok
+
+
+def test_one_hook_of_a_skill_may_be_reported_by_itself(tmp_path: Path) -> None:
+    (tmp_path / "SKILL.md").write_text(_skill("true"))
+    how = {"subject": tmp_path, "subject_kind": "hook", "target": "claude_code"}
+    stmt = produce_statement(**how, hook_command="true", n=1)
+    assert recompute(stmt, tmp_path, run_hooks=True, hook_command="true").ok
+    assert not recompute(stmt, tmp_path, run_hooks=True).ok
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs a file without execute permission")
+@pytest.mark.parametrize("change", ["result", "finding"])
+def test_on_windows_a_row_must_fit_its_own_findings_and_name_every_other(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    odd = _hook(f'"{ROOT}/h.sh"', matcher="bash has no execute permission")
+    hooks = {"PreToolUse": [odd]} if change == "finding" else {"Stop": [_hook(f'"{ROOT}/h.sh"')]}
+    plugin = _plugin(tmp_path / "p", hooks, **{"h.sh": "#!/bin/sh\n"})
+    (plugin / "h.sh").chmod(0o755)
+    stmt = produce_statement(subject=plugin, subject_kind="plugin", target="claude_code", n=1)
+    [row] = [r for r in stmt["predicate"]["attributes"] if r["attribute"] == "conformance"]
+    assert bool(row["values"]["findings"]) == (change == "finding")
+    row["result"] = "PASSED" if change == "finding" else "FAILED"
+    row["values"]["findings"] = []
+    _on_windows(monkeypatch)
+    assert [d.attribute for d in recompute(stmt, plugin).mismatches] == ["conformance"]
+
+
+def test_a_long_escape_and_a_nested_field(tmp_path: Path) -> None:
+    broken = "description: D.\nmore: [a,\n\tb]\n"
+    hooks = json.dumps({"Stop": [_hook(GONE)]})
+    for i, (line, told) in enumerate(
+        [(f'"\\U00000068ooks": {hooks}\n', True), ("metadata:\n  hooks: none\n", False)]
+    ):
+        text = f"---\nname: s\n{broken}{line}---\nx\n"
+        found = check(_plugin(tmp_path / str(i), **{"skills/s/SKILL.md": text})).findings
+        assert any("may declare hooks" in f.message for f in found) == told
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs a link")
+def test_a_windows_script_behind_a_link_in_the_plugin_is_there(tmp_path: Path) -> None:
+    hook = {"type": "command", "command": "true", "commandWindows": r"%PLUGIN_ROOT%\bin\run.cmd"}
+    for name, text in {
+        ".codex-plugin/plugin.json": '{"name": "p"}',
+        "hooks/hooks.json": json.dumps({"hooks": {"Stop": [{"hooks": [hook]}]}}),
+        "real/run.cmd": "exit 0\n",
+    }.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    (tmp_path / "bin").symlink_to("real")
+    assert check(tmp_path, target="codex_cli").findings == []

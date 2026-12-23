@@ -10,7 +10,7 @@ import pytest
 
 from context_report.produce.pattern import InvalidPatternError, Pattern, UnknownPatternError
 
-NAMES = ["", "a", "b", "ab", "ba", "aab", "abab", "bbb", "aXb", "abcab"]
+NAMES = ["", "a", "b", "ab", "ba", "aab", "abab", "bbb", "aXb", "abcab", "a_b", "a-b", "b2-"]
 
 
 def _random_pattern(rng: random.Random, depth: int = 0) -> str:
@@ -19,9 +19,9 @@ def _random_pattern(rng: random.Random, depth: int = 0) -> str:
     for _ in range(rng.randint(0, 4)):
         kind = rng.random()
         if kind < 0.55 or depth > 2:
-            atom = rng.choice("aabb.X")
+            atom = rng.choice([*"aabb.X", r"\w", r"\W", r"\d", "[ab]", "[^a]", "[a-c_]", r"[^\w-]"])
         elif kind < 0.65:
-            out.append(rng.choice("^$"))
+            out.append(rng.choice(["^", "$", r"\b"]))
             continue
         else:
             branches = (_random_pattern(rng, depth + 1) for _ in range(rng.randint(1, 3)))
@@ -49,7 +49,9 @@ def test_it_agrees_with_pythons_own_engine() -> None:
     assert tried > 10_000
 
 
-@pytest.mark.parametrize("text", ["(a", "a)", "*a", "(*a)", "a|+", "[ab", r"[ab\]", "((a)"])
+@pytest.mark.parametrize(
+    "text", ["(a", "a)", "*a", "(*a)", "a|+", "[ab", r"[ab\]", "((a)", "[z-a]"]
+)
 def test_what_no_client_can_read_is_invalid(text: str) -> None:
     with pytest.raises(InvalidPatternError):
         Pattern(text)
@@ -59,7 +61,25 @@ def test_what_no_client_can_read_is_invalid(text: str) -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ["[ab]", "[]a]", "[^]a", "(?=a)", "(?<n>a)", r"\w", r"\1", "a{2}", "^*", "a**", "é", "(" * 40],
+    [
+        "[a[b]",
+        "[a&&b]",
+        r"[\w-z]",
+        r"[\b]",
+        r"\b*",
+        "[é]",
+        "[]a]",
+        "[^]a",
+        "(?=a)",
+        "(?<n>a)",
+        r"\s",
+        r"\1",
+        "a{2}",
+        "^*",
+        "a**",
+        "é",
+        "(" * 40,
+    ],
 )
 def test_what_clients_read_differently_is_not_guessed(text: str) -> None:
     with pytest.raises(UnknownPatternError):

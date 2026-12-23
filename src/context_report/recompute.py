@@ -67,18 +67,25 @@ def _samples(rows: list[dict[str, Any]]) -> int:
     return 1
 
 
+def _result_of(findings: list[dict[str, Any]]) -> str:
+    if any(f.get("severity") == PROBLEM for f in findings):
+        return FAILED
+    return WARNED if findings else PASSED
+
+
 def _without_unix(row: dict[str, Any]) -> dict[str, Any]:
-    """A conformance row without what only Linux and macOS can see of a script."""
+    """A conformance row without what only Linux and macOS can see of a script.
+
+    A row whose result does not follow from its own findings is left as it is, to be refused.
+    """
     values = row.get("values") or {}
     listed = values.get("findings")
-    kept = [
-        f
-        for f in (listed if isinstance(listed, list) else [])
-        if not (isinstance(f, dict) and any(w in str(f.get("message")) for w in UNIX_ONLY))
-    ]
-    broken = any(isinstance(f, dict) and f.get("severity") == PROBLEM for f in kept)
-    result = FAILED if broken else WARNED if kept else PASSED
-    return {**row, "result": result, "values": {**values, "findings": kept}, "reasoning": None}
+    listed = [f for f in listed if isinstance(f, dict)] if isinstance(listed, list) else []
+    if row.get("result") != _result_of(listed):
+        return row
+    kept = [f for f in listed if not UNIX_ONLY.fullmatch(str(f.get("message")))]
+    values = {**values, "findings": kept}
+    return {**row, "result": _result_of(kept), "values": values, "reasoning": None}
 
 
 def _unseen_on_windows(
@@ -101,11 +108,17 @@ def _unseen_on_windows(
     return unseen
 
 
-def _really_is(subject: Path, kind: str, target: str) -> str | None:
-    """What the artifact is, when the report calls it something whose hooks nobody looks for."""
+def _really_is(subject: Path, kind: str, target: str, given: str | None) -> str | None:
+    """What the artifact is, when the report calls it something whose hooks nobody looks for.
+
+    One hook of a skill, with its command given, may be reported by itself; and any text file may be
+    an agent's instructions, whatever its front matter says.
+    """
     if kind != "plugin" and subject.is_dir() and is_plugin(subject, target):
         return "plugin"
     alone = "skill" if subject.is_dir() else "subagent"
+    if given or (kind == "instruction-file" and not subject.is_dir()):
+        return None
     hidden = kind not in ("plugin", alone) and declares_hooks(subject, alone, target)
     return alone if hidden else None
 
@@ -168,7 +181,7 @@ def recompute(
     for attribute in not_recomputed:
         derived.pop(attribute, None)
     said = {row["attribute"]: row.get("result") for row in reported}
-    really = _really_is(subject, kind, target["name"])
+    really = _really_is(subject, kind, target["name"], given)
     for attribute in EXEC_ATTRIBUTES:
         if really:  # its hooks would go unmentioned
             derived.pop(attribute, None)

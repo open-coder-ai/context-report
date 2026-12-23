@@ -2,8 +2,9 @@
 
 A matcher comes from a plugin nobody vouches for, and Python's own engine can take years over a
 short one. This one follows every way through a pattern at once (Thompson, 1968), so none is slow.
-It knows what matchers use and every client reads alike: letters, `.`, `^`, `$`, `|`, groups, and
-`*`, `+`, `?`. Anything else is `UnknownPatternError`, never a guess.
+It knows what matchers use and every client reads alike: letters, `.`, `^`, `$`, `|`, groups, sets
+such as `[a-z]`, the escapes for a digit, a word character and a word's edge, and `*`, `+`, `?`. The
+names it is tried on are ASCII. Anything else is `UnknownPatternError`, never a guess.
 """
 
 from __future__ import annotations
@@ -13,8 +14,12 @@ import re
 _LETTER = re.compile(r"[A-Za-z0-9_\-:/ ,@#%&=~<>!;'\"]")
 _ESCAPED = re.compile(r"[.*+?^$|()\[\]{}/\\-]")
 _DEEPEST = 20
-#: One step of a program: (what it does, its letter or first target, its second target).
-_Step = tuple[str, "str | int", int]
+_ALL = frozenset(map(chr, range(128)))
+_DIGITS = frozenset("0123456789")
+_WORD = frozenset(c for c in _ALL if c.isalnum() or c == "_")
+_CLASSES = {"w": _WORD, "W": _ALL - _WORD, "d": _DIGITS, "D": _ALL - _DIGITS}
+#: One step of a program: (what it does, the letters it takes or its first target, its second).
+_Step = tuple[str, "frozenset[str] | int", int]
 
 
 class UnknownPatternError(ValueError):
@@ -34,7 +39,7 @@ class _Parser:
     def peek(self) -> str:
         return self.text[self.at : self.at + 1]
 
-    def add(self, kind: str, first: str | int = 0, second: int = 0) -> int:
+    def add(self, kind: str, first: frozenset[str] | int = 0, second: int = 0) -> int:
         self.steps.append((kind, first, second))
         return len(self.steps) - 1
 
@@ -72,14 +77,14 @@ class _Parser:
         elif c == "[":
             self.character_set()
         elif c == "\\":
-            self.escape()
+            return self.escape()
         elif c == ".":
-            self.add("any")
+            self.add("take", _ALL)
         elif c in "^$":
             self.add("start" if c == "^" else "end")
             return True
         elif _LETTER.fullmatch(c):
-            self.add("letter", c)
+            self.add("take", frozenset(c))
         else:
             raise UnknownPatternError(f"the character {c!r}")
         return False
@@ -94,11 +99,24 @@ class _Parser:
             raise InvalidPatternError("a ( without its )")
         self.at += 1
 
-    def escape(self) -> None:
-        if not _ESCAPED.fullmatch(self.peek()):
-            raise UnknownPatternError("an escape")
-        self.add("letter", self.peek())
+    def escaped(self) -> frozenset[str]:
+        """What the character after a backslash stands for, in a set or outside one."""
+        c = self.peek()
         self.at += 1
+        if c in _CLASSES:
+            return _CLASSES[c]
+        if not _ESCAPED.fullmatch(c):
+            raise UnknownPatternError("an escape")
+        return frozenset(c)
+
+    def escape(self) -> bool:
+        """An escape outside a set; whether it was an anchor."""
+        if self.peek() == "b":
+            self.at += 1
+            self.add("edge")
+            return True
+        self.add("take", self.escaped())
+        return False
 
     def character_set(self) -> None:
         rest = re.sub(r"\\.", "..", self.text[self.at :])
@@ -106,7 +124,39 @@ class _Parser:
             raise UnknownPatternError("a set that begins with ]")
         if "]" not in rest:
             raise InvalidPatternError("a [ without its ]")
-        raise UnknownPatternError("a set of characters")
+        inner = rest[: rest.index("]")]
+        if "[" in inner or any(twice in inner for twice in ("&&", "--", "~~")):
+            raise UnknownPatternError("a set made of sets")  # in Rust; not in JavaScript
+        end = self.at + len(inner)
+        negated = self.peek() == "^"
+        self.at += negated
+        taken: set[str] = set()
+        while self.at < end:
+            first = self.in_set()
+            if self.peek() == "-" and self.at + 1 < end:
+                self.at += 1
+                first = self.between(first, self.in_set())
+            taken |= first
+        self.at = end + 1
+        self.add("take", _ALL - taken if negated else frozenset(taken))
+
+    def in_set(self) -> frozenset[str]:
+        c = self.peek()
+        self.at += 1
+        if c == "\\":
+            return self.escaped()
+        if c not in _ALL:
+            raise UnknownPatternError(f"the character {c!r}")
+        return frozenset(c)
+
+    @staticmethod
+    def between(first: frozenset[str], last: frozenset[str]) -> frozenset[str]:
+        if len(first) > 1 or len(last) > 1:
+            raise UnknownPatternError("a range of classes")
+        low, high = ord(min(first)), ord(min(last))
+        if low > high:
+            raise InvalidPatternError("a range that runs backwards")
+        return frozenset(map(chr, range(low, high + 1)))
 
     def repeat(self, start: int, *, anchor: bool) -> None:
         c = self.peek()
@@ -140,7 +190,7 @@ class Pattern:
         #: How many steps trying one letter takes at most.
         self.size = len(parser.steps)
 
-    def _follow(self, at: int, reached: set[int], where: tuple[bool, bool]) -> None:
+    def _follow(self, at: int, reached: set[int], here: frozenset[str]) -> None:
         """Every step reachable from `at` without taking a letter."""
         waiting = [at]
         while waiting:
@@ -153,7 +203,7 @@ class Pattern:
                 waiting.append(int(first))
             elif kind == "fork":
                 waiting += [int(first), second]
-            elif (kind == "start" and where[0]) or (kind == "end" and where[1]):
+            elif kind in here:
                 waiting.append(i + 1)
 
     def picks(self, name: str, *, whole: bool) -> bool:
@@ -161,19 +211,29 @@ class Pattern:
         done = len(self._steps) - 1
         reached: set[int] = set()
         for at in range(len(name) + 1):
-            where = (at == 0, at == len(name))
+            here = _anchors(name, at)
             now: set[int] = set()
             for i in reached:
-                self._follow(i, now, where)
+                self._follow(i, now, here)
             if at == 0 or not whole:
-                self._follow(0, now, where)
-            if done in now and (not whole or where[1]):
+                self._follow(0, now, here)
+            if done in now and (not whole or at == len(name)):
                 return True
-            if where[1]:
-                return False
+            if at == len(name):
+                break
+            takes = ((i, self._steps[i]) for i in now)
             reached = {
                 i + 1
-                for i in now
-                if self._steps[i][0] == "any" or self._steps[i][:2] == ("letter", name[at])
+                for i, (kind, letters, _) in takes
+                if kind == "take" and isinstance(letters, frozenset) and name[at] in letters
             }
         return False
+
+
+def _anchors(name: str, at: int) -> frozenset[str]:
+    """The anchors that hold before the letter at `at`."""
+    before = name[at - 1 : at] if at else ""
+    after = name[at : at + 1]
+    edge = (before in _WORD) != (after in _WORD)
+    holds = {"start": at == 0, "end": at == len(name), "edge": edge}
+    return frozenset(kind for kind, true in holds.items() if true)

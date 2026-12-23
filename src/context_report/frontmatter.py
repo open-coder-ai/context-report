@@ -110,7 +110,7 @@ def split(text: str) -> tuple[dict[str, Any], str]:
     return meta, match.group(2) or ""
 
 
-_ESCAPE = re.compile(r"\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4}))")
+_ESCAPE = re.compile(r"\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U0{3}([0-9a-fA-F]{5}))")
 
 
 def _node_has(node: yaml.Node | None, name: str, seen: set[int]) -> bool:
@@ -141,9 +141,13 @@ def may_have_field(text: str, name: str) -> bool:
     try:
         return _node_has(yaml.compose(block, Loader=yaml.SafeLoader), name, set())
     except _YAML_FAILURES:
-        plain = _ESCAPE.sub(lambda m: chr(int(m[1] or m[2], 16)), block)
-        start = r"(?:^|[{,])" if plain.lstrip().startswith("{") else r"^"
-        key = rf"[ \t]*(?:\?[ \t]+)?(?:[!&]\S*[ \t]+)*[\"']?{re.escape(name)}[\"']?[ \t]*(?::|$)"
+        plain = _ESCAPE.sub(lambda m: chr(int(m[1] or m[2] or m[3], 16)), block)
+        first = next((ln for ln in plain.splitlines() if ln.strip() and ln.lstrip()[0] != "#"), "")
+        outermost = len(first) - len(first.lstrip())  # a field of a field is not the block's own
+        start = rf"^[ \t]{{0,{outermost}}}"
+        if first.lstrip().startswith("{"):
+            start = r"(?:^|[{,])[ \t]*"
+        key = rf"(?:\?[ \t]+)?(?:[!&]\S*[ \t]+)*[\"']?{re.escape(name)}[\"']?[ \t]*(?::|$)"
         return bool(re.search(start + key, plain, re.MULTILINE))
 
 

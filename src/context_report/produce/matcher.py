@@ -22,10 +22,10 @@ _REPEATED_ANCHOR = re.compile(r"[\^$][*+?]")
 #: Longer patterns are not tried, and only so many of the names one lists are compared.
 _LONGEST = 200
 _MOST_NAMES = 20
-#: The most steps spent on all the matchers of one plugin, about a second. Any real plugin takes a
-#: small part of it; after it, a matcher is not judged.
-_MOST_STEPS = 2_000_000
-_COMPARING = 3_000  #: what looking for the closest name counts as
+#: The most steps counted for all the matchers of one plugin, a few seconds at worst. After it a
+#: matcher is not judged, and `Judge.left_out` says so.
+_MOST_STEPS = 20_000_000
+_COMPARING = 20_000  #: what looking for the closest name counts as
 _BARE_SERVER = re.compile(r"mcp__(?:(?!__).)+")
 _SHOWN = 80
 
@@ -55,6 +55,8 @@ class Judge:
         self._target = target
         self._left = _MOST_STEPS
         self._known: dict[tuple[str, str], Finding | None] = {}
+        #: How many matchers there was no time for.
+        self.left_out = 0
 
     def __call__(self, pattern: Any, event: str) -> Finding | None:
         """What is wrong with this `matcher`. The finding names no file: the caller knows which."""
@@ -145,6 +147,7 @@ class Judge:
             text = f"the matcher `{shown}` names an MCP server and no tool, so the hook never runs"
             return problem("", text, f"write it as `{server[:_SHOWN]}__.*`")
         picked = bool(set(words) & set(names)) if read is None else self._picks(read, event, names)
+        self.left_out += picked is None
         if picked is not False:
             return None
         meant = self._likely(words, names)

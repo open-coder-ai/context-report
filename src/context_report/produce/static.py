@@ -65,8 +65,12 @@ _WINDOWS_SCRIPTS = (".ps1", ".cmd", ".bat", ".exe", ".sh", ".py", ".js", ".mjs",
 
 
 _LOOKS_FIRST = re.compile(r"\bTest-Path\b|\bif\s+(?:/i\s+)?(?:not\s+)?exist\b", re.IGNORECASE)
-#: How a finding begins that rests on what Windows does not keep: see `_not_runnable`.
-UNIX_ONLY = ("has no execute permission", "has Windows line endings", "has no `#!` line")
+#: The whole of a finding that rests on what Windows does not keep: see `_not_runnable`.
+UNIX_ONLY = re.compile(
+    r"[A-Za-z]+ hook \d+ can't start: .+ has (?:no execute permission"
+    r"|Windows line endings, so its `#!` line names no program"
+    r"|no `#!` line, so the system does not know what runs it)"
+)
 
 
 def _unknown(detail: str) -> Resolution:

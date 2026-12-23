@@ -401,6 +401,9 @@ def _matcher_findings(
                 if wrong:
                     text = f"{where}: {wrong.message}"
                     out.append(replace(wrong, path=doc.source, message=text))
+    if judge.left_out:
+        text = f"{judge.left_out} of the plugin's many long matchers were not checked"
+        out.append(warning(docs[-1].source, text, "write a list of names, such as Edit|Write"))
     return out
 
 
@@ -424,7 +427,7 @@ def _windows_findings(root: Path, docs: tuple[HooksDoc, ...], target: str) -> li
             "put the script in the plugin or correct its path",
         )
         for (source, name), event in named.items()
-        if posixpath.normpath(name).lower() not in there
+        if posixpath.normpath(name).lower() not in there and not file_inside(root, name)
     ]
 
 
