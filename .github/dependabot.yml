@@ -7,7 +7,10 @@ version: 2
 # Weekly, not daily: a PR stream nobody reads is worse than no automation, because it
 # trains everyone to ignore the one that matters.
 updates:
-  - package-ecosystem: pip
+  # `uv`, not `pip`: in this mode the bot reads `--universal` and `--python-version` from the first
+  # lines of each file in requirements/ and keeps the pins per Python version. As `pip` it resolved
+  # for Python 3.10 alone, and twice put a pillow with known vulnerabilities on every newer one.
+  - package-ecosystem: uv
     # pyproject.toml at the root, plus the hash-pinned files CI installs from.
     directories: ["/"]
     schedule:

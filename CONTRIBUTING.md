@@ -59,10 +59,11 @@ pip install -e '.[dev]'
 CI installs the same packages from `requirements/ci.txt`, which pins every third-party package by
 hash (`pip install --require-hashes`), then the package itself with `--no-deps`. The other files
 under `requirements/` do the same for the build, Pages and semgrep jobs. To change a pin, edit the
-`.in` file and regenerate:
+`.in` file and regenerate with [uv](https://docs.astral.sh/uv/), as the first lines of each file say. Keep those
+lines: Dependabot reads its options from them.
 
 ```
-pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements/ci.txt requirements/ci.in
+uv pip compile --universal --generate-hashes --python-version 3.10 -o requirements/ci.txt requirements/ci.in
 ```
 
 ```bash

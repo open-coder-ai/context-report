@@ -35,9 +35,24 @@ def test_every_uses_is_sha_pinned() -> None:
 
 
 def test_the_ci_packages_are_pinned_for_each_python() -> None:
-    """Dependabot resolves for the oldest Python alone, which puts a pillow with known
-    vulnerabilities on every newer one. Regenerate the file as its first lines say."""
+    """A file resolved for the oldest Python alone puts a pillow with known vulnerabilities on every
+    newer one. Regenerate it as its first lines say."""
     pins = (WORKFLOWS_DIR.parents[1] / "requirements" / "ci.txt").read_text(encoding="utf-8")
     versions = re.findall(r"^pillow==(\S+) ; python_full_version (<|>=) '3\.11'", pins, re.M)
     assert [sign for _, sign in versions] == ["<", ">="], versions
     assert versions[0][0] != versions[1][0]
+
+
+def test_the_update_bot_makes_the_files_as_we_do() -> None:
+    """Dependabot's `uv` mode takes these options from the first lines of each file; its `pip` mode
+    knows neither, and drops the pins per Python version."""
+    config = (WORKFLOWS_DIR.parent / "dependabot.yml").read_text(encoding="utf-8")
+    assert re.findall(r"package-ecosystem: (\S+)", config) == ["uv", "github-actions"]
+    files = sorted((WORKFLOWS_DIR.parents[1] / "requirements").glob("*.txt"))
+    assert files
+    for path in files:
+        head = "".join(path.read_text(encoding="utf-8").splitlines(keepends=True)[:2])
+        name = path.stem
+        options = "--universal --generate-hashes --python-version 3.10"
+        line = f"uv pip compile {options} -o requirements/{name}.txt requirements/{name}.in"
+        assert line in head, path.name
