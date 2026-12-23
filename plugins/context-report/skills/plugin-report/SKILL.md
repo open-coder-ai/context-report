@@ -11,8 +11,8 @@ that it is broken.
 Both ways below **run the plugin's own code with the person's permissions, and that is not a sandbox**. Ask first. For
 a plugin the person did not write, advise a container without secrets, and take no for an answer.
 
-You need `context-report --version` to say 0.5.0 or later. If it does not, ask before you run
-`python -m pip install "context-report>=0.5.0"`.
+You need `context-report --version` to say 0.5.1 or later. If it does not, ask before you run
+`python -m pip install "context-report>=0.5.1"`.
 
 ## Make one
 

@@ -127,7 +127,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           persist-credentials: false
-      - uses: open-coder-ai/context-report@3e2a724980cfee88402ececf06883a41c6114c91  # v0.4.0
+      - uses: open-coder-ai/context-report@bfb76df24144caa3823e487f9b986f26d09ca550  # v0.5.0
 ```
 
 Each version is named by its commit, so nobody can change what you run. For a newer one, see the
@@ -138,8 +138,8 @@ Each version is named by its commit, so nobody can change what you run. For a ne
 | `path` | `.` | What to check. |
 | `target` | every agent the plugin has a manifest for | Agents to check for, separated by spaces. |
 | `strict` | `false` | Fail on warnings too. |
-| `max-skill` | no limit | From v0.5.0. The most tokens one skill or command may take when it is used. For Claude Code, 4200 leaves room below the 5,000 it is sure to keep. |
-| `max-session` | no limit | From v0.5.0. The most tokens the plugin may add to every session. What its hooks add counts only with `run: true`. |
+| `max-skill` | no limit | The most tokens one skill or command may take when it is used. For Claude Code, 4200 leaves room below the 5,000 it is sure to keep. |
+| `max-session` | no limit | The most tokens the plugin may add to every session. What its hooks add counts only with `run: true`. |
 | `run` | `false` | Also start every hook. This runs the plugin's own code on the runner. It is refused for events that can hold secrets while running someone else's code, such as `pull_request_target`. |
 
 The outputs `problems` and `warnings` hold the counts, and are empty when the check could not start. GitHub

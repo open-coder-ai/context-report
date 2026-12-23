@@ -3,7 +3,7 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
-## [Unreleased]
+## [0.5.1] - 2026-12-23
 
 ### Changed
 
@@ -17,6 +17,7 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   name before each skill and agent, and the tools of each agent. For three plugins that was 15 to 43% more. In `--json`
   it is `listAdds`.
 - What 543 published plugins add to the context, as a yardstick: `paper/measurements/context-survey`.
+- The count beside Claude Code's own estimate, for four plugins: `paper/measurements/context-sample`.
 
 ## [0.5.0] - 2026-12-23
 
@@ -320,6 +321,7 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
+[0.5.1]: https://github.com/open-coder-ai/context-report/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/open-coder-ai/context-report/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/open-coder-ai/context-report/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/open-coder-ai/context-report/compare/v0.2.0...v0.3.0
