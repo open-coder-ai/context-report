@@ -133,8 +133,8 @@ the output says so when these rules are more than 90 days old.
 **What it cannot tell you**
 
 - Whether the agent itself calls your hook. For Claude Code, what `check` says about events and matchers is
-  [compared with what it really calls](tests/fixtures/live/claude_code.json). It notices a `matcher` that picks no tool it knows, not one that picks
-  another tool than you meant.
+  [compared with what it really calls](tests/fixtures/live/claude_code.json).
+- Whether a `matcher` picks the tool you meant. It notices only one that picks no tool it knows.
 - What a hook does with a real event: `--run` sends a small test event, so a hook can fail only because of that.
   A failed hook is therefore a warning, not a problem.
 - Whether a hook it cannot follow works. It is listed as "can't tell", never counted as working.

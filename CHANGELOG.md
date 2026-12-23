@@ -3,7 +3,7 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-23
 
 ### Added
 
@@ -12,6 +12,7 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 - Hooks written inside a skill file of a plugin are read, checked, started with `--run` and part of a report, as Claude
   Code runs them. For a skill checked on its own, only how they are written is checked. Hooks in a plugin's agent file
   are a problem, because Claude Code ignores them.
+- A skill whose front matter can't be read, and which may declare hooks there, is named in `check` and in a report.
 - Windows: `check`, the action and `verify` work there. `--run`, `--run-hooks` and `produce` for a plugin with
   hooks refuse, because each agent starts hooks in its own way on Windows and that is not tested.
 - A script named in Codex's `commandWindows` or Copilot's `powershell` that is not in the plugin is a warning.
@@ -26,6 +27,7 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   keep the check busy.
 - What is recorded of each agent is one file per agent, in `src/context_report/data/agents`. A weekly job compares
   the events in it, and the tools where the vendor lists them all, with the vendors' own pages.
+- A report that calls a skill with hooks something else is refused.
 - The rules for each agent are a new version, so `verify` does not accept a `conformance` row of 0.3.0.
 
 ## [0.3.0] - 2026-12-22
@@ -251,6 +253,7 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
+[0.4.0]: https://github.com/open-coder-ai/context-report/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/open-coder-ai/context-report/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/open-coder-ai/context-report/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/open-coder-ai/context-report/releases/tag/v0.1.0
