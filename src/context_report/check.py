@@ -7,13 +7,12 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import json
 import os
 import sys
 from pathlib import Path
 from typing import Any
 
-from context_report import annotate, impact, page
+from context_report import annotate, impact, page, terminal
 from context_report.locate import (
     DEFAULT_TARGET,
     kind_of,
@@ -26,7 +25,13 @@ from context_report.produce.conformance import OLD_RULES_DAYS, never_runs, rules
 from context_report.produce.conformance import findings as structure_findings
 from context_report.produce.cost import context_tokens_row
 from context_report.produce.findings import PROBLEM, Checked, Finding, problem, warning
-from context_report.produce.parts import beside, mcp_list, parts_of, uncounted
+from context_report.produce.parts import (
+    beside,
+    mcp_list,
+    out_of_reach,
+    parts_of,
+    uncounted,
+)
 from context_report.produce.paths import file_inside, inside
 from context_report.produce.reachability import (
     Attempt,
@@ -221,12 +226,13 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
     tokens = impact.summary(
         row, target, left_out, hooks=alive, others=others, added=put if run else None
     )
-    if limits and tokens:
-        tokens["limits"] = dataclasses.asdict(limits)
-        mcp = mcp_list(path, target, manifest) or ""
-        found.extend(
-            impact.over(limits, row, tokens, target, alive, others=others, ran=run, mcp=mcp)
-        )
+    if limits:
+        if tokens:
+            tokens["limits"] = dataclasses.asdict(limits)
+        unheard = {"others": others, "ran": run, "stopped": more.stopped}
+        unheard["mcp"] = mcp_list(path, target, manifest) or ""
+        unheard["away"] = out_of_reach(path, target, manifest) if path.is_dir() else []
+        found.extend(impact.over(limits, row, tokens or impact.NOTHING, target, alive, **unheard))
     found.sort(key=lambda f: f.severity != PROBLEM)  # problems first, otherwise in file order
     folder = str(path if path.is_dir() else path.parent)
     return Checked(path.resolve().name, kind, target, found, hooks, tokens, folder)
@@ -279,7 +285,7 @@ def _render(c: Checked, *, ran: bool) -> str:
     problems = sum(f.severity == PROBLEM for f in c.findings)
     warnings = len(c.findings) - problems
     lines.append(f"  Result   {_count(problems, 'problem')}, {_count(warnings, 'warning')}")
-    return "\n".join(lines) + "\n"
+    return terminal.lines(lines) + "\n"
 
 
 def _tokens(text: str) -> int:
@@ -387,7 +393,8 @@ def _document(checked: list[Checked], listing: list[Finding], *, passed: bool) -
 
 def _text(checked: list[Checked], listing: list[Finding], *, ran: bool) -> str:
     parts = [
-        f"{f.severity.upper()} {f.path}: {printable(f.message)}\n  fix: {f.fix}\n" for f in listing
+        terminal.lines((f"{f.severity.upper()} {f.path}: {f.message}", f"  fix: {f.fix}")) + "\n"
+        for f in listing
     ]
     parts.extend(_render(c, ran=ran) for c in checked)
     if checked:
@@ -422,7 +429,7 @@ def run_check(args: argparse.Namespace) -> int:
             print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
             return 2
     if args.as_json:
-        print(json.dumps(_document(checked, listing, passed=not failed), indent=2))  # noqa: T201
+        print(terminal.as_json(_document(checked, listing, passed=not failed)))  # noqa: T201
     elif args.github:
         placed = [annotate.Placed(Path(args.path), f) for f in listing]
         placed.extend(annotate.Placed(Path(c.folder), f) for c in checked for f in c.findings)

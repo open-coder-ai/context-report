@@ -157,7 +157,8 @@ def test_when_the_text_comes(hook: Hook, when: str) -> None:
 def test_some_events_can_never_add_text() -> None:
     assert can_add("claude_code", _hook("SessionStart"))
     assert not can_add("claude_code", _hook("SessionEnd"))
-    assert can_add("claude_code", _hook("SessionEnd", handler={"async": True}))
+    assert can_add("claude_code", _hook("CwdChanged", handler={"async": True}))
+    assert not can_add("claude_code", _hook("SessionEnd", handler={"async": True}))
     assert not can_add("cursor", _hook("afterFileEdit"))
 
 
@@ -641,7 +642,7 @@ def test_the_page_says_at_least(tmp_path: Path) -> None:
     found = check(_plugin(tmp_path / "p", {"SessionStart": TEN}))
     shown = page.render([found], [], ran=False)
     assert "<b>In every session</b><p>At least about 0 tokens</p>" in shown
-    assert "at least 0 tokens in every session" in shown
+    assert "at least about 0 tokens in every session" in shown
 
 
 def test_the_signed_row_names_the_files_beside_a_skill_and_what_hooks_may_add(
@@ -818,12 +819,16 @@ def _hooks_file(event: str, *handlers: dict[str, Any]) -> str:
 def test_hooks_that_are_no_command_are_said_not_to_be_counted(tmp_path: Path, capsys) -> None:
     """H3: a web address, a prompt or a tool may speak to the model too, unheard here."""
     web = {"type": "http", "url": "https://example.com"}
-    listed = _hooks_file("SessionStart", web, {"type": "mcp_tool", "server": "s", "tool": "t"})
-    plugin = _plugin(tmp_path / "p", **{"hooks/hooks.json": listed})
+    tool = {"type": "mcp_tool", "server": "s", "tool": "t"}
+    plugin = _plugin(tmp_path / "p", **{"hooks/hooks.json": _hooks_file("SessionStart", web, tool)})
     main(["check", "--run", str(plugin)])
     out = capsys.readouterr().out
     assert "at least about 0 tokens in every session" in out
-    assert "not counted: what 2 hooks that are no command (http, mcp_tool) may add" in out
+    assert "not counted: what 1 hook that is no command (mcp_tool) may add" in out, "H8"
+    later = _plugin(tmp_path / "r", **{"hooks/hooks.json": _hooks_file("Stop", web, tool)})
+    told = check(later).tokens
+    assert told and "2 hooks that are no command (http, mcp_tool)" in told["notCounted"][0]
+    assert not told["atLeast"]
     other = check(plugin, target="codex_cli").tokens
     assert other and "1 hook that is no command (mcp_tool)" in other["notCounted"][0]
     deaf = _plugin(tmp_path / "q", **{"hooks/hooks.json": _hooks_file("SessionEnd", web)})
@@ -928,7 +933,7 @@ def test_a_part_without_a_name_is_listed_by_its_folder_or_file(tmp_path: Path) -
 def test_what_a_repository_keeps_for_people_is_not_beside_the_skill(tmp_path: Path) -> None:
     """F7"""
     files = {
-        "SKILL.md": _skill("s") + "Read CONTRIBUTING.md first.",
+        "SKILL.md": _skill("s") + "Read [this](CONTRIBUTING.md) first, then write a README.md.",
         **{n: "word " * 10 for n in ("README.md", "README.de.md", "CHANGELOG.md", "LICENSE.md")},
         "CONTRIBUTING.md": "word",
         "references/readme.md": "word",
@@ -937,19 +942,43 @@ def test_what_a_repository_keeps_for_people_is_not_beside_the_skill(tmp_path: Pa
     tokens = check(_plugin(tmp_path / "p", **files)).tokens
     assert tokens
     found = {p["path"] for p in tokens["largestIfOpened"]}
-    assert found == {"CONTRIBUTING.md", "references/readme.md"}, "the skill names the first"
+    assert found == {"CONTRIBUTING.md", "references/readme.md"}, "the skill links to the first"
 
 
 def test_all_parts_together_have_a_limit(tmp_path: Path, monkeypatch) -> None:
-    """F8"""
-    monkeypatch.setattr(cost, "MAX_LOADED_BYTES", 250)
-    files = {f"commands/{n}.md": "word " * 40 for n in "abc"}  # 200 bytes each
-    tokens = check(_plugin(tmp_path / "p", **files)).tokens
-    assert tokens and tokens["onInvoke"] == 60
+    """F8, F10: no body keeps a name or a description from being counted, nor a smaller body."""
+    says = "---\ndescription: one two three\n---\n"
+    files = {f"commands/{n}.md": says + "word " * 40 for n in "bcd"}
+    files["commands/a.md"] = says + "word " * 400
+    before = check(_plugin(tmp_path / "p", **files)).tokens
+    monkeypatch.setattr(cost, "MAX_LOADED_BYTES", 600)
+    tokens = check(tmp_path / "p").tokens
+    assert before and tokens
+    assert (tokens["alwaysOn"], tokens["onInvoke"]) == (before["alwaysOn"], 120)
     assert tokens["notCounted"] == [
-        "commands/b.md, commands/c.md: not text, or too much to read here"
+        "what commands/a.md, commands/d.md adds when used: too much to read here"
     ]
-    assert tokens["atLeast"]
+    assert not tokens["atLeast"], "what stands in every session is known"
+
+
+def test_instructions_that_are_too_long_are_not_half_counted(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(cost, "MAX_LOADED_BYTES", 600)
+    rules = tmp_path / "RULES.md"
+    rules.write_text("word " * 400)
+    tokens = check(rules).tokens
+    assert tokens and (tokens["alwaysOn"], tokens["atLeast"]) == (0, True)
+    assert not check(rules, limits=impact.Limits(session=1)).ok
+
+
+def test_a_long_file_is_read_in_pieces_without_breaking_a_letter(
+    tmp_path: Path, monkeypatch
+) -> None:
+    text = "---\ndescription: caf\u00e9\n---\n" + "\u00e9 " * 40
+    plugin = _plugin(tmp_path / "p", **{"commands/a.md": text})
+    whole = check(plugin).tokens
+    for start in range(30, 40):
+        monkeypatch.setattr(cost, "_START", start)
+        assert check(plugin).tokens == whole
 
 
 def test_a_row_counted_the_old_way_is_neither_true_nor_false(tmp_path: Path, capsys) -> None:
@@ -1062,23 +1091,28 @@ def test_a_plugin_with_nothing_to_count_and_a_limit(tmp_path: Path, capsys) -> N
     assert "WARNING  .mcp.json: what the plugin's MCP servers add to every claude_code" in out
     assert _exit("--max-session", 1, "--strict", plugin) == 1
     assert _exit("--max-skill", 1, "--strict", plugin) == 0
-    web = _hooks_file("SessionStart", {"type": "http", "url": "https://example.com"})
-    assert _exit("--max-session", 1, _plugin(tmp_path / "q", **{"hooks/hooks.json": web})) == 0
-    assert "what a hook of the type `http` adds" in capsys.readouterr().out
+    web = {"type": "http", "url": "https://example.com"}
+    tool = {"type": "mcp_tool", "server": "s", "tool": "t"}
+    for kind, handler in (("http", web), ("mcp_tool", tool)):
+        listed = {"hooks/hooks.json": _hooks_file("SessionStart", handler)}
+        capsys.readouterr()
+        assert _exit("--max-session", 1, _plugin(tmp_path / kind, **listed)) == 0
+        said = f"what a hook of the type `{kind}` adds" in capsys.readouterr().out
+        assert said == (kind == "mcp_tool"), "Claude Code runs no web address at the start"
 
 
 def test_what_can_not_be_read_does_not_meet_a_limit(tmp_path: Path, monkeypatch, capsys) -> None:
-    """L3: it could hold anything."""
+    """L3: it could hold anything. For every session a body tells nothing, so it is known there."""
     monkeypatch.setattr(cost, "MAX_LOADED_BYTES", 250)
-    files = {f"commands/{n}.md": "word " * 40 for n in "ab"}
-    plugin = _plugin(tmp_path / "p", **files)
+    plugin = _plugin(tmp_path / "p", **{f"commands/{n}.md": "word " * 40 for n in "ab"})
     assert _exit(plugin) == 0
-    for limit in ("--max-skill", "--max-session"):
-        capsys.readouterr()
-        assert _exit(limit, 1_000, plugin) == 1
-        out = capsys.readouterr().out
-        assert "PROBLEM  commands/b.md: commands/b.md: not text, or too much to read here" in out
-        assert "so no limit can be checked" in out
+    assert _exit("--max-session", 1_000, plugin) == 0
+    capsys.readouterr()
+    assert _exit("--max-skill", 1_000, plugin) == 1
+    said = "PROBLEM  commands/b.md: commands/b.md: not text, or too much to read here, so a limit"
+    assert said in capsys.readouterr().out
+    (plugin / "commands" / "c.md").write_bytes(b"\xff\xfe")
+    assert _exit("--max-session", 1_000, plugin) == 1, "of this one nothing is known"
 
 
 def test_a_skill_that_runs_apart_has_no_limit_and_that_is_said(tmp_path: Path, capsys) -> None:
@@ -1111,3 +1145,116 @@ def test_the_output_names_the_agents_that_were_checked(tmp_path: Path, capsys) -
     assert "Checked for: codex_cli\n" in capsys.readouterr().out
     named = ("--target", "claude_code", "--max-skill", 120)
     assert _exit(*named, plugin) == 1, "asked for by name it is checked, manifest or not"
+
+
+# The third look.
+
+
+@pytest.mark.parametrize(
+    ("link", "told"),
+    [
+        ("commands/x.md", 1),
+        ("skills/x", 1),
+        ("skills", 1),
+        ("skills/s/SKILL.md", 1),
+        ("SKILL.md", 1),
+        ("docs/x.md", 0),
+        ("agents/x.md", 0),
+    ],
+)
+def test_a_skill_kept_outside_can_not_meet_a_limit(tmp_path: Path, link: str, told: int) -> None:
+    """S2: the agent may read it, and nobody can count it."""
+    (tmp_path / "away").mkdir()
+    (tmp_path / "away" / "SKILL.md").write_text(_skill("s", 9_000))
+    root = _plugin(tmp_path / "p")
+    (root / link).parent.mkdir(parents=True, exist_ok=True)
+    _linked(root / link, tmp_path / "away" / ("SKILL.md" if link.endswith(".md") else ""))
+    assert _exit(root) == 0
+    found = check(root, limits=impact.Limits(skill=10_000)).findings
+    assert (
+        sum(f.over_limit and "no limit can be checked for it" in f.message for f in found) == told
+    )
+    assert check(root, limits=impact.Limits()).ok
+
+
+def test_a_file_that_is_no_text_is_named_and_no_failure(tmp_path: Path) -> None:
+    """S3: to fill in a template is an honest thing to ask of an agent."""
+    files = {"skills/s/SKILL.md": _skill("s") + "Fill template.docx and my.db"}
+    root = _plugin(tmp_path / "p", **files)
+    for name in ("template.docx", "my.db"):
+        (root / "skills" / "s" / name).write_bytes(b"PK\xff\xfe\x00")
+    result = check(root, limits=impact.Limits(skill=100, session=100))
+    assert result.ok and result.tokens
+    assert result.tokens["notCounted"] == [
+        "skills/s/my.db, skills/s/template.docx: beside a skill or named by it, and not text"
+    ]
+    assert not result.tokens["atLeast"]
+
+
+def test_names_are_looked_up_once_and_not_without_end(tmp_path: Path, monkeypatch) -> None:
+    """S4"""
+    asked: list[str] = []
+    real = os.path.isfile
+
+    def isfile(path: Any) -> bool:
+        asked.append(os.fspath(path))
+        return real(path)
+
+    monkeypatch.setattr(parts.os.path, "isfile", isfile)
+    monkeypatch.setattr(parts, "MAX_NAMED", 50)
+    says = " ".join(f"gone{i}.md" for i in range(30))
+    files = {f"skills/s{i}/SKILL.md": _skill("s") + says for i in range(5)}
+    tokens = check(_plugin(tmp_path / "p", **files)).tokens
+    gone = [p for p in asked if "gone" in p]
+    assert len(gone) == len(set(gone)) == 50
+    said = "files the skills name: stopped here, after 50 names"
+    assert tokens and said in tokens["notCounted"]
+    assert not check(tmp_path / "p", limits=impact.Limits(session=10_000)).ok, "not all is known"
+    monkeypatch.setattr(parts, "MAX_NAMED", 1_000)
+    assert check(tmp_path / "p", limits=impact.Limits(session=10_000)).ok
+    monkeypatch.setattr(parts, "MAX_SEARCHED_BYTES", 1_000)
+    tokens = check(tmp_path / "p").tokens
+    assert tokens and "stopped here, after 0 MB of text" in tokens["notCounted"][-1]
+
+
+def test_where_claude_code_drops_what_a_background_hook_says() -> None:
+    """H9"""
+    background = {"async": True}
+    said = json.dumps({"systemMessage": TEN})
+    for event, tokens in (("Stop", 15), ("Notification", 0), ("SessionEnd", 0), ("Setup", 0)):
+        assert added("claude_code", _hook(event, handler=background), 0, said).tokens == tokens
+
+
+def test_a_refusal_comes_with_a_tool_call() -> None:
+    assert moment("copilot", _hook("preToolUse")) == "tool"
+    assert moment("copilot", _hook("PreToolUse")) == "tool"
+
+
+def test_which_names_lead_to_a_file_of_the_plugin(tmp_path: Path) -> None:
+    """F11: `write a README.md` means the user's own, and so does a manifest it is to make."""
+    says = """Write a README.md, a notes.txt and .claude-plugin/plugin.json. Read rules.txt,
+    shared/api.txt, ../../top.txt and [more](linked.txt)."""
+    top = ("README.md", "notes.txt", "rules.txt", "shared/api.txt", "top.txt", "linked.txt")
+    files = {"skills/s/SKILL.md": _skill("s") + says, "skills/s/rules.txt": "word"}
+    files |= dict.fromkeys(top, "word " * 10)
+    tokens = check(_plugin(tmp_path / "p", **files)).tokens
+    assert tokens and tokens["filesBesideSkills"] == 4
+    assert {p["path"] for p in tokens["largestIfOpened"]} == {
+        "linked.txt",
+        "shared/api.txt",
+        "top.txt",
+    }
+    assert tokens["ifOpened"] == 3 * 15 + 2, "and the rules.txt beside the skill, not the other"
+
+
+@starts_hooks
+def test_the_page_says_beside_each_number_how_sure_it_is(tmp_path: Path) -> None:
+    """F4"""
+    files = {"skills/s/SKILL.md": _skill("s", 1_000), "agents/a.md": _skill("a", 100)}
+    shown = page.render([check(_plugin(tmp_path / "p", **files))], [], ran=False)
+    panes = shown.split('<div class="pane">')[1:]
+    assert "<p>About 1,500 tokens</p><small>most likely 1,370 to 1,660</small>" in panes[1]
+    assert all("<small>" in p for p in panes)
+    assert len(panes) == 3
+    assert impact.likely(0, "claude_code") == "an estimate"
+    assert impact.likely(100, "nobody") == "never compared with a model"

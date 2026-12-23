@@ -170,6 +170,8 @@ def test_its_limit_is_in_bytes_and_a_hook_may_change_it_for_context_only() -> No
     assert "10,001 bytes, more than the 10,000 (2,500 tokens)" in cut.cut
     assert cut.tokens == 5_000, "one token a letter here; what is kept is told by bytes"
     assert _run("SessionStart", "é" * 5_001).cut, "a letter may be two bytes"
+    chinese = _run("SessionStart", "\u4e2d" * 9_000)  # H7: three bytes and one token each
+    assert chinese.tokens == 3_333, "that is what fits into its 10,000 bytes"
     long = "word " * 5_000
     assert _run("SessionStart", long, additionalContextLimit=0).tokens == 5_000
     assert _run("SessionStart", long, additionalContextLimit=100).tokens == 80

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from context_report import __version__
+from context_report import __version__, terminal
 from context_report.produce import added, aggregate, discover, payloads, static
 from context_report.produce.conformance import conformance_row
 from context_report.produce.cost import context_tokens_row, latency_rows
@@ -517,7 +517,7 @@ def run_produce(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as exc:
         print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
         return 2
-    text = json.dumps(stmt, indent=2) + "\n"
+    text = terminal.as_json(stmt) + "\n"
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(text, encoding="utf-8")

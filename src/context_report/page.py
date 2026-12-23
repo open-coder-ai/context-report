@@ -89,19 +89,20 @@ def _agent(target: str) -> str:
 
 
 def _context(tokens: dict[str, Any], target: str) -> str:
-    """The numbers of each moment that has any, and what stands behind them."""
+    """The numbers of each moment that has any, how sure they are, and what stands behind them."""
     about = "At least about" if tokens["atLeast"] else "About"
     panes = [("In every session", about, impact.in_every_session(tokens))]
     panes.append(("Only when used", "About", tokens["onInvoke"]))
     if tokens["separate"]:
         panes.append(("In separate agents", "About", tokens["separate"]))
     shown = "".join(
-        f'<div class="pane"><b>{title}</b><p>{word} {_count(n, "token")}</p></div>'
+        f'<div class="pane"><b>{title}</b><p>{word} {_count(n, "token")}</p>'
+        f"<small>{impact.likely(n, target)}</small></div>"
         for title, word, n in panes
     )
-    told = impact.details(tokens, target)
+    told = [*impact.details(tokens, target), impact.how(target)]
     lines = "".join(f"<li>{_text(d[:1].upper() + d[1:])}</li>" for d in told)
-    return f'<div class="pair">{shown}</div>' + (f"<ul>{lines}</ul>" if lines else "")
+    return f'<div class="pair">{shown}</div><ul>{lines}</ul>'
 
 
 def _checked(c: Checked, ident: str) -> str:
@@ -146,7 +147,6 @@ def _unseen(checked: list[Checked], *, ran: bool) -> str:
         out.append("Whether a hook's matcher picks the tools you mean.")
     if any(c.target == "codex_cli" and c.hooks for c in checked):
         out.append("Whether the hooks are trusted: Codex runs none until the user trusts them.")
-    out.extend(impact.how(t) for t in dict.fromkeys(c.target for c in checked if c.tokens))
     out.extend(dict.fromkeys(n for c in checked if c.tokens for n in c.tokens["notCounted"]))
     out.append("Anything about Windows.")
     return "<ul>" + "".join(f"<li>{_text(line)}</li>" for line in out) + "</ul>"
@@ -221,7 +221,7 @@ def render(checked: list[Checked], listing: list[Finding], *, ran: bool) -> str:
     hooks = sum(len(c.hooks) for c in checked)
     counts = [_count(problems, "problem"), _count(warnings, "warning"), _count(hooks, "hook")]
     if len(checked) == 1 and (tokens := checked[0].tokens):
-        about = "at least " if tokens["atLeast"] else ""
+        about = "at least about " if tokens["atLeast"] else "about "
         start = _count(impact.in_every_session(tokens), "token")
         counts.append(f"{about}{start} in every session")
     ran_where = "The hooks were run in a copy of the plugin."

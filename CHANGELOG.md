@@ -41,6 +41,12 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   unless the skill names them.
 - No plugin can keep the count busy: at most 10 MB of its parts, and 10 MB beside its skills, are read.
 
+### Security
+
+- A plugin whose folder, files or events have names such as `::error::...` could give a CI runner a command through what
+  `check` and `verify` print, when they were run in a CI step without `--github`. Every text of a plugin and every line
+  of output now goes through one function that spells such names out. 0.4.0 and earlier have this fault.
+
 ### Fixed
 
 - A folder tree too deep for any path, or a link to a name too long for the system, crashed `check`.

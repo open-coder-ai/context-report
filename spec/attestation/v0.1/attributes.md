@@ -359,8 +359,9 @@ documented to load are counted. No `estimate`. `approx-regex-v3` counts each run
 of up to 16 letters and digits as one, every further 3 of a longer run as one more, and any other mark as
 one, then takes `conditions.percent` of that for each
 text, rounded to the nearest token: 150 for `claude_code`, 100 for the others. A verifier that counts
-by another method cannot confirm the row, and says so. `values.skipped` lists files that are not text, or
-that go past 10 MB in all; the letters are fixed ranges, so the
+by another method cannot confirm the row, and says so. `values.skipped` lists parts of which nothing
+is known, and `values.unreadBodies` those of which only the name and description were counted, because all
+bodies together go past 10 MB; the letters are fixed ranges, so the
 count is the same everywhere. A character outside them, such as a Chinese or Korean one, counts as one token.
 
 **result semantics**: `PASSED` means "measured; see `measurement.mean`" — there is no per-artifact

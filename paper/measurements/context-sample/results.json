@@ -23,6 +23,7 @@
       "tokens": 0
      }
     ],
+    "largestAlwaysOn": [],
     "largest": [
      {
       "path": "skills/session-verdict/SKILL.md",
@@ -47,7 +48,11 @@
      ],
      "said": "measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times"
     },
-    "notCounted": []
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
    }
   },
   {
@@ -66,6 +71,12 @@
       "hook": "SessionStart:0",
       "when": "session",
       "tokens": 0
+     }
+    ],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/session-verdict/SKILL.md",
+      "tokens": 60
      }
     ],
     "largest": [
@@ -92,7 +103,11 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times"
     },
-    "notCounted": []
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
    }
   },
   {
@@ -111,6 +126,12 @@
       "hook": "sessionStart:0",
       "when": "session",
       "tokens": 0
+     }
+    ],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/session-verdict/SKILL.md",
+      "tokens": 60
      }
     ],
     "largest": [
@@ -137,7 +158,11 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
     },
-    "notCounted": []
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
    }
   },
   {
@@ -150,6 +175,20 @@
     "onInvoke": 3445,
     "separate": 3734,
     "hooks": [],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 89
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 87
+     },
+     {
+      "path": "agents/explainer.md",
+      "tokens": 56
+     }
+    ],
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -187,7 +226,11 @@
      ],
      "said": "measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times"
     },
-    "notCounted": []
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
    }
   },
   {
@@ -200,6 +243,16 @@
     "onInvoke": 2296,
     "separate": 0,
     "hooks": [],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 59
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 58
+     }
+    ],
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -230,7 +283,11 @@
     },
     "notCounted": [
      "agents/, which codex_cli is not documented to load"
-    ]
+    ],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
    }
   },
   {
@@ -243,6 +300,20 @@
     "onInvoke": 2296,
     "separate": 26,
     "hooks": [],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 59
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 58
+     },
+     {
+      "path": "cursor/agents/code-manifest-checker.md",
+      "tokens": 35
+     }
+    ],
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -280,7 +351,11 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
     },
-    "notCounted": []
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
    }
   },
   {
@@ -293,6 +368,20 @@
     "onInvoke": 2296,
     "separate": 4978,
     "hooks": [],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 59
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 58
+     },
+     {
+      "path": "copilot/agents/code-manifest-explainer.agent.md",
+      "tokens": 41
+     }
+    ],
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -334,7 +423,11 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
     },
-    "notCounted": []
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
    }
   },
   {
@@ -365,6 +458,20 @@
       "hook": "PostToolUse:0",
       "when": "tool",
       "tokens": 0
+     }
+    ],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/project-lead/SKILL.md",
+      "tokens": 170
+     },
+     {
+      "path": "skills/setup/SKILL.md",
+      "tokens": 158
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 147
      }
     ],
     "largest": [
@@ -458,7 +565,11 @@
      ],
      "said": "measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times"
     },
-    "notCounted": []
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
    }
   },
   {
@@ -477,6 +588,20 @@
       "hook": "PreToolUse:0",
       "when": "tool",
       "tokens": 0
+     }
+    ],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/project-lead/SKILL.md",
+      "tokens": 113
+     },
+     {
+      "path": "skills/setup/SKILL.md",
+      "tokens": 105
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 98
      }
     ],
     "largest": [
@@ -524,7 +649,11 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times"
     },
-    "notCounted": []
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
    }
   },
   {
@@ -543,6 +672,20 @@
       "hook": "preToolUse:0",
       "when": "tool",
       "tokens": 0
+     }
+    ],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/project-lead/SKILL.md",
+      "tokens": 113
+     },
+     {
+      "path": "skills/setup/SKILL.md",
+      "tokens": 105
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 98
      }
     ],
     "largest": [
@@ -603,7 +746,11 @@
      ],
      "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
     },
-    "notCounted": []
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
    }
   }
  ]

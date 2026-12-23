@@ -6,7 +6,8 @@ import os
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path
+from functools import lru_cache
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from context_report.frontmatter import (
@@ -21,6 +22,7 @@ from context_report.produce.paths import (
     files_below,
     holds_something,
     inside,
+    links_leaving,
     too_large,
 )
 
@@ -42,6 +44,8 @@ MCP_TOOLS = "MCP tool descriptions, which only the running server can list"
 #: The most files beside a plugin's skills that are counted, and how much they may hold together.
 MAX_BESIDE = 2_000
 MAX_BESIDE_BYTES = 10_000_000
+MAX_SEARCHED_BYTES = 10_000_000  #: how much of the skills' texts is searched for names of files
+MAX_NAMED = 20_000  #: how many names in the skills' texts are looked up
 _DEEPEST = 30  #: how many folders below a skill's own are looked into
 _SHOWN = 200
 
@@ -111,6 +115,8 @@ class Beside:
     parts: list[Part]
     #: What is there and was not read.
     left_out: list[str]
+    #: After how much the search for named files stopped, None when it came to its end.
+    stopped: str | None = None
 
 
 #: What a repository keeps at its top for people: no material of a skill, unless that names it.
@@ -161,24 +167,38 @@ _NOT_READ = re.compile(
 )
 
 
-def _named_in(text: str) -> list[str]:
-    """What looks like the path of a file in this text, each once, without what stands before it."""
-    found: dict[str, None] = {}
+def _named_in(text: str) -> list[tuple[str, bool]]:
+    """What looks like a file in this text, each once, and whether it is told where that is.
+
+    `notes.md` alone may be any file, the user's own too. A path with a folder in it, a link and a
+    path behind a variable say where to look.
+    """
+    found: dict[str, bool] = {}
     seen: set[str] = set()
     for match in _WORDS.finditer(text):
-        word = match.group()
-        if len(word) > _SHOWN or "." not in word or "://" in word or word in seen:
+        word, linked = match.group(), text[max(0, match.start() - 2) : match.start()] == "]("
+        if len(word) > _SHOWN or "." not in word or "://" in word or (word in seen and not linked):
             continue
         seen.add(word)
         path = word.split("#")[0].rstrip(".:!?").lstrip("@")
         if path.startswith("$"):  # the variable that names the plugin's or the skill's folder
-            path = path.partition("/")[2]
-        suffix = Path(path).suffix
-        if suffix and not _NOT_READ.fullmatch(suffix):
-            found.setdefault(path)
+            path = "./" + path.partition("/")[2]
+        suffix = os.path.splitext(path)[1]
+        if len(suffix) > 1 and not _NOT_READ.fullmatch(suffix):
+            found[path] = found.get(path, False) or linked or "/" in path
         if len(found) == MAX_BESIDE:
             break
-    return list(found)
+    return list(found.items())
+
+
+@lru_cache(maxsize=1)
+def _for_the_agent() -> frozenset[str]:
+    """The files an agent reads to set a plugin up. A skill that names one means the user's."""
+    names: set[str] = set()
+    for info in facts("layout").values():
+        names |= {info["hooks_file"], *info["legacy_hooks_files"], *info["manifests"]}
+        names |= {*info["mcp_files"], *info["marketplaces"]}
+    return frozenset(os.path.normpath(n) for n in names if n)
 
 
 class _Reading:
@@ -220,27 +240,76 @@ class _Reading:
         return out
 
 
+def out_of_reach(root: Path, target: str, manifest: Any) -> list[str]:
+    """The links where this agent looks for skills and commands that lead out of the plugin.
+
+    The agent may read there what is not in the plugin, and what nobody can count.
+    """
+    fields = manifest if isinstance(manifest, dict) else {}
+    where = {"SKILL.md"}
+    for kind, folders in _folders(target).items():
+        if kind in (SKILL, COMMAND):
+            declared = fields.get(f"{kind}s")
+            named = [declared] if isinstance(declared, str) else declared or []
+            where |= {*folders["folders"], *(n for n in named if isinstance(n, str))}
+    tops = [PurePosixPath(os.path.normpath(w)) for w in where]
+    links = [PurePosixPath(n) for n in links_leaving(root)]
+    return [
+        n.as_posix() for n in links if any(n.is_relative_to(t) or t.is_relative_to(n) for t in tops)
+    ]
+
+
 def beside(root: Path, parts: list[Part]) -> Beside:
     """What a skill's text may tell the agent to open, and which then costs what it holds.
 
     That is the Markdown in the skill's own folder, and any text of the plugin the skill names.
     """
     root = Path(root)
+    skills = sorted(p.path for p in parts if p.kind == SKILL)
     reading = _Reading(root, parts)
     seen: set[Path] = set()
-    skills = [(p, _text_of(p)) for p in sorted(p.path for p in parts if p.kind == SKILL)]
-    for skill, own in skills:
+    for skill in skills:
+        own = _named_in(_text_of(skill)) if skill.parent == root else []
+        told = {os.path.normpath(n) for n, sure in own if sure}
         for path in _markdown_below(root, skill.parent, seen, reading.unread):
             for_people = path.parent == root and _FOR_PEOPLE.fullmatch(path.name)
-            if not for_people or path.name in own:
+            if not for_people or path.name in told:
                 reading.add(path)
-    for skill, own in skills:
-        for name in _named_in(own):
-            for folder in (skill.parent, root):
-                if file_inside(root, os.path.relpath(folder / name, root)):
-                    reading.add(folder / name)
+    stopped = _look_up(reading, skills)
+    left_out = reading.left_out()
+    if stopped:
+        left_out.append(f"files the skills name: stopped here, after {stopped}")
+    return Beside(reading.parts, left_out, stopped)
+
+
+def _look_up(reading: _Reading, skills: list[Path]) -> str | None:
+    """Add the files these skills name. One budget for all of them; says after how much it ended."""
+    asked: dict[str, bool] = {}  # path -> whether it is a file for the model
+    room = MAX_SEARCHED_BYTES
+    for skill in skills:
+        room -= os.path.getsize(skill)
+        if room < 0:
+            return f"{MAX_SEARCHED_BYTES // 1_000_000} MB of text"
+        for name, sure in _named_in(skill.read_text("utf-8", errors="replace")):
+            # beside the skill first; from the top of the plugin only what is told to be there
+            for folder in (skill.parent, reading.root) if sure else (skill.parent,):
+                path = os.path.normpath(folder / name)
+                if path not in asked:
+                    if len(asked) == MAX_NAMED:
+                        return f"{MAX_NAMED:,} names"
+                    asked[path] = os.path.isfile(path) and _is_material(
+                        reading.root, path, sure=sure
+                    )
+                if asked[path]:
+                    reading.add(Path(path))
                     break
-    return Beside(reading.parts, reading.left_out())
+    return None
+
+
+def _is_material(root: Path, path: str, *, sure: bool) -> bool:
+    """Whether a file a skill names is for the model, and not the plugin's own paperwork."""
+    name = os.path.relpath(path, root)
+    return name not in _for_the_agent() and (sure or not _FOR_PEOPLE.fullmatch(name))
 
 
 def named(paths: list[str]) -> str:
@@ -422,6 +491,14 @@ def split_text(kind: str, text: str, target: str, path: str = "") -> tuple[str, 
     most = facts("rules").get(target, {}).get("skill_listing_max_chars")
     listed = "\n".join(filter(None, described))[: None if kind == AGENT else most]
     return "\n".join(filter(None, (name, listed))), body
+
+
+def is_always_whole(kind: str, start: str) -> bool:
+    """Whether all of this part's text stands in every session: instructions, and some rules."""
+    if kind != RULE:
+        return kind == TEXT
+    meta, _ = split_loosely(start)
+    return meta.get("alwaysApply") is True or not meta
 
 
 def runs_apart(kind: str, text: str, target: str) -> bool:

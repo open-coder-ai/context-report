@@ -6,7 +6,15 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from context_report.produce.added import SESSION, WHEN, can_add, moment, unmeasured, unstarted
+from context_report.produce.added import (
+    SESSION,
+    WHEN,
+    can_add,
+    can_speak,
+    moment,
+    unmeasured,
+    unstarted,
+)
 from context_report.produce.cost import METHOD, percent
 from context_report.produce.discover import Hook
 from context_report.produce.findings import PROBLEM, Finding, warning
@@ -17,6 +25,10 @@ from context_report.rows import Row
 _NAMED = 3  #: how many of the largest parts are named
 #: One text's estimate may be this much too high: only beyond it is a skill called too long.
 _MARGIN = 1.1
+
+
+#: What a limit is held against when an artifact holds nothing that could reach the context.
+NOTHING: Mapping[str, Any] = {"alwaysOn": 0, "largestAlwaysOn": [], "hooks": [], "notCounted": []}
 
 
 @dataclass(frozen=True)
@@ -52,10 +64,16 @@ def summary(  # noqa: PLR0913 -- what each part of it is taken from
     ran, added = added is not None, added or {}
     able = [h for h in hooks if can_add(target, h)]
     unheard = [h for h in able if h.hook_id not in added]
-    never = [h for h in others if can_add(target, h)]
+    never = [h for h in others if can_speak(target, h)]
     skipped = (row.values or {}).get("skipped", [])
     if skipped:
         left_out = [*left_out, f"{named(skipped)}: not text, or too much to read here"]
+    if (row.values or {}).get("unreadBodies"):
+        told = named(row.values["unreadBodies"])
+        left_out = [*left_out, f"what {told} adds when used: too much to read here"]
+    if (row.values or {}).get("notText"):
+        told = named(row.values["notText"])
+        left_out = [*left_out, f"{told}: beside a skill or named by it, and not text"]
     left_out = [*left_out, *unmeasured(target, unheard, ran=ran), *unstarted(target, never)]
     counted = [h for h in able if h.hook_id in added]
     if not (row.measurement or left_out or counted):
@@ -101,6 +119,15 @@ def method(target: str) -> dict[str, Any]:
     }
 
 
+def likely(tokens: int, target: str) -> str:
+    """Between which numbers this one is, if the text is like most that were measured."""
+    known = method(target)
+    if not known["range"]:
+        return "never compared with a model"
+    low, high = (round(tokens * edge / known["percent"]) for edge in known["range"])
+    return f"most likely {low:,} to {high:,}" if low < high else "an estimate"
+
+
 def how(target: str) -> str:
     """The same in a sentence, for a reader who sees `about N tokens`."""
     known = method(target)
@@ -130,20 +157,30 @@ def over(  # noqa: PLR0913 -- what each limit is held against
     others: Iterable[Hook] = (),
     ran: bool = False,
     mcp: str = "",
+    away: list[str] | None = None,
+    stopped: str | None = None,
 ) -> list[Finding]:
     """What is more than the user allows, and what keeps a limit from being checked.
 
     A limit that could not be checked is not met. What this tool never measures, or was not asked
     to, is a warning: the user knows of it, and `--strict` makes it count. `mcp` is the file that
-    lists MCP servers.
+    lists MCP servers, `away` the links to skills and commands that lead out of the plugin.
     """
     values, out = row.values or {}, []
     if limits == Limits():
         return out
-    if values.get("skipped"):
-        lost = values["skipped"]
-        text = f"{named(lost)}: not text, or too much to read here, so no limit can be checked"
+    lost = values.get("skipped", [])
+    if limits.skill is not None:  # that of every session is known without the bodies
+        lost = [*lost, *values.get("unreadBodies", [])]
+    if lost:
+        text = f"{named(lost)}: not text, or too much to read here, so a limit can't be checked"
         out.append(_over(lost[0], text, "make it UTF-8 text, all parts under 10 MB together"))
+    if stopped:
+        text = f"the search for files the skills name stopped after {stopped}, so not all is known"
+        out.append(_over("", text, "make the skills shorter, or name fewer files in them"))
+    if away:
+        text = f"{named(away)}: leads out of the plugin, so no limit can be checked for it"
+        out.append(_over(away[0], text, "put the file itself into the plugin"))
     if limits.skill is not None:
         out.extend(
             _over(
@@ -158,7 +195,7 @@ def over(  # noqa: PLR0913 -- what each limit is held against
         )
     if limits.session is not None:
         at_start = [h for h in hooks if can_add(target, h) and moment(target, h) == SESSION]
-        never = [h for h in others if can_add(target, h) and moment(target, h) == SESSION]
+        never = [h for h in others if can_speak(target, h) and moment(target, h) == SESSION]
         out.extend(_too_much_in_every_session(limits.session, tokens, target, at_start))
         out.extend(_unheard(limits.session, tokens, target, at_start, ran=ran))
         out.extend(_never_measured(limits.session, tokens, target, never, mcp))

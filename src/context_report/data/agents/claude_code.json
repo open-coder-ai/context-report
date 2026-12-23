@@ -503,7 +503,23 @@
           "*"
         ],
         "limit": "default",
-        "only_in_background": true
+        "only_in_background": true,
+        "except": [
+          "ConfigChange",
+          "Elicitation",
+          "ElicitationResult",
+          "InstructionsLoaded",
+          "Interrupt",
+          "MessageDisplay",
+          "Notification",
+          "PostCompact",
+          "PreCompact",
+          "SessionEnd",
+          "Setup",
+          "StopFailure",
+          "WorktreeCreate",
+          "WorktreeRemove"
+        ]
       }
     ],
     "names_event": [
@@ -570,7 +586,32 @@
       137,
       166
     ],
-    "percent_said": "measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times"
+    "percent_said": "measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times",
+    "kinds_on": {
+      "SessionStart": [
+        "command",
+        "mcp_tool"
+      ],
+      "Setup": [
+        "command"
+      ],
+      "SubagentStart": [
+        "command",
+        "http",
+        "mcp_tool"
+      ],
+      "PostModelSwitch": [
+        "command",
+        "http",
+        "mcp_tool"
+      ],
+      "PermissionRequest": [
+        "command",
+        "http",
+        "mcp_tool",
+        "prompt"
+      ]
+    }
   },
   "watch": [
     {

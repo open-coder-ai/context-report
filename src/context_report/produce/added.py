@@ -64,9 +64,8 @@ def can_add(target: str, hook: Hook) -> bool:
     if not rules:
         return False
     background = _in_background(target, hook)
-    fields = [f["events"] for f in rules["fields"] if background or not f.get("only_in_background")]
-    listed = [rules["plain"], rules["exit_2"]["stderr"], *fields]
-    return any(hook.event in events or "*" in events for events in listed)
+    fields = _fields(target, hook.event, background=background)
+    return bool(fields) or hook.event in (*rules["plain"], *rules["exit_2"]["stderr"])
 
 
 def _picks(target: str, hook: Hook, value: str | None) -> bool:
@@ -124,7 +123,7 @@ def _fields(target: str, event: str, *, background: bool) -> list[dict[str, Any]
     return [
         f
         for f in _rules(target)["fields"]
-        if event in f["events"] or "*" in f["events"]
+        if event in f["events"] or ("*" in f["events"] and event not in f.get("except", ()))
         if f.get("only_in_background", False) <= background
         if not kind or f.get(kind) or f.get("only_in_background")
     ]
@@ -199,7 +198,8 @@ def _one(text: str, which: str | None, target: str, hook: Hook) -> Added:
         size, most = len(text.encode("utf-8", "replace")), limit["most"] * limit["per_token"]
         if size > most:
             said = f"{size:,} bytes, more than the {most:,} ({limit['most']:,} tokens) {target}"
-            return Added(estimate(text[:most], target), f"{said} passes on: it keeps a preview")
+            kept = text.encode("utf-8", "replace")[:most].decode("utf-8", "ignore")
+            return Added(estimate(kept, target), f"{said} passes on: it keeps a preview")
     if len(text) > _MOST_READ:
         said = f"{len(text):,} characters, more than any context holds"
         return Added(estimate(text[:_MOST_READ], target), said)
@@ -302,9 +302,15 @@ def right_form(target: str, event: str) -> str:
     return f"{target} takes no such text on {event}; use an event that does, such as {other}"
 
 
+def can_speak(target: str, hook: Hook) -> bool:
+    """The same as `can_add` for a hook that is no command: some events run only some kinds."""
+    runs = _rules(target).get("kinds_on", {}).get(hook.event)
+    return can_add(target, hook) and (runs is None or hook.command in runs)
+
+
 def unstarted(target: str, hooks: Iterable[Hook]) -> list[str]:
     """What hooks that are no command may add: `Hook.command` holds their kind."""
-    able = [h for h in hooks if can_add(target, h)]
+    able = [h for h in hooks if can_speak(target, h)]
     if not able:
         return []
     kinds = ", ".join(sorted({h.command for h in able}))

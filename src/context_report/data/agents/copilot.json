@@ -312,7 +312,9 @@
         "PostToolUseFailure",
         "postToolUseFailure",
         "PermissionRequest",
-        "permissionRequest"
+        "permissionRequest",
+        "PreToolUse",
+        "preToolUse"
       ],
       "agent": [
         "SubagentStart",

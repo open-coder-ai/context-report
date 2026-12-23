@@ -61,6 +61,7 @@ summary{cursor:pointer;font-weight:bold}
 code{font-family:var(--mono);font-size:.92em;background:var(--code);padding:1px 5px;border-radius:5px}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
 .pane{border-radius:14px;padding:14px 16px;background:var(--code)}
+.pane small{color:var(--muted)}
 .foot{padding-bottom:28px;display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:13px}
 @media (max-width:860px){
   .two{grid-template-columns:minmax(0,1fr)}
