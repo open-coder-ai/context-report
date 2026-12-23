@@ -1,0 +1,3941 @@
+{
+ "rules": "context-report/bundle-rules@2026-12-22.2",
+ "repositories": {
+  "anthropics/claude-plugins-official": "c9308d8f85c0dd11919e9c9620743e5246980241",
+  "openai/plugins": "84267b5457bcc380c35113b68caf6599099c31b5",
+  "cursor/plugins": "559923e0c8236ab1ca43d0ccf56a634248053548",
+  "github/copilot-plugins": "b0216dbc8f6f7ac1cfce85e925dfa5d5e423876a"
+ },
+ "checked": [
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/agent-sdk-dev",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/asana",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/champion-kit",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/clangd-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/claude-code-setup",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/claude-md-management",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/claude-security",
+   "target": "claude_code",
+   "hooks": {
+    "PreToolUse:0": "starts",
+    "UserPromptExpansion:0": "starts",
+    "UserPromptExpansion:1": "starts",
+    "PostToolUse:0": "starts",
+    "PostToolUse:1": "starts",
+    "PostToolUse:2": "starts",
+    "PostToolUseFailure:0": "starts",
+    "PermissionRequest:0": "starts",
+    "PreToolUse:1": "starts"
+   },
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/code-modernization",
+   "target": "claude_code",
+   "hooks": {
+    "UserPromptSubmit:0": "starts",
+    "Stop:0": "starts",
+    "Stop:1": "starts",
+    "SessionStart:0": "starts",
+    "PostToolUseFailure:0": "starts",
+    "StopFailure:0": "starts"
+   },
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/code-review",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/code-simplifier",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/commit-commands",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/context7",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/csharp-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/cwc-makers",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/discord",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/explanatory-output-style",
+   "target": "claude_code",
+   "hooks": {
+    "SessionStart:0": "starts"
+   },
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/fakechat",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/feature-dev",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/firebase",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/frontend-design",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/github",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/gitlab",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/gopls-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/hookify",
+   "target": "claude_code",
+   "hooks": {
+    "PreToolUse:0": "starts",
+    "PostToolUse:0": "starts",
+    "Stop:0": "starts",
+    "UserPromptSubmit:0": "starts"
+   },
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/imessage",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/jdtls-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/kotlin-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/laravel-boost",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/learning-output-style",
+   "target": "claude_code",
+   "hooks": {
+    "SessionStart:0": "starts"
+   },
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/linear",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/lua-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/math-olympiad",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/math-proof",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/mcp-server-dev",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/mcp-tunnels",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/php-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/playground",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/playwright",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/plugin-dev",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/pr-review-toolkit",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/project-artifact",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/pyright-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/ralph-loop",
+   "target": "claude_code",
+   "hooks": {
+    "Stop:0": "starts"
+   },
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/receipts",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/ruby-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/rust-analyzer-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/security-guidance",
+   "target": "claude_code",
+   "hooks": {
+    "SessionStart:0": "starts",
+    "UserPromptSubmit:0": "starts",
+    "PostToolUse:0": "starts",
+    "PostToolUse:1": "starts",
+    "PostToolUse:2": "starts",
+    "PostToolUse:3": "starts",
+    "PostToolUse:4": "starts",
+    "PostToolUse:5": "starts",
+    "Stop:0": "starts"
+   },
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/serena",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/session-report",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/skill-creator",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/swift-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/telegram",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "external_plugins/terraform",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/theme-examples",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "anthropics/claude-plugins-official",
+   "plugin": "plugins/typescript-lsp",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/linear",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/atlassian-rovo",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/google-calendar",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/gmail",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/slack",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/teams",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/sharepoint",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/outlook-email",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/outlook-calendar",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/canva",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/figma",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/stripe",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/vercel",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/game-studio",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/superpowers",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/github",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/circleci",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/google-drive",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/notion",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/cloudflare",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/sentry",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/build-ios-apps",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/build-macos-apps",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/build-web-apps",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/build-web-data-visualization",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/test-android-apps",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/life-science-research",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/zotero",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/expo",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/coderabbit",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/remotion",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/plugin-eval",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/granola",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/monday-com",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/temporal",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/hyperframes",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/supabase",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/codex-security",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/twilio-developer-kit",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/openai-developers",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/datadog",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/zoom",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/mixpanel-headless",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/airtable",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/nvidia",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/posthog",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/ngs-analysis",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/shopify",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/magicpath",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/openai-ads-conversions",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/boltz-api-cli",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/dropbox",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/product-design",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/data-analytics",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/creative-production",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/public-equity-investing",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/adobe",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/lovable",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/clickup",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/consensus",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/chatcut",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "openai/plugins",
+   "plugin": "plugins/higgsfield",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "origin-apps",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "origin-apps",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "origin-apps",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "origin-apps",
+   "target": "copilot",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "harness/pstack/claude-code",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "harness/pstack/claude-code",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "harness/pstack/claude-code",
+   "target": "copilot",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "harness/pstack/claude-code",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "teaching",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "continual-learning",
+   "target": "cursor",
+   "hooks": {
+    "stop:0": "starts"
+   },
+   "findings": [
+    {
+     "severity": "warning",
+     "path": "hooks/hooks.json",
+     "message": "stop hook 1 names the plugin's folder without quotes, so it breaks when that folder's path has a space"
+    }
+   ]
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "cursor-team-kit",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "thermos",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "create-plugin",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "ralph-loop",
+   "target": "cursor",
+   "hooks": {
+    "afterAgentResponse:0": "starts",
+    "stop:0": "broken"
+   },
+   "findings": [
+    {
+     "severity": "problem",
+     "path": "hooks/hooks.json",
+     "message": "stop hook 1 can't start: `./hooks/stop-hook.sh` is a relative path, looked up in whatever folder the session is in"
+    }
+   ]
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "agent-compatibility",
+   "target": "cursor",
+   "hooks": {},
+   "findings": [
+    {
+     "severity": "warning",
+     "path": "skills/check-agent-compatibility/SKILL.md",
+     "message": "has no `---` block of valid YAML at the top, so its name and description may not be read"
+    }
+   ]
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "cli-for-agent",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "pr-review-canvas",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "docs-canvas",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "cursor-sdk",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "orchestrate",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "pstack",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "pstack",
+   "target": "codex_cli",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "pstack",
+   "target": "copilot",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "dyl-stack",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "grok-voice",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "advisor",
+   "target": "cursor",
+   "hooks": {
+    "afterFileEdit:0": "starts",
+    "afterAgentResponse:0": "starts",
+    "subagentStop:0": "starts",
+    "stop:0": "starts"
+   },
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/gmail",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/google-drive",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/google-calendar",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/google-docs",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/google-sheets",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/google-slides",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/google-ads",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/google-analytics",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/google-search-console",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/gong",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/salesforce",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/playwright",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/github",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/ashby",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/greenhouse",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/hubspot",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/intercom",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/zoom",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/x",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/clay",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/circleback",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/docusign",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/navan",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/profound",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/juicebox",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/outreach",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/amplemarket",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/klaviyo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/customer-io",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/mailerlite",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/brevo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/typeform",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/jotform",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/semrush",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/ahrefs",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/godaddy",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/upwork",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/workable",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/brex",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/todoist",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/calendly",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/smartsheet",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/wrike",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/coda",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/guru",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/fireflies",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/otter",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/fathom",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/craft",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/mem",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/readwise",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/similarweb",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/xero",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/outlook",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/outlook-calendar",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/onedrive",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/sharepoint",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/teams",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/power-bi",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/finance",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/x-ads",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/meta-ads",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/attio",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/hunter",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/stable",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/gamma",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/webull",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/sp-global",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/interactive-brokers",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/meltwater",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/daloopa",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/pitchbook",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/excalidraw",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/google-cloud-bigquery",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/statsig",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/robinhood",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/coinbase",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/etoro-trading",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/x-money",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/shopify-store",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/tinyfish",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/beehiiv",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/trello",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/buffer",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/plaud",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/posthog-mcp",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/quickbooks-online",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/workday",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/whatsapp-business",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/zoho-crm",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/zoho-desk",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/zoho-books",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/business-central",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/sap-s4hana-cloud",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/dynamics-365-sales",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/oracle-fusion-cloud-erp",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/square",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/tailscale",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/highlevel",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/finary",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/tiktok-for-business",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/gusto",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/gopuff",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/databricks-genie",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/lark",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/lark-base",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/feishu",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/vanta",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/ringcentral-phone",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/ringcentral-chat",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/servicenow",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/rippling",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/onepay",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/questrade",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/tesla",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/uber-courier",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/fitmetrics",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/mixpanel",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/metricool",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/eight-sleep",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/netsuite",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/front",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/paypal",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/engine",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/squarespace",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/runta",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/hospitable",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/close",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/factset",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/redo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/strava",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/expensify",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/rillet",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/item",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/hq",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/createos",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/fiscal-ai",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/lmty",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/sabre-developer-hub",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/freshbooks",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/campfire",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/easyship",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/folk",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/shopback",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/ploid",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/reddit",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/lemlist",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/apero",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/bill",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/publer",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/artlist",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/capital-one-shopping",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/scalable-capital",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/orion-sleep",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/webex",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/esky",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/newegg",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/vonage",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/wego",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/binance",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/glassnode",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/seatgeek",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/luxury-escapes",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/wolfram",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/dewa",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/morpho",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/redocly",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/airtasker",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/tactiq",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/phrase",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/stack-overflow",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/alchemy",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/canny",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/assemblyai",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/quantum-metric",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/taskade",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/axiom",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/plivo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/pinata",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/artificial-analysis",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/magic-hour",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/pixverse",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/ipinfo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/deliverect",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/paperform",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/raindrop",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/rocketreach",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/pollo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/tolstoy",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/fish-audio",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/gleap",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/shipbook",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/process-street",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/oobit",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/tomba",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/fair-value-calculator",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/emailit",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/formaloo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/templated",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/redirhub",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/convirza",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/leadspicker",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/jepto",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/shortsintel",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/italic",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/evaboot",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/windsor-ai",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/adplug",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/the-drive-ai",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/easypdf",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/keboola",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/phare",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/grain",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/facturadirecta",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/ambrook",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/insertchat",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/zarla",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/dadan",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/contextqa",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/subbly",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/mailslurp",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/buzzfy",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/signal-house",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/linqsender",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/submagic",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/creative-claw",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/paidsync",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/dealmachine",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/relay",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/pylon",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/beacons",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/parcellab",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/anydo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/leadpages",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/reap",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/raygun",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/takeprofit",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/officina",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/buildy",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/reachkit",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/getimg",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/bilance",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/apogee",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/cobl",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/loot",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/smartlead",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/whatsable",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/acquisity",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/premierecopilot",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/planoly",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/parloa",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/zendesk",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/crimson-health",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/prosocial",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/usercall",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/twelfth",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/fyn",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/sitewarming",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/veriacta",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/spiderlook",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/lufthaven",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/planewx",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/repslog",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/publora",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/fitnito",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/juicer",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/masonry",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/instafill",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/perigon",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/leanscaper",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/17track",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/receiptor-ai",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/ppc-io",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/tripsy",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/proofsource",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/sleek",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/gloriads",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/jet",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/trendwidget",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/connecteam",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/ordalie",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/checkmyads",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/hexby",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/dotsy",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/leapio",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/humetric",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/simpledock",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/eclincher",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/minds",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/aiapply",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/snippet",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/oneup",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/rho",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/helpdesky",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/revensi",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/agentmash",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/memoket",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/daydream",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/section-store",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/morel",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/nonito",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/noticed",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/versatly",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/sota2",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/asinrating",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/grocerypulse",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/salsmart",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/podtyper",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/runneth",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/polymarket",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/nansen",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/snaplii",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/agentline",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/askedith",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/nubank",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/mailchimp",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/onenote",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/ajel",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/find-your-great",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/productboard",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/spiking",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/leadconnector",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/3gpp-scout",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/shiftbrook",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/moneycoach",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/memoring",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/everyn",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/blotato",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/wander",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/molecular-pour",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/releve-de-compte",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/guruwalk",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/howbridge",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/ditty-cards",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/growpulse",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/suncani-hvar",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/desert-luxury-estates",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/expandeo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/fastexpert",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/brain-memory",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/secondinbox",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/affogato-ai",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/tovel-ai",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/clappie",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/filify",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/expedia",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/opendoor",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/bigcommerce",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/y-combinator",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/boom-pay",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/chartd",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/cheapestinindia",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/codekagu",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/convoke",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/emma",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/flinger",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/gestaoclick",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/hotelprice",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/liftplan",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/mindmention",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/open-academy",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/realanalytica",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/stealthcrx",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/surrounders",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/tenured",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/traveldeals",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/trip-com",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/upsmith",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/wonder-film",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/wren",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/tally",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/luma",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/walmart",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/postcue",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/sinea",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/chat613",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/blogr",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/mapdove",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/is-halal",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/teleion-labs",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/projekt",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/qa-army",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/pudgy-pms",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/halfway",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/empyrean",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/shopfront",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/teledirectmd",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/compabase",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/fitbest",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/qadvo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/customergpt",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/manio",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/strokes",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/clarifo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/dashlink",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/kaizer",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/koalafix",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/plunko",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/readyroo",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/reelsbuilder",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/sandbox-co",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/zuvrel",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/mitti",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/wonder",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/admoji",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "cursor/plugins",
+   "plugin": "third_party/opentracks",
+   "target": "cursor",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "github/copilot-plugins",
+   "plugin": "plugins/spark",
+   "target": "claude_code",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "github/copilot-plugins",
+   "plugin": "plugins/spark",
+   "target": "copilot",
+   "hooks": {},
+   "findings": []
+  },
+  {
+   "repository": "github/copilot-plugins",
+   "plugin": "plugins/build-perf-cpp",
+   "target": "copilot",
+   "hooks": {},
+   "findings": []
+  }
+ ]
+}
