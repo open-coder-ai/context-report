@@ -1253,8 +1253,34 @@ def test_the_page_says_beside_each_number_how_sure_it_is(tmp_path: Path) -> None
     files = {"skills/s/SKILL.md": _skill("s", 1_000), "agents/a.md": _skill("a", 100)}
     shown = page.render([check(_plugin(tmp_path / "p", **files))], [], ran=False)
     panes = shown.split('<div class="pane">')[1:]
-    assert "<p>About 1,500 tokens</p><small>most likely 1,370 to 1,660</small>" in panes[1]
+    assert "<p>About 1,500 tokens</p><small>most likely 1,380 to 1,750</small>" in panes[1]
     assert all("<small>" in p for p in panes)
     assert len(panes) == 3
     assert impact.likely(0, "claude_code") == "an estimate"
     assert impact.likely(100, "nobody") == "never compared with a model"
+
+
+@pytest.mark.parametrize(
+    ("target", "files", "told"),
+    [
+        ("claude_code", {"skills/s/SKILL.md": _skill("s")}, 1),
+        ("claude_code", {"agents/a.md": _skill("a")}, 1),
+        ("claude_code", {"skills/s/SKILL.md": "---\ndisable-model-invocation: true\n---\nx"}, 0),
+        ("claude_code", {"hooks/hooks.json": json.dumps({"hooks": {}})}, 0),
+        ("codex_cli", {"skills/s/SKILL.md": _skill("s")}, 0),
+    ],
+)
+def test_what_the_agents_own_list_adds_is_said(
+    tmp_path: Path, target: str, files: dict[str, str], told: int
+) -> None:
+    tokens = check(_plugin(tmp_path / "p", **files), target=target).tokens
+    said = impact.details(tokens, target) if tokens else []
+    line = "names and descriptions are counted; claude_code's own list of them adds about 15 to 43%"
+    assert said.count(line) == told
+
+
+def test_an_instruction_file_is_in_no_list(tmp_path: Path) -> None:
+    (tmp_path / "CLAUDE.md").write_text(TEN)
+    tokens = check(tmp_path / "CLAUDE.md", target="claude_code").tokens
+    assert tokens and tokens["alwaysOn"] == 15
+    assert tokens["listAdds"] is None

@@ -7,7 +7,7 @@ abstract: >-
 type: software
 authors:
   - name: Open Coder AI
-version: 0.5.0
+version: 0.5.1
 date-released: 2026-12-23
 license: Apache-2.0
 repository-code: https://github.com/open-coder-ai/context-report
