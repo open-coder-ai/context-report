@@ -126,7 +126,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           persist-credentials: false
-      - uses: open-coder-ai/context-report@bfb76df24144caa3823e487f9b986f26d09ca550  # v0.5.0
+      - uses: open-coder-ai/context-report@e23ccd9cc64e47e6efb9ba6d5534d9b84c3c1f5c  # v0.6.0
 ```
 
 Each version is named by its commit, so nobody can change what you run. For a newer one, see the
