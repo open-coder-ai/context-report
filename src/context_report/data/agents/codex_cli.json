@@ -210,13 +210,16 @@
           "UserPromptSubmit",
           "PreToolUse",
           "PostToolUse"
-        ]
+        ],
+        "limit": "own",
+        "in_background": true
       },
       {
         "path": [
           "reason"
         ],
         "events": [
+          "PreToolUse",
           "PostToolUse",
           "Stop",
           "SubagentStop"
@@ -226,7 +229,8 @@
             "decision"
           ],
           "block"
-        ]
+        ],
+        "limit": "default"
       },
       {
         "path": [
@@ -242,7 +246,8 @@
             "permissionDecision"
           ],
           "deny"
-        ]
+        ],
+        "limit": "default"
       }
     ],
     "names_event": null,
@@ -270,7 +275,27 @@
     },
     "skill_kept": null,
     "told_when_lost": true,
-    "source": "https://learn.chatgpt.com/docs/hooks"
+    "source": "https://learn.chatgpt.com/docs/hooks",
+    "continues": [
+      "Stop",
+      "SubagentStop"
+    ],
+    "exit_2": {
+      "stderr": [
+        "PreToolUse",
+        "PostToolUse",
+        "Stop",
+        "SubagentStop"
+      ],
+      "known": true
+    },
+    "json_decides": false,
+    "background": {
+      "settings": [
+        "async"
+      ],
+      "any_line": false
+    }
   },
   "watch": [
     {

@@ -120,9 +120,9 @@ def details(tokens: Mapping[str, Any], target: str) -> list[str]:
             f"largest: {_named(tokens['largestSeparate'])}"
         )
     if tokens["longerThanKept"]:
+        kept = f"only the first {tokens['keptOfASkill']:,} tokens of a skill are sure to stay"
         out.append(
-            f"when a long session is shortened, {target} keeps about the first "
-            f"{tokens['keptOfASkill']:,} tokens of a skill, so the end is lost of: "
+            f"over {target}'s documented limit ({kept} when a long session is shortened): "
             + _named(tokens["longerThanKept"])
         )
     return out

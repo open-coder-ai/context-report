@@ -408,7 +408,9 @@
           "SubagentStop",
           "Stop",
           "PostModelSwitch"
-        ]
+        ],
+        "limit": "default",
+        "in_background": true
       },
       {
         "path": [
@@ -417,7 +419,8 @@
         ],
         "events": [
           "SessionStart"
-        ]
+        ],
+        "limit": "default"
       },
       {
         "path": [
@@ -487,7 +490,32 @@
     },
     "skill_kept": 5000,
     "told_when_lost": true,
-    "source": "https://code.claude.com/docs/en/hooks, https://code.claude.com/docs/en/skills"
+    "source": "https://code.claude.com/docs/en/hooks, https://code.claude.com/docs/en/skills",
+    "continues": [
+      "Stop",
+      "SubagentStop"
+    ],
+    "exit_2": {
+      "stderr": [
+        "PreToolUse",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "Stop",
+        "SubagentStop",
+        "TaskCreated",
+        "TaskCompleted",
+        "TeammateIdle"
+      ],
+      "known": true
+    },
+    "json_decides": true,
+    "background": {
+      "settings": [
+        "async",
+        "asyncRewake"
+      ],
+      "any_line": true
+    }
   },
   "watch": [
     {

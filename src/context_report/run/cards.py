@@ -52,7 +52,7 @@ def _rules_of(subject: Subject, manifest: Manifest) -> list:
     parts = parts_of(subject.path, subject.kind, manifest.target.name)
     if subject.kind == "skill":  # and what its own folder holds next to SKILL.md
         folder = Path(subject.path)
-        parts += [p for p in beside(folder, parts) if p.path.parent == folder]
+        parts += [p for p in beside(folder, parts).parts if p.path.parent == folder]
     if subject.kind == "plugin":  # a command's or an agent's text binds only whoever invokes it
         parts = [p for p in parts if p.kind not in (AGENT, COMMAND)]
     found = extract_all([p.path for p in parts])

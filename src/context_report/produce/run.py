@@ -21,7 +21,6 @@ from context_report.produce.parts import (
     hooks_inside,
     parts_of,
     uncounted,
-    uncounted_beside,
 )
 from context_report.produce.reachability import reachability_row, start_folders
 from context_report.produce.workdir import NO_BYTECODE, scoped_environ, workdir
@@ -329,10 +328,10 @@ def derived_rows(  # noqa: PLR0913 -- keyword-only; everything a row's inputHash
     more = beside(subject, parts)
     rows.append(
         context_tokens_row(
-            [*parts, *more],
+            [*parts, *more.parts],
             root=subject,
             target=target,
-            left_out=[*uncounted(subject, subject_kind, target), *uncounted_beside(more), *said],
+            left_out=[*uncounted(subject, subject_kind, target, manifest), *more.left_out, *said],
             binding=binding,
         )
     )

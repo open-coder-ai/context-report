@@ -285,8 +285,18 @@
       }
     },
     "skill_kept": null,
-    "told_when_lost": true,
-    "source": "https://cursor.com/docs/hooks"
+    "told_when_lost": false,
+    "source": "https://cursor.com/docs/hooks",
+    "continues": [
+      "stop",
+      "subagentStop"
+    ],
+    "exit_2": {
+      "stderr": [],
+      "known": false
+    },
+    "json_decides": false,
+    "background": null
   },
   "watch": [
     {

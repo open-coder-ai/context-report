@@ -13,11 +13,12 @@ from context_report import impact, page
 from context_report.check import check
 from context_report.cli import main
 from context_report.produce import parts
-from context_report.produce.added import added, can_add, moment, right_form
+from context_report.produce.added import added, can_add, moment, right_form, sample
 from context_report.produce.cost import estimate
 from context_report.produce.discover import Hook
 from context_report.produce.layout import facts
-from context_report.produce.run import produce_statement
+from context_report.produce.matcher import picks_value
+from context_report.produce.run import derived_rows, produce_statement
 
 TARGETS = tuple(facts("context"))
 TEN = " ".join(["word"] * 10)
@@ -73,21 +74,21 @@ def _skill(name: str, words: int = 3) -> str:
         ("codex_cli", "PreToolUse", _own("PreToolUse", TEN), 10),
         ("copilot", "sessionStart", json.dumps({"additionalContext": TEN}), 10),
         ("copilot", "sessionStart", TEN, 0),
-        ("copilot", "userPromptSubmitted", json.dumps({"additionalContext": TEN}), 0),
+        ("copilot", "userPromptSubmitted", json.dumps({"additionalContext": TEN}), None),
         ("cursor", "sessionStart", json.dumps({"additional_context": TEN}), 10),
         ("cursor", "stop", json.dumps({"followup_message": TEN}), 10),
-        ("cursor", "beforeSubmitPrompt", json.dumps({"additional_context": TEN}), 0),
-        ("an_agent_nobody_knows", "SessionStart", TEN, 0),
+        ("cursor", "beforeSubmitPrompt", json.dumps({"additional_context": TEN}), None),
+        ("an_agent_nobody_knows", "SessionStart", TEN, None),
     ],
 )
 def test_only_what_the_agent_reads_is_counted(
-    target: str, event: str, stdout: str, tokens: int
+    target: str, event: str, stdout: str, tokens: int | None
 ) -> None:
     assert added(target, _hook(event), 0, stdout).tokens == tokens
 
 
-def test_a_hook_that_failed_adds_nothing() -> None:
-    assert added("claude_code", _hook("SessionStart"), 1, TEN).tokens == 0
+def test_what_a_failed_hook_adds_is_not_known() -> None:
+    assert added("claude_code", _hook("SessionStart"), 1, TEN).tokens is None
 
 
 def test_text_in_another_agents_form_is_lost_and_the_fix_shows_the_right_one() -> None:
@@ -145,7 +146,8 @@ def test_a_long_text_is_cut_as_the_agent_cuts_it() -> None:
         (_hook("SessionStart", "compact"), "other"),
         (_hook("SessionStart", "start.*"), "session"),
         (_hook("SessionStart", "("), "other"),
-        (_hook("SessionStart", inside_part=True), "other"),
+        (_hook("SessionStart", inside_part=True), "skill"),
+        (_hook("UserPromptSubmit", inside_part=True), "skill"),
         (_hook("UserPromptSubmit"), "prompt"),
         (_hook("PostToolUse", "Bash"), "tool"),
         (_hook("SubagentStart"), "agent"),
@@ -207,7 +209,7 @@ def test_what_a_broken_or_failed_hook_would_say_is_not_guessed(tmp_path: Path) -
     result = check(plugin, run=True)
     assert result.hooks["SessionStart:0"]["status"] == "failed"
     assert result.tokens
-    assert result.tokens["notCounted"] == ["what 1 hook would add, because it did not work here"]
+    assert result.tokens["notCounted"] == ["what 1 hook may add: running it here could not tell"]
     assert result.tokens["atLeast"]
 
 
@@ -296,7 +298,7 @@ def test_more_files_than_are_counted_is_said(tmp_path: Path, monkeypatch) -> Non
     names = {f"skills/s/{i}.md": "word" for i in range(3)}
     tokens = check(_plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s"), **names})).tokens
     assert tokens and tokens["filesBesideSkills"] == 2
-    assert "files beside the skills after the first 2" in tokens["notCounted"]
+    assert "other files beside the skills: more than 2" in tokens["notCounted"]
 
 
 def test_a_skill_too_long_to_survive_a_long_session_is_named(tmp_path: Path) -> None:
@@ -308,7 +310,9 @@ def test_a_skill_too_long_to_survive_a_long_session_is_named(tmp_path: Path) -> 
     tokens = check(plugin).tokens
     assert tokens and [p["path"] for p in tokens["longerThanKept"]] == ["skills/long/SKILL.md"]
     told = impact.details(tokens, "claude_code")
-    assert any("keeps about the first 5,000 tokens of a skill" in line for line in told)
+    assert any(
+        "over claude_code's documented limit (only the first 5,000 tokens" in line for line in told
+    )
     assert check(plugin).findings == [], "it is told, not held against the plugin"
     other = check(plugin, target="codex_cli").tokens
     assert other and other["longerThanKept"] == [], "only Claude Code says how much it keeps"
@@ -331,3 +335,322 @@ def test_the_page_tells_the_same(tmp_path: Path) -> None:
     assert f"<b>In every session</b><p>About {start} tokens</p>" in shown
     assert "<b>In separate agents</b><p>About 150 tokens</p>" in shown
     assert "SessionStart hook 1 adds 15 at the start of every session, counted above" in shown
+
+
+# What the review of this part found. Each case is a rule of the vendor's own documentation.
+
+
+@pytest.mark.parametrize(
+    ("target", "hook", "end", "tokens"),
+    [
+        # exit code 2: what the hook wrote to stderr reaches the model on some events only
+        ("claude_code", _hook("PostToolUse"), (2, "", TEN), 15),
+        ("claude_code", _hook("SessionStart"), (2, "", TEN), 0),
+        ("claude_code", _hook("PreToolUse"), (2, _own("PreToolUse", TEN), "no"), 15),
+        ("codex_cli", _hook("Stop"), (2, "", TEN), 10),
+        ("cursor", _hook("preToolUse"), (2, "", TEN), None),
+        ("copilot", _hook("postToolUseFailure"), (2, "", TEN), None),
+        # any other exit code: Claude Code still takes a valid answer, the others do not
+        ("claude_code", _hook("SessionStart"), (1, _own("SessionStart", TEN), ""), 15),
+        ("codex_cli", _hook("SessionStart"), (1, _own("SessionStart", TEN), ""), None),
+        # in the background only `additionalContext` is read, for Claude Code also on its own line
+        ("claude_code", _hook("SessionStart", handler={"async": True}), (0, TEN, ""), 0),
+        (
+            "claude_code",
+            _hook("SessionStart", handler={"async": True}),
+            (0, "working\n" + _own("SessionStart", TEN) + "\ndone", ""),
+            15,
+        ),
+        (
+            "codex_cli",
+            _hook("PostToolUse", handler={"async": True}),
+            (0, "working\n" + _own("PostToolUse", TEN), ""),
+            0,
+        ),
+        (
+            "claude_code",
+            _hook("Stop", handler={"async": True}),
+            (0, json.dumps({"decision": "block", "reason": TEN}), ""),
+            0,
+        ),
+        ("claude_code", _hook("PostToolUse", handler={"asyncRewake": True}), (2, "", TEN), 15),
+        # a reason counts only with the decision it explains
+        *[
+            (
+                target,
+                _hook(event),
+                (0, json.dumps(shape(word)), ""),
+                n if word == denied else 0,
+            )
+            for target, event, shape, denied, n in (
+                (
+                    "claude_code",
+                    "PreToolUse",
+                    lambda w: {
+                        "hookSpecificOutput": {
+                            "hookEventName": "PreToolUse",
+                            "permissionDecision": w,
+                            "permissionDecisionReason": TEN,
+                        }
+                    },
+                    "deny",
+                    15,
+                ),
+                ("codex_cli", "PreToolUse", lambda w: {"decision": w, "reason": TEN}, "block", 10),
+                (
+                    "copilot",
+                    "preToolUse",
+                    lambda w: {"permissionDecision": w, "permissionDecisionReason": TEN},
+                    "deny",
+                    10,
+                ),
+                (
+                    "cursor",
+                    "preToolUse",
+                    lambda w: {"permission": w, "agent_message": TEN},
+                    "deny",
+                    10,
+                ),
+            )
+            for word in ("allow", denied)
+        ],
+        # the first message of a session, given by a hook
+        (
+            "claude_code",
+            _hook("SessionStart"),
+            (
+                0,
+                json.dumps(
+                    {
+                        "hookSpecificOutput": {
+                            "hookEventName": "SessionStart",
+                            "initialUserMessage": TEN,
+                        }
+                    }
+                ),
+                "",
+            ),
+            15,
+        ),
+        # two lines of JSON that are no answer are text; one that is an answer is a failure to read
+        ("claude_code", _hook("SessionStart"), (0, '{"a": 1}\n{"b": 2}', ""), 21),
+        ("claude_code", _hook("SessionStart"), (0, '{"a": 1}\n{"decision": "x"}', ""), 0),
+        # Copilot: progress lines, then an answer on several lines
+        (
+            "copilot",
+            _hook("sessionStart"),
+            (0, '{"p": 1}\n{"p": 2}\n' + json.dumps({"additionalContext": TEN}, indent=2), ""),
+            10,
+        ),
+        ("copilot", _hook("sessionStart"), (0, _own("SessionStart", TEN), ""), None),
+        ("cursor", _hook("sessionStart"), (0, _own("SessionStart", TEN), ""), None),
+    ],
+)
+def test_the_rules_for_each_way_a_hook_can_end(
+    target: str, hook: Hook, end: tuple[int, str, str], tokens: int | None
+) -> None:
+    result = added(target, hook, *end)
+    assert (result.tokens, result.lost) == (tokens, False)
+
+
+@pytest.mark.parametrize(
+    ("target", "event", "handler", "stdout", "tokens", "cut"),
+    [
+        ("claude_code", "Stop", {}, {"decision": "block", "reason": "word " * 2_500}, 3_750, None),
+        ("codex_cli", "Stop", {}, {"decision": "block", "reason": "word " * 3_000}, 2_500, "2,500"),
+        (
+            "codex_cli",
+            "Stop",
+            {"additionalContextLimit": 0},  # it is only for additionalContext
+            {"decision": "block", "reason": "word " * 3_000},
+            2_500,
+            "2,500",
+        ),
+        (
+            "codex_cli",
+            "SessionStart",
+            {"additionalContextLimit": 100},
+            json.loads(_own("SessionStart", "word " * 200)),
+            100,
+            "more than the 100 codex_cli passes on",
+        ),
+        ("copilot", "postToolUse", {}, {"additionalContext": "word " * 3_000}, 2_048, "10,240"),
+        ("copilot", "sessionStart", {}, {"additionalContext": "word " * 3_000}, 3_000, None),
+    ],
+)
+def test_each_limit_holds_only_for_what_it_is_for(  # noqa: PLR0913, PLR0917 -- one case each
+    target: str, event: str, handler: dict[str, Any], stdout: Any, tokens: int, cut: str | None
+) -> None:
+    result = added(target, _hook(event, handler=handler), 0, json.dumps(stdout))
+    assert result.tokens == tokens
+    assert (cut in str(result.cut)) if cut else result.cut is None
+
+
+def test_a_huge_output_is_not_counted_to_its_end(monkeypatch) -> None:
+    read: list[int] = []
+
+    def counted(text: str, _: str) -> int:
+        read.append(len(text))
+        return 1
+
+    monkeypatch.setattr("context_report.produce.added.estimate", counted)
+    huge = "word " * 2_000_000
+    added("claude_code", _hook("SessionStart"), 0, huge)
+    told = added("cursor", _hook("sessionStart"), 0, json.dumps({"additional_context": huge}))
+    assert max(read) <= 1_000_000
+    assert "more than any context holds" in str(told.cut)
+
+
+@pytest.mark.parametrize(
+    ("target", "events"),
+    [
+        ("codex_cli", {"SessionStart": "session", "PostToolUse": "tool", "SubagentStart": "agent"}),
+        ("copilot", {"sessionStart": "session", "userPromptSubmitted": "prompt"}),
+        ("copilot", {"SessionStart": "session", "postToolUse": "tool", "agentStop": "other"}),
+        ("cursor", {"sessionStart": "session", "postToolUse": "tool", "stop": "other"}),
+        ("cursor", {"beforeSubmitPrompt": "prompt", "subagentStop": "agent"}),
+    ],
+)
+def test_the_moments_of_the_other_agents(target: str, events: dict[str, str]) -> None:
+    assert {e: moment(target, _hook(e)) for e in events} == events
+
+
+def test_a_matcher_on_an_event_that_ignores_it_changes_nothing() -> None:
+    rules = facts("rules")["claude_code"]["matchers"]
+    assert picks_value("nothing", "UserPromptSubmit", "startup", rules, "claude_code")
+    assert not picks_value("nothing", "SessionStart", "startup", rules, "claude_code")
+
+
+def test_a_hook_for_one_kind_of_start_is_told_of_that_one() -> None:
+    assert sample("claude_code", _hook("SessionStart"))["source"] == "startup"
+    assert sample("claude_code", _hook("SessionStart", "compact|resume"))["source"] == "resume"
+    assert sample("codex_cli", _hook("SessionStart", "compact"))["source"] == "compact"
+
+
+def test_a_fix_that_makes_the_agent_go_on_says_so() -> None:
+    assert "makes the agent go on working" in right_form("claude_code", "Stop")
+    assert "makes the agent go on working" in right_form("cursor", "stop")
+    assert "go on" not in right_form("claude_code", "SessionStart")
+
+
+def test_a_skill_that_runs_in_its_own_agent_is_not_in_this_session(tmp_path: Path) -> None:
+    forked = _skill("s", 100).replace("name: s", "name: s\ncontext: fork")
+    plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": forked})
+    tokens = check(plugin).tokens
+    assert tokens and (tokens["onInvoke"], tokens["separate"]) == (0, 150)
+    other = check(plugin, target="codex_cli").tokens
+    assert other and other["onInvoke"] == 100, "only Claude Code has this field"
+
+
+def test_a_long_description_counts_as_far_as_it_is_listed(tmp_path: Path) -> None:
+    long = _skill("s").replace("Does s", "a " * 2_000)
+    plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": long})
+    tokens = check(plugin).tokens
+    assert tokens and tokens["alwaysOn"] == int((1_536 / 2 + 1) * 1.5 + 0.5)
+    other = check(plugin, target="codex_cli").tokens
+    assert other and other["alwaysOn"] == 2_001, "no limit is documented there"
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_mcp_servers_in_the_manifest_count_as_unknown_too(tmp_path: Path, target: str) -> None:
+    plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s")})
+    manifest = {"name": "p", "mcpServers": {"s": {"command": "true"}}}
+    for name in facts("layout")[target]["manifests"]:
+        (plugin / name).parent.mkdir(parents=True, exist_ok=True)
+        (plugin / name).write_text(json.dumps(manifest))
+    tokens = check(plugin, target=target).tokens
+    assert tokens and tokens["atLeast"]
+    assert parts.MCP_TOOLS in tokens["notCounted"]
+
+
+def test_an_mcp_list_this_agent_does_not_read_is_not_held_against_it(tmp_path: Path) -> None:
+    files = {"skills/s/SKILL.md": _skill("s"), "mcp.json": '{"mcpServers": {"s": {}}}'}
+    tokens = check(_plugin(tmp_path / "p", **files)).tokens
+    assert tokens and not tokens["atLeast"]
+
+
+def test_links_beside_a_skill(tmp_path: Path) -> None:
+    """A loop is no error, a link inside the plugin is followed, and nothing is read twice."""
+    root = _plugin(
+        tmp_path / "p",
+        **{"skills/s/SKILL.md": _skill("s"), "shared/refs/more.md": "word " * 10},
+    )
+    skill = root / "skills" / "s"
+    try:
+        (skill / "loop.md").symlink_to("loop.md")
+        (skill / "again").symlink_to(".", target_is_directory=True)
+        (skill / "refs").symlink_to("../../shared/refs", target_is_directory=True)
+    except OSError:
+        pytest.skip("no links here")
+    tokens = check(root).tokens
+    assert tokens and (tokens["filesBesideSkills"], tokens["ifOpened"]) == (1, 15)
+
+
+def test_the_limit_on_files_is_told_only_when_it_is_passed(tmp_path: Path, monkeypatch) -> None:
+    names = {f"skills/s/{i}.md": "word" for i in range(2)}
+    plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": _skill("s"), **names})
+    monkeypatch.setattr(parts, "MAX_BESIDE", 2)
+    tokens = check(plugin).tokens
+    assert tokens and tokens["notCounted"] == []
+    monkeypatch.setattr(parts, "MAX_BESIDE_BYTES", 5)
+    tokens = check(plugin).tokens
+    assert tokens and tokens["notCounted"] == ["other files beside the skills: more than 1"]
+
+
+@starts_hooks
+def test_the_most_a_hook_said_counts_whichever_folder_it_ran_in(tmp_path: Path) -> None:
+    plugin = _plugin(tmp_path / "p", {"SessionStart": TEN})
+    hooks = plugin / "hooks" / "hooks.json"
+    hooks.write_text(hooks.read_text().replace("cat ", "test -d hooks || exit 0; cat "))
+    tokens = check(plugin, run=True).tokens
+    assert tokens and tokens["hooks"][0]["tokens"] == 15
+
+
+@starts_hooks
+def test_an_answer_with_another_exit_code_is_one_for_claude_code(tmp_path: Path) -> None:
+    plugin = _plugin(tmp_path / "p", {"SessionStart": _own("SessionStart", TEN)})
+    hooks = plugin / "hooks" / "hooks.json"
+    hooks.write_text(hooks.read_text().replace('.txt\\""', '.txt\\"; exit 1"'))
+    assert "exit 1" in hooks.read_text()
+    result = check(plugin, run=True)
+    assert result.hooks["SessionStart:0"]["status"] == "ran"
+    assert result.tokens and result.tokens["hooks"][0]["tokens"] == 15
+
+
+def test_a_tool_hook_nobody_ran_leaves_the_number_for_every_session(tmp_path: Path) -> None:
+    quiet = check(_plugin(tmp_path / "a", {"PostToolUse": TEN})).tokens
+    assert quiet and quiet["notCounted"] and not quiet["atLeast"]
+    broken = _plugin(tmp_path / "b", {"SessionStart": TEN}, **{"skills/s/SKILL.md": _skill("s")})
+    (broken / "hooks" / "hooks.json").write_text(
+        json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": GONE}]}]}})
+    )
+    never = check(broken).tokens
+    assert never and never["notCounted"] == [], "a hook that cannot start adds nothing"
+
+
+GONE = '"${CLAUDE_PLUGIN_ROOT}/gone.sh"'
+
+
+def test_the_page_says_at_least(tmp_path: Path) -> None:
+    found = check(_plugin(tmp_path / "p", {"SessionStart": TEN}))
+    shown = page.render([found], [], ran=False)
+    assert "<b>In every session</b><p>At least about 0 tokens</p>" in shown
+    assert "at least 0 tokens in every session" in shown
+
+
+def test_the_signed_row_names_the_files_beside_a_skill_and_what_hooks_may_add(
+    tmp_path: Path, monkeypatch
+) -> None:
+    files = {"skills/s/SKILL.md": _skill("s"), "skills/s/more.md": "word " * 10}
+    plugin = _plugin(tmp_path / "p", {"SessionStart": TEN}, **files)
+
+    def row() -> Any:
+        given = {"subject": plugin, "subject_kind": "plugin", "target": "claude_code"}
+        made = derived_rows(**given, binding=(), run_hooks=False)
+        return next(r for r in made if r.attribute == "cost.context_tokens")
+
+    first = row()
+    assert first.values["ifOpened"] == 15
+    assert "only `check --run` measures it" in first.values["notCounted"][0]
+    monkeypatch.setattr("context_report.produce.cost.percent", lambda _: 151)
+    assert row().input_hash != first.input_hash, "another factor is another measurement"

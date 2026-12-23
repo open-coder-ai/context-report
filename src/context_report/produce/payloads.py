@@ -104,9 +104,10 @@ def printed(target: str, text: str) -> Any:
 
     Copilot also takes progress messages before it, each a JSON object on its own line.
     """
-    lines = text.splitlines() if target == "copilot" else []
-    if len(lines) > 1 and all(_is_json(ln) for ln in lines if ln.strip()):
-        text = lines[-1]
+    lines = [ln for ln in text.splitlines() if ln.strip()] if target == "copilot" else []
+    if len(lines) > 1:
+        first = next((i for i, ln in enumerate(lines) if not _is_json(ln)), len(lines) - 1)
+        text = "\n".join(lines[first:])
     return json.loads(text) if _is_json(text) else None
 
 

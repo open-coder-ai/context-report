@@ -93,7 +93,7 @@ measure them yourself.
 **How much text does it add to every session?** The tool counts the words and marks in the files that the agent reads.
 `measurement.mean` is what is there from the start, such as the names and descriptions of skills. `values.onInvoke` is
 what is loaded only when a skill or command is used. The two are never added up. `values.separate` is the text of the
-plugin's own agents, which fill a context of their own, and `values.ifOpened` that of other files beside a skill, which
+plugin's own agents, and of skills that run in one, which fill a context of their own, and `values.ifOpened` that of other files beside a skill, which
 the agent may open or not.
 
 - `PASSED`: counted. It is an estimate: every model cuts text into tokens its own way. `conditions.percent` is how many

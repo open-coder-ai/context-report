@@ -88,7 +88,7 @@ def test_the_other_kinds(tmp_path: Path) -> None:
     other = _write(skill / "more.md")
     main = parts_of(skill, "skill", "claude_code")
     assert main == [Part(SKILL, skill / "SKILL.md")]
-    assert beside(skill, main) == [Part(REFERENCE, other)]
+    assert beside(skill, main).parts == [Part(REFERENCE, other)]
     assert parts_of(other, "instruction-file", "codex_cli") == [Part(TEXT, other)]
     assert parts_of(other, "subagent", "claude_code") == [Part(AGENT, other)]
     assert parts_of(skill, "hook", "claude_code") == []

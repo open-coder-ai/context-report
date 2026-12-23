@@ -14,7 +14,7 @@ from context_report.frontmatter import (
     split,
     split_loosely,
 )
-from context_report.produce.layout import is_open_format, layout
+from context_report.produce.layout import facts, is_open_format, layout
 from context_report.produce.paths import file_inside, holds_something, inside, too_large
 
 SKILL, COMMAND, AGENT, RULE, REFERENCE, TEXT = (
@@ -32,8 +32,9 @@ _LISTED_FIELDS = ("name", "description", "when_to_use")
 
 
 MCP_TOOLS = "MCP tool descriptions, which only the running server can list"
-#: The most files beside a plugin's skills that are counted.
+#: The most files beside a plugin's skills that are counted, and how much they may hold together.
 MAX_BESIDE = 2_000
+MAX_BESIDE_BYTES = 10_000_000
 
 
 @dataclass(frozen=True)
@@ -91,37 +92,57 @@ def _folders(target: str) -> dict[str, Any]:
     return info["parts"] if info else {SKILL: {"folders": ["skills"], "declared": "add"}}
 
 
-def _markdown_below(folder: Path) -> Iterator[Path]:
-    """Every Markdown file in this folder, leaving out hidden folders and installed packages."""
-    for here, folders, names in os.walk(folder):
-        folders[:] = sorted(d for d in folders if not d.startswith(".") and d != "node_modules")
-        yield from (Path(here) / n for n in sorted(names) if Path(n).suffix in _MARKDOWN)
+def _markdown_below(root: Path, folder: Path, seen: set[Path]) -> Iterator[Path]:
+    """Every Markdown file in this folder of `root`, without hidden folders and installed packages.
 
-
-def beside(root: Path, parts: list[Part]) -> list[Part]:
-    """The Markdown kept in the folders of these skills that no agent loads by itself.
-
-    A skill's text may tell the agent to open one, and then it costs what it holds. At most
-    `MAX_BESIDE` files; `uncounted_beside` says so when that is all there was room for.
+    A link is followed only inside `root`, and no folder is walked twice: `seen` holds those done.
     """
+    left = [folder]
+    while left:
+        here = left.pop()
+        real = inside(root, os.path.relpath(here, root))
+        if real is None or real in seen or not real.is_dir():
+            continue
+        seen.add(real)
+        try:
+            names = sorted(os.listdir(here))
+        except OSError:  # a folder nobody may read
+            continue
+        yield from (here / n for n in names if Path(n).suffix in _MARKDOWN)
+        left.extend(
+            here / n
+            for n in reversed(names)
+            if not n.startswith(".") and n != "node_modules" and (here / n).is_dir()
+        )
+
+
+@dataclass(frozen=True)
+class Beside:
+    """The Markdown in the folders of a subject's skills that no agent loads by itself."""
+
+    parts: list[Part]
+    #: What is left out when there is more than is read here.
+    left_out: list[str]
+
+
+def beside(root: Path, parts: list[Part]) -> Beside:
+    """What a skill's text may tell the agent to open, and which then costs what it holds."""
     root = Path(root)
     known = {p.path.resolve() for p in parts}
+    seen: set[Path] = set()
     out: list[Part] = []
+    room = MAX_BESIDE_BYTES
     for folder in sorted({p.path.parent for p in parts if p.kind == SKILL}):
-        for path in _markdown_below(folder):
-            whole = path.resolve()
-            if whole in known or not file_inside(root, path.relative_to(root)):
+        for path in _markdown_below(root, folder, seen):
+            whole = file_inside(root, os.path.relpath(path, root))
+            if whole is None or whole in known:
                 continue
-            if len(out) == MAX_BESIDE:
-                return out
+            room -= whole.stat().st_size
+            if len(out) == MAX_BESIDE or room < 0:
+                return Beside(out, [f"other files beside the skills: more than {len(out):,}"])
             known.add(whole)
             out.append(Part(REFERENCE, path))
-    return out
-
-
-def uncounted_beside(found: list[Part]) -> list[str]:
-    full = len(found) >= MAX_BESIDE
-    return [f"files beside the skills after the first {MAX_BESIDE:,}"] if full else []
+    return Beside(out, [])
 
 
 def _files(folder: Path, pattern: str) -> list[Path]:
@@ -218,14 +239,21 @@ def _text_of(path: Path) -> str:
     return "" if too_large(path) else path.read_text("utf-8", errors="replace")
 
 
-def uncounted(subject: Path, subject_kind: str, target: str) -> list[str]:
+def _has_mcp_servers(root: Path, target: str, manifest: Any) -> bool:
+    """Whether the agent finds an MCP server list: its default file, or one the manifest gives."""
+    names = (layout(target) or {}).get("mcp_files", (".mcp.json",))
+    declared = manifest.get("mcpServers") if isinstance(manifest, dict) else None
+    return bool(declared) or any(file_inside(root, n) for n in names)
+
+
+def uncounted(subject: Path, subject_kind: str, target: str, manifest: Any = None) -> list[str]:
     """What the count leaves out although it may cost context: said on the row, never silent."""
     if subject_kind != "plugin":
         return []
     out = []
     if target == "claude_code" and (Path(subject) / "CLAUDE.md").is_file():
         out.append("CLAUDE.md, which Claude Code does not load from a plugin")
-    if any((Path(subject) / name).is_file() for name in (".mcp.json", "mcp.json")):
+    if _has_mcp_servers(Path(subject), target, manifest):
         out.append(MCP_TOOLS)
     read = {f for where in _folders(target).values() for f in where["folders"]}
     out.extend(
@@ -274,4 +302,16 @@ def split_text(kind: str, text: str, target: str) -> tuple[str, str]:
     hidden = field_text(meta, "disable-model-invocation").lower() in _YES
     if target == "claude_code" and hidden:
         return "", body
-    return "\n".join(filter(None, (field_text(meta, f) for f in _LISTED_FIELDS))), body
+    name, *described = (field_text(meta, f) for f in _LISTED_FIELDS)
+    most = facts("rules").get(target, {}).get("skill_listing_max_chars")
+    listed = "\n".join(filter(None, described))[: None if kind == AGENT else most]
+    return "\n".join(filter(None, (name, listed))), body
+
+
+def runs_apart(kind: str, text: str, target: str) -> bool:
+    """Whether using this part starts an agent with a context of its own."""
+    if kind == AGENT:
+        return True
+    if target != "claude_code" or kind not in (SKILL, COMMAND):
+        return False
+    return field_text(read_fields(text, target)[0], "context").strip().lower() == "fork"

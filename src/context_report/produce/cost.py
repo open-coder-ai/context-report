@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from context_report.produce.layout import facts
-from context_report.produce.parts import AGENT, REFERENCE, Part, split_text
+from context_report.produce.parts import REFERENCE, Part, runs_apart, split_text
 from context_report.produce.paths import too_large
 from context_report.produce.payloads import portable
 from context_report.produce.start import start_hook, why_it_failed
@@ -33,8 +33,9 @@ from context_report.rows import (
 _WORD = "0-9A-Za-z_\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u1fff"
 TOKEN_RE = re.compile(rf"[{_WORD}]+|[^{_WORD}\s]")
 METHOD = "approx-regex-v3"
-#: Under which key a part's body is counted, where using it does not put it in this session.
-_WHEN_USED = {AGENT: "separate", REFERENCE: "ifOpened"}
+#: The keys under which a part's body is counted: loaded when it is used, in an agent of its own,
+#: or only if the agent opens the file.
+_ON_USE, _APART, _IF_OPENED = "onInvoke", "separate", "ifOpened"
 #: Which part of the context the headline number counts.
 SURFACE = "always-on"
 
@@ -183,7 +184,8 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
             skipped.append(name)
             continue
         always, on_invoke = split_text(kind, text, target)
-        used = _WHEN_USED.get(kind, "onInvoke")
+        used = _APART if runs_apart(kind, text, target) else _ON_USE
+        used = _IF_OPENED if kind == REFERENCE else used
         per_file[name] = {"alwaysOn": estimate(always, target), used: estimate(on_invoke, target)}
         hashed.append((name, kind, hashlib.sha256(data).hexdigest()))
 
@@ -199,7 +201,7 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
     scale = percent(target)
     whole = {
         key: sum(f.get(key, 0) for f in per_file.values())
-        for key in ("alwaysOn", "onInvoke", *_WHEN_USED.values())
+        for key in ("alwaysOn", _ON_USE, _APART, _IF_OPENED)
     }
     total = whole.pop("alwaysOn")
     values: dict[str, object] = {

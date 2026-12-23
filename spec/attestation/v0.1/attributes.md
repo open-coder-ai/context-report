@@ -350,8 +350,8 @@ opened (name, description, `when_to_use`). `conditions.surface` is `"always-on"`
 `1` for a single deterministic count, but MAY be greater when sampling multiple injection contexts
 (e.g. the count varies with how many other skills are installed alongside it). `values.onInvoke` is
 the total of the skill and command bodies loaded only on use, never added to `measurement`, since no
-session loads them all. `values.separate` is the total of the prompts of a plugin's own agents, which
-fill a context of their own, and `values.ifOpened` that of other Markdown files in a skill's folder,
+session loads them all. `values.separate` is the total of the prompts of a plugin's own agents, and of
+skills that run in an agent of their own, which fill a context of their own, and `values.ifOpened` that of other Markdown files in a skill's folder,
 which cost something only if the agent opens them. `values.perFile` gives the numbers per file;
 `values.notCounted` names anything known to be missing, such as the tool descriptions of a plugin's MCP
 servers or the text its hooks print. Only folders the target is

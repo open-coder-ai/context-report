@@ -45,11 +45,11 @@ The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three l
 | Field | Meaning |
 | :--- | :--- |
 | `alwaysOn` | In every session, from files: instructions, and the names and descriptions of skills, commands and agents. |
-| `hooks` | For each hook that ran: its name, the `tokens` it gave the model, and `when`: `session` (at the start of every session, on top of `alwaysOn`), `prompt` (with every prompt), `tool` (with a tool call), `agent` (in a separate agent) or `other`. |
+| `hooks` | For each hook that ran: its name, the `tokens` it gave the model, and `when`: `session` (at the start of every session, on top of `alwaysOn`), `prompt` (with every prompt), `tool` (with a tool call), `agent` (in a separate agent), `skill` (only while the skill that holds the hook is in use) or `other`. |
 | `onInvoke`, `largest` | When the skills and commands are used, all together. |
-| `separate`, `separateAgents`, `largestSeparate` | The instructions of the plugin's own agents, and how many there are. They never enter this session. |
+| `separate`, `separateAgents`, `largestSeparate` | The instructions of the plugin's own agents, and of skills that run in an agent of their own (`context: fork`), and how many there are. They never enter this session. |
 | `ifOpened`, `filesBesideSkills`, `largestIfOpened` | Other Markdown files in the skills' folders, and how many. They cost something only if the agent opens them. |
-| `keptOfASkill`, `longerThanKept` | How many tokens of a skill this agent keeps when a long session is shortened, or `null` when its vendor does not say, and the parts that are longer. |
+| `keptOfASkill`, `longerThanKept` | How many tokens of a skill stay when a long session is shortened, as the vendor documents it, or `null` when it does not, and the parts that are longer. The agent may keep more than it promises. |
 | `atLeast` | Whether something that is not counted comes on top in every session. |
 | `notCounted` | What was left out. |
 

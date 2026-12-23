@@ -18,9 +18,10 @@ In Claude Code, in tokens:
   nothing, as it was written to.
 - **code-manifest** keeps more text out of the session than it puts in: over half is for two agents with a context of
   their own. Version 0.4.0 of this tool added the two together.
-- **engineering-loop** has eight skills longer than the 5,000 tokens Claude Code keeps of a skill when it shortens a
-  long session. The longest, `rules`, is about 13,300, so more than half of it is gone after that. One file beside it,
-  `gate-layers.md`, is about 55,400 tokens if an agent opens it.
+- **engineering-loop** has eight skills over Claude Code's documented limit: when it shortens a long session, it promises
+  to keep the first 5,000 tokens of a skill. The longest, `rules`, is about 13,300. Its authors report that in a real
+  session on Windows, with Claude Code 2.1.355, all eight came back complete. So the end is not always lost, but nobody
+  should count on it. One file beside `rules`, `gate-layers.md`, is about 55,400 tokens if an agent opens it.
 
 ## How good the numbers are
 

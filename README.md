@@ -34,7 +34,7 @@ my-plugin: plugin for claude_code
 
   Context  about 79 tokens in every session, 35 more as its parts are used
            SessionStart hook 1 adds 47 at the start of every session, counted above
-           not counted: what 1 hook would add, because it did not work here
+           not counted: what 1 hook may add: running it here could not tell
   Hooks    4 found: 1 ran, 1 failed, 2 broken
   Result   2 problems, 1 warning
 ```
@@ -61,8 +61,8 @@ Point it at a plugin, a skill, an instruction file, or a marketplace repository 
 | From hooks | With `--run`: what each hook gives the model, at the start, with every prompt or with a tool call. Also what is lost, because it is too long or in another agent's form. |
 | When a part is used | The text of a skill or a command, with the largest named. |
 | If the agent opens it | Other Markdown files in a skill's folder. |
-| In a separate agent | The agent's own instructions. They fill a context of their own, never your session's. |
-| After a long session is shortened | For Claude Code: the skills that are too long to be kept whole. |
+| In a separate agent | The agent's own instructions, and a Claude Code skill with `context: fork`. They fill a context of their own, never your session's. |
+| After a long session is shortened | For Claude Code: the skills over its documented limit, of which only the first part is sure to stay. |
 
 The numbers are estimates. For Claude they were compared with what a real session took, for Codex with OpenAI's public
 tokenizer. In Copilot and Cursor you choose the model: with a Claude model, count half as much again.

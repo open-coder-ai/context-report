@@ -26,7 +26,7 @@ from context_report.produce.conformance import OLD_RULES_DAYS, never_runs, rules
 from context_report.produce.conformance import findings as structure_findings
 from context_report.produce.cost import context_tokens_row
 from context_report.produce.findings import PROBLEM, Checked, Finding, problem, warning
-from context_report.produce.parts import beside, parts_of, uncounted, uncounted_beside
+from context_report.produce.parts import beside, parts_of, uncounted
 from context_report.produce.reachability import (
     Attempt,
     HookError,
@@ -62,10 +62,13 @@ def _meanwhile(hook: discover.Hook, target: str, exit_code: int) -> str:
     return f"until it works, {target} refuses every call it is asked about"
 
 
-def _said(hook: discover.Hook, target: str, runs: list[Attempt]) -> tuple[int, Finding | None]:
+def _said(
+    hook: discover.Hook, target: str, runs: list[Attempt]
+) -> tuple[int | None, Finding | None]:
     """The most tokens a run of this hook put in the context, and text of it that is lost."""
-    put = [added.added(target, hook, r.exit_code, r.stdout) for r in runs]
-    most = max(put, key=lambda a: a.tokens)
+    ends = dict.fromkeys((r.exit_code, r.stdout, r.stderr) for r in runs)  # each answer once
+    put = [added.added(target, hook, *end) for end in ends]
+    most = max(put, key=lambda a: -1 if a.tokens is None else a.tokens)
     label = f"{hook.event} hook {hook.index + 1}"
     if any(a.cut for a in put):
         cut = next(a.cut for a in put if a.cut)
@@ -88,7 +91,7 @@ def _run_one(
         payload, _ = payloads.pre_tool_payload(target, "true", cwd=str(plugin), event=hook.event)
     else:
         payload = payloads.event_payload(target, hook.event, cwd=str(plugin))
-        payload.update(added.sample(target, hook.event))
+        payload.update(added.sample(target, hook))
     folders = start_folders(target, hook.event)
     label = f"{hook.event} hook {hook.index + 1}"
     try:
@@ -112,7 +115,15 @@ def _run_one(
         found = problem(hook.source, f"{label} can't start: {detail}", fix)
         return {"status": static.BROKEN, "detail": detail}, found, None
     failed = next(
-        (r for r in runs if r.exit_code not in (0, payloads.REFUSES) or r.fault),
+        (
+            r
+            for r in runs
+            if r.fault
+            or (
+                r.exit_code not in (0, payloads.REFUSES)
+                and not added.answered(target, hook, r.stdout)
+            )
+        ),
         None,
     )
     if failed:
@@ -198,11 +209,11 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
         hooks[h.hook_id] = {"status": static.UNKNOWN, "detail": ALONE}
     parts = parts_of(path, kind, target, manifest)
     more = beside(path, parts)
-    row = context_tokens_row([*parts, *more], root=path, target=target)
+    row = context_tokens_row([*parts, *more.parts], root=path, target=target)
     if kind == "instruction-file" and not row.measurement:
         found.append(problem(path.name, "can't be read as UTF-8 text", "save it as UTF-8"))
     alive = [h for h in declared if hooks[h.hook_id]["status"] != static.BROKEN]
-    left_out = [*uncounted(path, kind, target), *uncounted_beside(more)]
+    left_out = [*uncounted(path, kind, target, manifest), *more.left_out]
     tokens = impact.summary(row, target, left_out, hooks=alive, added=put if run else None)
     found.sort(key=lambda f: f.severity != PROBLEM)  # problems first, otherwise in file order
     folder = str(path if path.is_dir() else path.parent)
