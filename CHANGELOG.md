@@ -13,6 +13,9 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
 ### Added
 
+- `check` says next to the number for every session what it leaves out for Claude Code: its own list has the plugin's
+  name before each skill and agent, and the tools of each agent. For three plugins that was 15 to 43% more. In `--json`
+  it is `listAdds`.
 - What 543 published plugins add to the context, as a yardstick: `paper/measurements/context-survey`.
 
 ## [0.5.0] - 2026-12-23

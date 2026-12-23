@@ -24,6 +24,7 @@
      }
     ],
     "largestAlwaysOn": [],
+    "listAdds": null,
     "largest": [
      {
       "path": "skills/session-verdict/SKILL.md",
@@ -79,6 +80,7 @@
       "tokens": 60
      }
     ],
+    "listAdds": null,
     "largest": [
      {
       "path": "skills/session-verdict/SKILL.md",
@@ -134,6 +136,7 @@
       "tokens": 60
      }
     ],
+    "listAdds": null,
     "largest": [
      {
       "path": "skills/session-verdict/SKILL.md",
@@ -189,6 +192,7 @@
       "tokens": 56
      }
     ],
+    "listAdds": "about 15 to 43%",
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -253,6 +257,7 @@
       "tokens": 58
      }
     ],
+    "listAdds": null,
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -314,6 +319,7 @@
       "tokens": 35
      }
     ],
+    "listAdds": null,
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -382,6 +388,7 @@
       "tokens": 41
      }
     ],
+    "listAdds": null,
     "largest": [
      {
       "path": "skills/code-manifest/SKILL.md",
@@ -474,6 +481,7 @@
       "tokens": 147
      }
     ],
+    "listAdds": "about 15 to 43%",
     "largest": [
      {
       "path": "skills/rules/SKILL.md",
@@ -604,6 +612,7 @@
       "tokens": 98
      }
     ],
+    "listAdds": null,
     "largest": [
      {
       "path": "skills/rules/SKILL.md",
@@ -688,6 +697,7 @@
       "tokens": 98
      }
     ],
+    "listAdds": null,
     "largest": [
      {
       "path": "skills/rules/SKILL.md",

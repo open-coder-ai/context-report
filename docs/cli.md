@@ -45,6 +45,7 @@ The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three l
 | Field | Meaning |
 | :--- | :--- |
 | `alwaysOn`, `largestAlwaysOn` | In every session, from files: instructions, and the names and descriptions of skills, commands and agents. |
+| `listAdds` | How much Claude Code's own list of skills and agents adds to their names and descriptions, in words. Not in any number here. `null` for other agents, and where nothing is listed. |
 | `hooks` | For each hook that ran: its name, the `tokens` it gave the model, and `when`: `session` (at the start of every session, on top of `alwaysOn`), `prompt` (with every prompt), `tool` (with a tool call), `agent` (in a separate agent), `skill` (only while the skill that holds the hook is in use) or `other`. |
 | `onInvoke`, `largest` | When the skills and commands are used, all together. |
 | `separate`, `separateAgents`, `largestSeparate` | The instructions of the plugin's own agents, and of skills that run in an agent of their own (`context: fork`), and how many there are. They never enter this session. |

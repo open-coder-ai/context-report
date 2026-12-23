@@ -91,6 +91,7 @@ def summary(  # noqa: PLR0913 -- what each part of it is taken from
             for h in counted
         ],
         "largestAlwaysOn": _largest(per_file, "alwaysOn")[:_NAMED],
+        "listAdds": _list_adds(per_file, target),
         "largest": used[:_NAMED],
         "separateAgents": len(separate),
         "runsApart": [p for p in separate if p["path"] in (row.values or {}).get("runsApart", ())],
@@ -106,6 +107,14 @@ def summary(  # noqa: PLR0913 -- what each part of it is taken from
         "estimate": method(target),
         "notCounted": left_out,
     }
+
+
+def _list_adds(per_file: Mapping[str, Mapping[str, int]], target: str) -> str | None:
+    """How much more the agent's list of skills and agents takes, if this artifact is in it."""
+    listed = any(
+        f["alwaysOn"] and (f.get("onInvoke") or f.get("separate")) for f in per_file.values()
+    )
+    return facts("context").get(target, {}).get("list_adds") if listed else None
 
 
 def method(target: str) -> dict[str, Any]:
@@ -278,6 +287,11 @@ def _hook(hook_id: str) -> str:
 def details(tokens: Mapping[str, Any], target: str) -> list[str]:
     """What stands behind the two numbers, a line each; empty when there is nothing to add."""
     out = []
+    if tokens["listAdds"]:
+        out.append(
+            f"names and descriptions are counted; {target}'s own list of them adds "
+            f"{tokens['listAdds']}"
+        )
     speaking = [h for h in tokens["hooks"] if h["tokens"]]
     for h in speaking:
         told = f"{_hook(h['hook'])} adds {h['tokens']:,} {WHEN[h['when']]}"

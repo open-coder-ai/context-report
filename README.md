@@ -33,6 +33,7 @@ my-plugin: plugin for claude_code
            fix: run it by hand with the same input; an agent treats this as a hook that failed
 
   Context  about 79 tokens in every session, 35 more as its parts are used
+           names and descriptions are counted; claude_code's own list of them adds about 15 to 43%
            SessionStart hook 1 adds 47 at the start of every session, counted above
            not counted: what 1 hook may add: running it here could not tell
   Hooks    4 found: 1 ran, 1 failed, 2 broken

@@ -554,6 +554,7 @@
       }
     },
     "skill_kept": 5000,
+    "list_adds": "about 15 to 43%",
     "told_when_lost": true,
     "source": "https://code.claude.com/docs/en/hooks, https://code.claude.com/docs/en/skills",
     "continues": [
