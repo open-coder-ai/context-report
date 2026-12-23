@@ -16,7 +16,7 @@ not a sandbox. `context-report COMMAND --help` lists every option.
 | Code | Meaning |
 | :--- | :--- |
 | 0 | `check`: no problem found. `verify`: every check that was asked for holds. Others: done. |
-| 1 | `check`: a problem was found, or a warning with `--strict`. `verify`: the report is not well-formed, is about something else, or has a row that is not true. |
+| 1 | `check`: a problem was found, a limit set with `--max-skill` or `--max-session` was passed, or there was a warning with `--strict`. `verify`: the report is not well-formed, is about something else, or has a row that is not true. |
 | 2 | It could not do what was asked: a file is missing, an option is wrong, no model was named. |
 
 ## check
@@ -36,9 +36,50 @@ An entry in `checked`:
 | :--- | :--- |
 | `name`, `folder`, `kind`, `target` | What was checked, where it is, and for which agent. |
 | `ok` | Whether it has no problem; it may have warnings. |
-| `findings` | A list of `{severity, path, message, fix, detail}`. `severity` is `problem` or `warning`; `path` is relative to `folder`; `detail` is a parser's own words, or empty. |
+| `findings` | A list of `{severity, path, message, fix, detail, over_limit}`. `severity` is `problem` or `warning`; `path` is relative to `folder`; `detail` is a parser's own words, or empty; `over_limit` is true for a problem that is only more than a limit you set. |
 | `hooks` | For each hook, named `EVENT:NUMBER` from 0, its `status` and a `detail`. |
-| `tokens` | About how many tokens it adds: `alwaysOn` in every session, `onInvoke` when its parts are used. `notCounted` names what was left out. |
+| `tokens` | About how many tokens it adds to the context, and when; the next table explains it. `null` when it holds no text for the model. |
+
+The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three largest are named:
+
+| Field | Meaning |
+| :--- | :--- |
+| `alwaysOn`, `largestAlwaysOn` | In every session, from files: instructions, and the names and descriptions of skills, commands and agents. |
+| `hooks` | For each hook that ran: its name, the `tokens` it gave the model, and `when`: `session` (at the start of every session, on top of `alwaysOn`), `prompt` (with every prompt), `tool` (with a tool call), `agent` (in a separate agent), `skill` (only while the skill that holds the hook is in use) or `other`. |
+| `onInvoke`, `largest` | When the skills and commands are used, all together. |
+| `separate`, `separateAgents`, `largestSeparate` | The instructions of the plugin's own agents, and of skills that run in an agent of their own (`context: fork`), and how many there are. They never enter this session. |
+| `ifOpened`, `filesBesideSkills`, `largestIfOpened` | Other Markdown files in the skills' folders, any text of the plugin the skills name, and how many. They cost something only if the agent opens them. |
+| `runsApart` | The skills that run in an agent of their own. They are part of `separate`. |
+| `keptOfASkill`, `longerThanKept` | How many tokens of a skill stay when a long session is shortened, as the vendor documents it, or `null` when it does not, and the parts that are longer. The agent may keep more than it promises. |
+| `atLeast` | Whether something that is not counted comes on top in every session. |
+| `notCounted` | What was left out, and why. |
+| `estimate` | How the numbers are made: `method`, `percent` (tokens for 100 words and marks), `range` (between which numbers most texts were) and `said`, the same in words. |
+
+**Limits.** `--max-skill` holds for each skill and command that is loaded into the session, `--max-session` for
+`alwaysOn` and the hooks whose `when` is `session`. `tokens.limits` repeats them. A skill that runs in an agent of its
+own has no limit; the output says so. The numbers are estimates: for Claude Code a text may take about a tenth more.
+
+A limit that could not be checked is not met:
+
+| What is in the way | Result |
+| :--- | :--- |
+| A part that is not text, or more than is read here | a problem |
+| A session-start hook that was started and failed, or whose end does not tell what it adds | a problem, for `--max-session` |
+| A session-start hook that was not started, because `--run` was not given | a warning, for `--max-session` |
+| MCP servers, or a session-start hook that is no command: neither is ever measured here | a warning, for `--max-session` |
+
+A skill or command that is a link out of the plugin is a problem as well: nobody can count what it holds. A file a skill
+names that is not text, such as a template to fill in, is only named.
+
+With `--strict` the warnings fail too. Give `--target` when a limit is meant for one agent: then that agent is checked
+even if its manifest is gone. Without it, only the agents that have a manifest are checked, and the output names them.
+
+**What the count does not see.** It is a count of texts, not a reader of them. It misses a script or a file without an
+ending that a skill tells the agent to read (`r.py`, `NOTES`), a name with a space in it, a file named only inside a
+command, and what a command prints. A bare name such as `notes.txt` counts only when that file lies beside the skill,
+because it may as well be the user's: for one elsewhere in the plugin the skill has to give a path or a link. The
+plugin's own manifests and hooks files never count. Words glued together without spaces count by their length, which is less than they
+cost.
 
 A hook's `status`:
 

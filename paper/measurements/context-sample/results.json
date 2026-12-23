@@ -1,0 +1,757 @@
+{
+ "repositories": {
+  "open-coder-ai/session-verdict": "e0f27b3cb13ad86595e978f93affe44a1228c9ff",
+  "open-coder-ai/code-manifest": "26cae76682b5fb63161baf08437cd52c774adea2",
+  "open-coder-ai/engineering-loop": "b2978b216842739c9118bb4ccfe7afc13d264615"
+ },
+ "checked": [
+  {
+   "plugin": "session-verdict",
+   "target": "claude_code",
+   "findings": [],
+   "hooks": {
+    "SessionStart:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 0,
+    "onInvoke": 4622,
+    "separate": 0,
+    "hooks": [
+     {
+      "hook": "SessionStart:0",
+      "when": "session",
+      "tokens": 0
+     }
+    ],
+    "largestAlwaysOn": [],
+    "largest": [
+     {
+      "path": "skills/session-verdict/SKILL.md",
+      "tokens": 4622
+     }
+    ],
+    "separateAgents": 0,
+    "runsApart": [],
+    "largestSeparate": [],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": 5000,
+    "longerThanKept": [],
+    "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 150,
+     "range": [
+      137,
+      166
+     ],
+     "said": "measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times"
+    },
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
+   }
+  },
+  {
+   "plugin": "session-verdict",
+   "target": "codex_cli",
+   "findings": [],
+   "hooks": {
+    "SessionStart:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 60,
+    "onInvoke": 3081,
+    "separate": 0,
+    "hooks": [
+     {
+      "hook": "SessionStart:0",
+      "when": "session",
+      "tokens": 0
+     }
+    ],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/session-verdict/SKILL.md",
+      "tokens": 60
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/session-verdict/SKILL.md",
+      "tokens": 3081
+     }
+    ],
+    "separateAgents": 0,
+    "runsApart": [],
+    "largestSeparate": [],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      90,
+      103
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times"
+    },
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
+   }
+  },
+  {
+   "plugin": "session-verdict",
+   "target": "cursor",
+   "findings": [],
+   "hooks": {
+    "sessionStart:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 60,
+    "onInvoke": 3081,
+    "separate": 0,
+    "hooks": [
+     {
+      "hook": "sessionStart:0",
+      "when": "session",
+      "tokens": 0
+     }
+    ],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/session-verdict/SKILL.md",
+      "tokens": 60
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/session-verdict/SKILL.md",
+      "tokens": 3081
+     }
+    ],
+    "separateAgents": 0,
+    "runsApart": [],
+    "largestSeparate": [],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      90,
+      103
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
+    },
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
+   }
+  },
+  {
+   "plugin": "code-manifest",
+   "target": "claude_code",
+   "findings": [],
+   "hooks": {},
+   "tokens": {
+    "alwaysOn": 279,
+    "onInvoke": 3445,
+    "separate": 3734,
+    "hooks": [],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 89
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 87
+     },
+     {
+      "path": "agents/explainer.md",
+      "tokens": 56
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 2048
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 1397
+     }
+    ],
+    "separateAgents": 2,
+    "runsApart": [],
+    "largestSeparate": [
+     {
+      "path": "agents/explainer.md",
+      "tokens": 3702
+     },
+     {
+      "path": "agents/checker.md",
+      "tokens": 32
+     }
+    ],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": 5000,
+    "longerThanKept": [],
+    "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 150,
+     "range": [
+      137,
+      166
+     ],
+     "said": "measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times"
+    },
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
+   }
+  },
+  {
+   "plugin": "code-manifest",
+   "target": "codex_cli",
+   "findings": [],
+   "hooks": {},
+   "tokens": {
+    "alwaysOn": 117,
+    "onInvoke": 2296,
+    "separate": 0,
+    "hooks": [],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 59
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 58
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 1365
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 931
+     }
+    ],
+    "separateAgents": 0,
+    "runsApart": [],
+    "largestSeparate": [],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      90,
+      103
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times"
+    },
+    "notCounted": [
+     "agents/, which codex_cli is not documented to load"
+    ],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
+   }
+  },
+  {
+   "plugin": "code-manifest",
+   "target": "cursor",
+   "findings": [],
+   "hooks": {},
+   "tokens": {
+    "alwaysOn": 173,
+    "onInvoke": 2296,
+    "separate": 26,
+    "hooks": [],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 59
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 58
+     },
+     {
+      "path": "cursor/agents/code-manifest-checker.md",
+      "tokens": 35
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 1365
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 931
+     }
+    ],
+    "separateAgents": 2,
+    "runsApart": [],
+    "largestSeparate": [
+     {
+      "path": "cursor/agents/code-manifest-checker.md",
+      "tokens": 19
+     },
+     {
+      "path": "cursor/agents/code-manifest-explainer.md",
+      "tokens": 7
+     }
+    ],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      90,
+      103
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
+    },
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
+   }
+  },
+  {
+   "plugin": "code-manifest",
+   "target": "copilot",
+   "findings": [],
+   "hooks": {},
+   "tokens": {
+    "alwaysOn": 261,
+    "onInvoke": 2296,
+    "separate": 4978,
+    "hooks": [],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 59
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 58
+     },
+     {
+      "path": "copilot/agents/code-manifest-explainer.agent.md",
+      "tokens": 41
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 1365
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 931
+     }
+    ],
+    "separateAgents": 4,
+    "runsApart": [],
+    "largestSeparate": [
+     {
+      "path": "agents/explainer.md",
+      "tokens": 2468
+     },
+     {
+      "path": "copilot/agents/code-manifest-explainer.agent.md",
+      "tokens": 2468
+     },
+     {
+      "path": "agents/checker.md",
+      "tokens": 21
+     }
+    ],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      90,
+      103
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
+    },
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
+   }
+  },
+  {
+   "plugin": "engineering-loop",
+   "target": "claude_code",
+   "findings": [],
+   "hooks": {
+    "PreToolUse:0": "ran",
+    "PreToolUse:1": "ran",
+    "PostToolUse:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 2668,
+    "onInvoke": 93222,
+    "separate": 34960,
+    "hooks": [
+     {
+      "hook": "PreToolUse:0",
+      "when": "tool",
+      "tokens": 0
+     },
+     {
+      "hook": "PreToolUse:1",
+      "when": "tool",
+      "tokens": 0
+     },
+     {
+      "hook": "PostToolUse:0",
+      "when": "tool",
+      "tokens": 0
+     }
+    ],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/project-lead/SKILL.md",
+      "tokens": 170
+     },
+     {
+      "path": "skills/setup/SKILL.md",
+      "tokens": 158
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 147
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/rules/SKILL.md",
+      "tokens": 13359
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 11432
+     },
+     {
+      "path": "skills/build/SKILL.md",
+      "tokens": 9849
+     }
+    ],
+    "separateAgents": 17,
+    "runsApart": [],
+    "largestSeparate": [
+     {
+      "path": "skills/build/agents/reviewer-agent.md",
+      "tokens": 5268
+     },
+     {
+      "path": "skills/plan/agents/plan-reviewer-agent.md",
+      "tokens": 3960
+     },
+     {
+      "path": "skills/idea-to-pr/agents/backlog-challenger-agent.md",
+      "tokens": 3449
+     }
+    ],
+    "ifOpened": 106981,
+    "filesBesideSkills": 46,
+    "largestIfOpened": [
+     {
+      "path": "skills/rules/gate-layers.md",
+      "tokens": 55625
+     },
+     {
+      "path": "skills/rules/run-log.md",
+      "tokens": 5178
+     },
+     {
+      "path": "skills/rules/project-mode.md",
+      "tokens": 4515
+     }
+    ],
+    "keptOfASkill": 5000,
+    "longerThanKept": [
+     {
+      "path": "skills/rules/SKILL.md",
+      "tokens": 13359
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 11432
+     },
+     {
+      "path": "skills/build/SKILL.md",
+      "tokens": 9849
+     },
+     {
+      "path": "skills/import-spec/SKILL.md",
+      "tokens": 9269
+     },
+     {
+      "path": "skills/setup/SKILL.md",
+      "tokens": 8468
+     },
+     {
+      "path": "skills/project-lead/SKILL.md",
+      "tokens": 8175
+     },
+     {
+      "path": "skills/dry-run/SKILL.md",
+      "tokens": 6654
+     },
+     {
+      "path": "skills/verify/SKILL.md",
+      "tokens": 5765
+     }
+    ],
+    "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 150,
+     "range": [
+      137,
+      166
+     ],
+     "said": "measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times"
+    },
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
+   }
+  },
+  {
+   "plugin": "engineering-loop",
+   "target": "codex_cli",
+   "findings": [],
+   "hooks": {
+    "PreToolUse:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 941,
+    "onInvoke": 62146,
+    "separate": 0,
+    "hooks": [
+     {
+      "hook": "PreToolUse:0",
+      "when": "tool",
+      "tokens": 0
+     }
+    ],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/project-lead/SKILL.md",
+      "tokens": 113
+     },
+     {
+      "path": "skills/setup/SKILL.md",
+      "tokens": 105
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 98
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/rules/SKILL.md",
+      "tokens": 8906
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 7621
+     },
+     {
+      "path": "skills/build/SKILL.md",
+      "tokens": 6566
+     }
+    ],
+    "separateAgents": 0,
+    "runsApart": [],
+    "largestSeparate": [],
+    "ifOpened": 95877,
+    "filesBesideSkills": 63,
+    "largestIfOpened": [
+     {
+      "path": "skills/rules/gate-layers.md",
+      "tokens": 37083
+     },
+     {
+      "path": "skills/build/agents/reviewer-agent.md",
+      "tokens": 3593
+     },
+     {
+      "path": "skills/rules/run-log.md",
+      "tokens": 3452
+     }
+    ],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      90,
+      103
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times"
+    },
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
+   }
+  },
+  {
+   "plugin": "engineering-loop",
+   "target": "cursor",
+   "findings": [],
+   "hooks": {
+    "preToolUse:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 1811,
+    "onInvoke": 62146,
+    "separate": 23304,
+    "hooks": [
+     {
+      "hook": "preToolUse:0",
+      "when": "tool",
+      "tokens": 0
+     }
+    ],
+    "largestAlwaysOn": [
+     {
+      "path": "skills/project-lead/SKILL.md",
+      "tokens": 113
+     },
+     {
+      "path": "skills/setup/SKILL.md",
+      "tokens": 105
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 98
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/rules/SKILL.md",
+      "tokens": 8906
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 7621
+     },
+     {
+      "path": "skills/build/SKILL.md",
+      "tokens": 6566
+     }
+    ],
+    "separateAgents": 17,
+    "runsApart": [],
+    "largestSeparate": [
+     {
+      "path": "skills/build/agents/reviewer-agent.md",
+      "tokens": 3512
+     },
+     {
+      "path": "skills/plan/agents/plan-reviewer-agent.md",
+      "tokens": 2640
+     },
+     {
+      "path": "skills/idea-to-pr/agents/backlog-challenger-agent.md",
+      "tokens": 2299
+     }
+    ],
+    "ifOpened": 71313,
+    "filesBesideSkills": 46,
+    "largestIfOpened": [
+     {
+      "path": "skills/rules/gate-layers.md",
+      "tokens": 37083
+     },
+     {
+      "path": "skills/rules/run-log.md",
+      "tokens": 3452
+     },
+     {
+      "path": "skills/rules/project-mode.md",
+      "tokens": 3010
+     }
+    ],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "estimate": {
+     "method": "approx-regex-v3",
+     "percent": 100,
+     "range": [
+      90,
+      103
+     ],
+     "said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
+    },
+    "notCounted": [],
+    "limits": {
+     "skill": null,
+     "session": null
+    }
+   }
+  }
+ ]
+}

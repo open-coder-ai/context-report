@@ -92,12 +92,19 @@ measure them yourself.
 
 **How much text does it add to every session?** The tool counts the words and marks in the files that the agent reads.
 `measurement.mean` is what is there from the start, such as the names and descriptions of skills. `values.onInvoke` is
-what is loaded only when a part is used. The two are never added up.
+what is loaded only when a skill or command is used. The two are never added up. `values.separate` is the text of the
+plugin's own agents, and of skills that run in one, which fill a context of their own, and `values.ifOpened` that of other files beside a skill, which
+the agent may open or not.
 
-- `PASSED`: counted. It is an estimate: every model cuts text into tokens its own way.
+- `PASSED`: counted. It is an estimate: every model cuts text into tokens its own way. `conditions.percent` is how many
+  tokens were taken for 100 words and marks, for the model this agent uses.
 - `NotApplicable`: there is no text to count.
 
-`values.notCounted` says what is missing from the count, such as the tool descriptions of an MCP server.
+The method has a name, `conditions.tokenizer`. A row counted by an older one is neither true nor false for this version:
+`verify` says that it cannot be checked, and asks for a new report.
+
+`values.notCounted` says what is missing from the count, such as the tool descriptions of an MCP server, or what hooks
+add while the agent works. `check --run` measures the hooks' part.
 
 ## interference
 

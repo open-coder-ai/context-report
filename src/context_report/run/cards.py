@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from context_report.efficacy.core import RuleCard, Scenario
 from context_report.efficacy.rules import extract_all
-from context_report.produce.parts import AGENT, COMMAND, parts_of
+from context_report.produce.parts import AGENT, COMMAND, beside, parts_of
 from context_report.run.manifest import Manifest, ManifestError, Subject
 
 
@@ -48,6 +50,9 @@ def _rules_of(subject: Subject, manifest: Manifest) -> list:
     description knows better, and that block becomes a rule for this run, in source order.
     """
     parts = parts_of(subject.path, subject.kind, manifest.target.name)
+    if subject.kind == "skill":  # and what its own folder holds next to SKILL.md
+        folder = Path(subject.path)
+        parts += [p for p in beside(folder, parts).parts if p.path.parent == folder]
     if subject.kind == "plugin":  # a command's or an agent's text binds only whoever invokes it
         parts = [p for p in parts if p.kind not in (AGENT, COMMAND)]
     found = extract_all([p.path for p in parts])

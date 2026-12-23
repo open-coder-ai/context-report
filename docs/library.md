@@ -5,7 +5,7 @@ nothing else in the package is public.
 
 | Function | What it does |
 | :--- | :--- |
-| `check(path, target=..., run=False)` | What is broken in one artifact for one agent: `.findings`, `.hooks`, `.ok` |
+| `check(path, target=..., run=False)` | What is broken in one artifact for one agent, and what it adds to the context: `.findings`, `.hooks`, `.tokens`, `.ok` |
 | `produce_statement(...)` | Makes a report. For a plugin or hook this runs its hooks |
 | `validate(stmt)` | Schema errors; an empty list means the report is well-formed |
 | `verify(stmt, subject_path=...)` | The same, and whether the report is about this artifact |

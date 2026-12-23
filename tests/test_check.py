@@ -40,7 +40,7 @@ def test_a_sound_plugin_exits_zero(tmp_path: Path, capsys) -> None:
     out = capsys.readouterr().out
     assert "p: plugin for claude_code" in out
     assert "1 found: 1 can start, 0 broken" in out
-    assert "about 4 tokens in every session, 50 more as its parts are used" in out
+    assert "about 6 tokens in every session, 75 more as its parts are used" in out
     assert "0 problems, 0 warnings" in out
 
 
@@ -133,7 +133,7 @@ def test_kinds_are_recognised(tmp_path: Path, capsys) -> None:
     rules.write_text("Be brief.\n")
     assert kind_of(rules) == "instruction-file"
     assert main(["check", str(rules)]) == 0
-    assert "about 3 tokens in every session" in capsys.readouterr().out
+    assert "about 5 tokens in every session" in capsys.readouterr().out
 
     empty = tmp_path / "empty"
     empty.mkdir()

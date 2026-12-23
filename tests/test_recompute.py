@@ -104,7 +104,7 @@ def _row_left_out(stmt: dict) -> None:
 @pytest.mark.parametrize(
     ("tamper", "says"),
     [
-        (_fewer_tokens, "report says 1, the artifact gives 2"),
+        (_fewer_tokens, "report says 1, the artifact gives 3"),
         (_fewer_tokens_called_environment, "cost.context_tokens"),
         (_unmeasured_as_passed, "report says PASSED, the artifact gives NotAvailable"),
         (_other_values, "its values differ"),

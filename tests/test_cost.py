@@ -102,7 +102,8 @@ def _texts(*paths):
 
 
 def _independent_token_count(text: str) -> int:
-    return len(re.findall(r"\w+|[^\w\s]", text))
+    """The words and marks, and half as much again, which is what Claude takes."""
+    return int(len(re.findall(r"\w+|[^\w\s]", text)) * 1.5 + 0.5)
 
 
 def test_context_tokens_row_matches_independent_count(tmp_path):
@@ -177,9 +178,9 @@ def test_a_skill_is_counted_by_its_listing_and_its_body_apart(tmp_path):
     skill = tmp_path / "SKILL.md"
     skill.write_text("---\nname: deploy\ndescription: Ship it safely\n---\n" + "word " * 300)
     row = context_tokens_row([Part(SKILL, skill)], root=tmp_path)
-    assert row.measurement.mean == 4  # deploy, Ship, it, safely
-    assert row.values["onInvoke"] == 300
-    assert row.values["perFile"]["SKILL.md"] == {"alwaysOn": 4, "onInvoke": 300}
+    assert row.measurement.mean == 6  # deploy, Ship, it, safely: 4 words, and half as much again
+    assert row.values["onInvoke"] == 450
+    assert row.values["perFile"]["SKILL.md"] == {"alwaysOn": 6, "onInvoke": 450}
     assert row.conditions["surface"] == "always-on"
 
 

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from context_report.produce.findings import PROBLEM, Finding
-from context_report.terminal import emit, printable
+from context_report.terminal import emit, printable, spelled_out
 
 #: GitHub refuses a summary over 1 MiB.
 _LONGEST_SUMMARY = 1_000_000
@@ -37,7 +37,8 @@ def _escaped(text: str) -> str:
 
 def _escaped_property(text: str) -> str:
     """A value between the commas of `::error file=...,title=...::`."""
-    return _escaped(text).replace(":", "%3A").replace(",", "%2C")
+    # every colon is escaped, so the name stays the one GitHub finds the file by
+    return spelled_out(text).replace("%", "%25").replace(":", "%3A").replace(",", "%2C")
 
 
 def _commands(placed: list[Placed], workspace: Path) -> Iterator[str]:

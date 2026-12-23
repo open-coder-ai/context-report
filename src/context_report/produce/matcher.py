@@ -163,3 +163,20 @@ class Judge:
 def judge(pattern: Any, event: str, rules: dict[str, Any], target: str) -> Finding | None:
     """`Judge` for a single matcher."""
     return Judge(rules, target)(pattern, event)
+
+
+def picks_value(
+    pattern: Any, event: str, value: str | None, rules: dict[str, Any], who: str
+) -> bool:
+    """Whether this matcher lets `value` through; True as well where that can't be told."""
+    everything = not isinstance(pattern, str) or pattern in _ALL or value is None
+    if everything or event in rules["ignored_events"]:
+        return True
+    if _is_exact(pattern, event, rules):
+        return value in _alternatives(pattern)
+    try:
+        return Judge(rules, who)._read(pattern).picks(value, whole=rules["whole_name"])
+    except InvalidPatternError:
+        return False
+    except UnknownPatternError:
+        return True

@@ -2,14 +2,16 @@
 
 # context-report
 
-**Linters say a plugin looks right. context-report starts its hooks and tells you if they run.**
-It checks plugins for Claude Code, Codex, Copilot and Cursor, and gives you a fix for each problem.
+**What does your plugin put in the agent's context, and does it really run?**
+context-report measures how much text a plugin, skill or instruction file gives the model, and when. It also starts
+the plugin's hooks and tells you if they run, with a fix for each problem. For Claude Code, Codex, Copilot and Cursor.
 It uses no AI model and sends nothing anywhere. Free and open source.
 
 [![CI](https://github.com/open-coder-ai/context-report/actions/workflows/ci.yml/badge.svg)](https://github.com/open-coder-ai/context-report/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/context-report)](https://pypi.org/project/context-report/) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org) [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/open-coder-ai/context-report/badge)](https://scorecard.dev/viewer/?uri=github.com/open-coder-ai/context-report)
 
-A plugin can install without an error and still do nothing: an event name is misspelled, a script cannot be
-executed, or a hook starts and crashes at once. The agent often says nothing about it.
+Every plugin takes room in the context that your own work needs, and some of it comes from hooks, where no file shows
+it. A plugin can also install without an error and do nothing: an event name is misspelled, or a hook crashes at once.
+The agent often says nothing about either.
 
 ## Check your plugin
 
@@ -30,9 +32,15 @@ my-plugin: plugin for claude_code
   WARNING  hooks/hooks.json: Stop hook 1 failed: it started, then ended with exit code 1: ModuleNotFoundError: No module named 'team_library'
            fix: run it by hand with the same input; an agent treats this as a hook that failed
 
+  Context  about 79 tokens in every session, 35 more as its parts are used
+           SessionStart hook 1 adds 47 at the start of every session, counted above
+           not counted: what 1 hook may add: running it here could not tell
   Hooks    4 found: 1 ran, 1 failed, 2 broken
-  Context  about 21 tokens in every session, 23 more as its parts are used
   Result   2 problems, 1 warning
+
+Checked for: claude_code
+
+Tokens for claude_code are estimates: words and marks times 1.5, measured in one session with one Claude model, where 8 in 10 texts took 1.37 to 1.66 times.
 ```
 
 **`--run` runs the plugin's own code, with your permissions.** It works in a copy, so the plugin stays as it
@@ -45,9 +53,27 @@ was, but a copy is not a sandbox: use `--run` only on code you trust. Without it
 | `--html FILE` | Also write the result as a page to read or share. |
 | `--json` | Print the result for a script. The fields are in [`docs/cli.md`](docs/cli.md#check). |
 | `--strict` | Fail on warnings too. |
+| `--max-skill TOKENS` | Fail when one skill or command takes more than this when it is used. |
+| `--max-session TOKENS` | Fail when more than this stands in every session. With `--run`, what hooks add there counts too. |
 
 It exits 0 when it found no problem, 1 when it found one, and 2 when it could not check at all.
 Point it at a plugin, a skill, an instruction file, or a marketplace repository to check every plugin in it.
+
+### What it costs the context
+
+| Text that comes | What is counted |
+| :--- | :--- |
+| In every session | Instruction files, always-applied rules, and the name and description of each skill, command and agent. |
+| From hooks | With `--run`: what each hook gives the model, at the start, with every prompt or with a tool call. Also what is lost, because it is too long or in another agent's form. |
+| When a part is used | The text of a skill or a command, with the largest named. |
+| If the agent opens it | Other Markdown files in a skill's folder, and any text of the plugin a skill names. |
+| In a separate agent | The agent's own instructions, and a Claude Code skill with `context: fork`. They fill a context of their own, never your session's. |
+| After a long session is shortened | For Claude Code: the skills over its documented limit, of which only the first part is sure to stay. |
+
+The numbers are estimates, and each output says how they are made. For Claude they were compared with what one real
+session took, where 8 in 10 texts were between 9% under and 11% over; for Codex with OpenAI's public tokenizer. In
+Copilot and Cursor you choose the model: with a Claude model, count half as much again.
+[What three real plugins cost](paper/measurements/context-sample/README.md) shows it on plugins of our own.
 
 ### Ask your agent to do it
 
@@ -77,7 +103,7 @@ Claude Code 2.1.355; for the other three its files are checked by this tool, and
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/assets/report-dark.png">
-  <img alt="The report page for the same plugin: 2 problems and 1 warning, each with its file and its fix, beside a key that says what each mark means." src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/assets/report-light.png" width="760">
+  <img alt="The report page for the same plugin: 2 problems and 1 warning, each with its file and its fix, and what the plugin adds to the context, beside a key that says what each mark means." src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/assets/report-light.png" width="760">
 </picture>
 
 ## Check every pull request
@@ -108,6 +134,8 @@ Each version is named by its commit, so nobody can change what you run. For a ne
 | `path` | `.` | What to check. |
 | `target` | every agent the plugin has a manifest for | Agents to check for, separated by spaces. |
 | `strict` | `false` | Fail on warnings too. |
+| `max-skill` | no limit | From v0.5.0. The most tokens one skill or command may take when it is used. For Claude Code, 4400 leaves room below the 5,000 it is sure to keep. |
+| `max-session` | no limit | From v0.5.0. The most tokens the plugin may add to every session. What its hooks add counts only with `run: true`. |
 | `run` | `false` | Also start every hook. This runs the plugin's own code on the runner. It is refused for events that can hold secrets while running someone else's code, such as `pull_request_target`. |
 
 The outputs `problems` and `warnings` hold the counts, and are empty when the check could not start. GitHub
@@ -123,7 +151,7 @@ Linux, macOS and Windows runners, on Windows without `run`. In any other CI, ins
 | **Manifest** | It is where the agent looks for it, it is valid, and every path in it leads to a file inside the plugin. |
 | **Skills, commands, agents** | Each file has the name and description the agent needs to offer it. |
 | **MCP servers** | Each one says how to reach it, and the file that declares it can be read. |
-| **Context** | About how much text the plugin adds to every session, and how much only when it is used. |
+| **Context** | How much text the plugin adds, and when: see [above](#what-it-costs-the-context). |
 
 The agents differ, so a hook that works in one may never fire in another. The rules for each agent, with the
 vendor page each one comes from, are one file per agent in
@@ -136,7 +164,10 @@ the output says so when these rules are more than 90 days old.
   [compared with what it really calls](tests/fixtures/live/claude_code.json).
 - Whether a `matcher` picks the tool you meant. It notices only one that picks no tool it knows.
 - What a hook does with a real event: `--run` sends a small test event, so a hook can fail only because of that.
-  A failed hook is therefore a warning, not a problem.
+  A failed hook is therefore a warning, not a problem. For the same reason a hook may give the model more text in real
+  work, such as the reason why it refuses a call.
+- What comes into the context through the tools a skill makes the agent use: files it reads, output of commands.
+- What a hook says that is no command, such as a web address or a prompt. The output names it as not counted.
 - Whether a hook it cannot follow works. It is listed as "can't tell", never counted as working.
 - Whether a hook starts on Windows. It notices a script that a command written for Windows names and that is
   missing, not whether a command meant for a Unix shell works there.

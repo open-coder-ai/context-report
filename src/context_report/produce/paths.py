@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 GIT = ".git"  #: the repository's own data: not installed with a plugin, not covered by its digest
@@ -51,9 +52,28 @@ def file_inside(root: Path, name: str | Path) -> Path | None:
     return path if path is not None and path.is_file() else None
 
 
+def _below(root: Path) -> Iterator[tuple[str, Path]]:
+    """Everything in the tree, by the path that opens it and by its name in `root`.
+
+    By `os`, whose questions of a path never raise: a hostile tree may be too deep for any path.
+    """
+    for folder, folders, names in os.walk(root):
+        for name in (*folders, *names):
+            whole = os.path.join(folder, name)
+            yield whole, Path(os.path.relpath(whole, root))
+
+
+def files_below(folder: Path) -> Iterator[Path]:
+    """Every name in this folder that is no folder, a broken link too; no link is followed.
+
+    `Path.rglob` would do, but before Python 3.13 it raises for a name the system cannot hold.
+    """
+    return (Path(here) / n for here, _, names in os.walk(folder) for n in names)
+
+
 def files_in_lower_case(root: Path) -> set[str]:
     """Every file of the plugin as Windows compares names, where `Run.ps1` is also `run.ps1`."""
-    names = (p.relative_to(root) for p in Path(root).rglob("*") if p.is_file())
+    names = (n for whole, n in _below(root) if os.path.isfile(whole))
     return {n.as_posix().lower() for n in names if inside(root, n) is not None}
 
 
@@ -78,5 +98,5 @@ def too_large(path: Path) -> bool:
 
 def links_leaving(root: Path) -> list[str]:
     """Every link in the tree, `.git` apart, that leads to somewhere nothing may be read."""
-    names = (e.relative_to(root) for e in Path(root).rglob("*") if e.is_symlink())
+    names = (n for whole, n in _below(root) if os.path.islink(whole))
     return sorted(n.as_posix() for n in names if n.parts[:1] != (GIT,) and inside(root, n) is None)

@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from context_report import __version__
+from context_report import __version__, terminal
 from context_report.check import add_check_parser, run_check
 from context_report.efficacy.cli import add_efficacy_parser, run_efficacy
 from context_report.produce.run import add_produce_parser, parse_env, run_produce
@@ -177,7 +177,7 @@ def _human_report(
     elif verification.subject_digest_matches is None:
         lines.append("no row was checked against the artifact; pass --subject to recompute them")
     # Each line on its own: a name with a line break in it must not make a line of its own.
-    return "\n".join(printable(line) for line in lines)
+    return terminal.lines(lines)
 
 
 def _load_json(path: str) -> dict[str, Any]:
@@ -244,7 +244,7 @@ def _run_verify(args: argparse.Namespace) -> int:
         doc = dataclasses.asdict(verification)
         if recomputation:
             doc["recomputation"] = {**dataclasses.asdict(recomputation), "ok": recomputation.ok}
-        print(json.dumps(doc, indent=2))  # noqa: T201
+        print(terminal.as_json(doc))  # noqa: T201
     else:
         emit(_human_report(verification, recomputation, stmt))
 

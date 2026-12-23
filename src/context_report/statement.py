@@ -14,7 +14,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-from context_report.produce.paths import GIT, links_leaving, why_not
+from context_report.produce.paths import GIT, files_below, links_leaving, why_not
 from context_report.rows import PREDICATE_TYPE, STATEMENT_TYPE, Row
 from context_report.schema_errors import format_errors
 
@@ -81,7 +81,7 @@ def digest_path(path: str | Path) -> str:
         raise FileNotFoundError(path)
     _refuse_links_leaving(p)
     lines = []
-    files = (x for x in p.rglob("*") if x.is_file() and not _is_git_data(x.relative_to(p)))
+    files = (x for x in files_below(p) if os.path.isfile(x) and not _is_git_data(x.relative_to(p)))
     named = {f.relative_to(p).as_posix(): f for f in files}
     for name in sorted(named, key=os.fsencode):
         lines.append(f"{name}\0{hashlib.sha256(named[name].read_bytes()).hexdigest()}\n")

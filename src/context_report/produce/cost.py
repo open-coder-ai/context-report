@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import hashlib
 import json
 import os
@@ -9,10 +10,19 @@ import platform
 import re
 import subprocess
 import time
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from context_report.produce.parts import Part, split_text
-from context_report.produce.paths import too_large
+from context_report.produce.layout import facts
+from context_report.produce.parts import (
+    AGENT,
+    REFERENCE,
+    Part,
+    is_always_whole,
+    runs_apart,
+    split_text,
+)
+from context_report.produce.paths import MAX_BYTES
 from context_report.produce.payloads import portable
 from context_report.produce.start import start_hook, why_it_failed
 from context_report.produce.started import missing
@@ -31,7 +41,14 @@ from context_report.rows import (
 #: a row must come out the same on each. Chinese, Japanese and Korean count one token a character.
 _WORD = "0-9A-Za-z_\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u1fff"
 TOKEN_RE = re.compile(rf"[{_WORD}]+|[^{_WORD}\s]")
-METHOD = "approx-regex-v2"
+METHOD = "approx-regex-v3"
+_ONE_WORD, _MORE = 16, 3
+_START = 100_000  #: how much of a file is read for its front matter, which is no longer than that
+#: All that a plugin's parts may hold together: more than any context, and quick to count.
+MAX_LOADED_BYTES = 10_000_000
+#: The keys under which a part's body is counted: loaded when it is used, in an agent of its own,
+#: or only if the agent opens the file.
+_ON_USE, _APART, _IF_OPENED = "onInvoke", "separate", "ifOpened"
 #: Which part of the context the headline number counts.
 SURFACE = "always-on"
 
@@ -127,8 +144,105 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
 
 
 def count_tokens(text: str) -> int:
-    """`approx-regex-v2`: each run of word characters is one token, and so is each other mark."""
-    return sum(1 for _ in TOKEN_RE.finditer(text))
+    """Each word is one, a long one more, and so is each other mark.
+
+    Up to 16 characters are one word, and every 3 beyond them count as another: no model takes a
+    name of a thousand characters for one token.
+    """
+    lengths = (m.end() - m.start() for m in TOKEN_RE.finditer(text))
+    return sum(1 if n <= _ONE_WORD else 1 + -(-(n - _ONE_WORD) // _MORE) for n in lengths)
+
+
+def percent(target: str) -> int:
+    """How many tokens this agent's model takes for 100 of `count_tokens`, as it was measured."""
+    return facts("context").get(target, {}).get("percent", 100)
+
+
+def estimate(text: str, target: str) -> int:
+    """`approx-regex-v3`: `count_tokens`, corrected for the model of this agent."""
+    return (count_tokens(text) * percent(target) + 50) // 100
+
+
+@dataclass
+class _Counted:
+    """What the files of an artifact come to, and those that could not be read."""
+
+    per_file: dict[str, dict[str, int]] = field(default_factory=dict)
+    hashed: list[tuple[str, str, str]] = field(default_factory=list)
+    #: Skills that start an agent of their own.
+    apart: list[str] = field(default_factory=list)
+    #: Nothing is known of these.
+    skipped: list[str] = field(default_factory=list)
+    #: What these add to every session is counted, and what they add when used is not.
+    unread_bodies: list[str] = field(default_factory=list)
+    #: Beside a skill or named by it: nobody has to read those.
+    no_text: list[str] = field(default_factory=list)
+
+
+def _start_of(path: Path) -> tuple[str, bytes, int]:
+    """The first part of a file as text and as bytes, and the size of all of it."""
+    size = path.stat().st_size
+    with path.open("rb") as f:
+        data = f.read(_START)
+    whole = size <= _START
+    return codecs.getincrementaldecoder("utf-8")().decode(data, final=whole), data, size
+
+
+def _count_parts(named: list[tuple[str, str, Path]], target: str) -> _Counted:
+    """Count the start of every part first, where its name and description are, then the bodies.
+
+    What stands in every session is small, so no body, however long, may keep it from being counted.
+    Of the bodies the smallest come first: one giant hides no other.
+    """
+    out = _Counted()
+    bodies: list[tuple[bool, int, str, str, Path, str]] = []
+    for name, kind, path in named:
+        try:
+            start, data, size = _start_of(path)
+        except (OSError, UnicodeDecodeError):
+            (out.no_text if kind == REFERENCE else out.skipped).append(name)
+            continue
+        always, _ = split_text(kind, start, target, name)
+        body = _APART if runs_apart(kind, start, target) else _ON_USE
+        body = _IF_OPENED if kind == REFERENCE else body
+        out.apart += [name] * (body == _APART and kind != AGENT)
+        out.per_file[name] = {"alwaysOn": estimate(always, target)}
+        out.hashed.append((name, kind, "start:" + hashlib.sha256(data).hexdigest()))
+        bodies.append((not is_always_whole(kind, start), size, name, kind, path, body))
+    room = MAX_LOADED_BYTES
+    for later, size, name, kind, path, body in sorted(bodies):
+        # what lies beside a skill has a limit of its own, in `beside`
+        most = MAX_BYTES if kind == REFERENCE else min(room, MAX_BYTES)
+        data = _whole(path) if size <= most else None
+        if data is None:
+            _give_up(out, name, kind, later=later)
+            continue
+        room -= size * (kind != REFERENCE)
+        always, on_use = split_text(kind, data.decode("utf-8"), target, name)
+        out.per_file[name] = {"alwaysOn": estimate(always, target), body: estimate(on_use, target)}
+        out.hashed.append((name, kind, hashlib.sha256(data).hexdigest()))
+    for names in (out.skipped, out.unread_bodies, out.no_text):
+        names.sort()
+    return out
+
+
+def _whole(path: Path) -> bytes | None:
+    """All of a file, or None when it is not text."""
+    try:
+        data = path.read_bytes()
+        data.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    return data
+
+
+def _give_up(out: _Counted, name: str, kind: str, *, later: bool) -> None:
+    """The body can't be read: what is known of the part is its listing, if that is all of it."""
+    if later and kind != REFERENCE:
+        out.unread_bodies.append(name)
+        return
+    del out.per_file[name]
+    (out.no_text if kind == REFERENCE else out.skipped).append(name)
 
 
 def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole configuration
@@ -144,49 +258,49 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
 
     `measurement` is the always-on count: a skill, command or agent is listed by its name and
     description, and its body is loaded only when it is used. The bodies are counted apart, in
-    `values.onInvoke`, because adding the two describes no session that ever happens.
+    `values.onInvoke`, because adding the two describes no session that ever happens. An agent's
+    own prompt is in `values.separate`: it fills a context of its own, never this session's. What
+    lies beside a skill is in `values.ifOpened`: it costs something only if the agent opens it.
 
     Files are named relative to `root` (the subject) in `values.perFile` and the `inputHash`, so
     the row recomputes to the same hash wherever the subject is checked out. A file that cannot be
-    read as utf-8 is listed under `values.skipped`, and anything known to be missing from the
-    count under `values.notCounted`. If no file is readable, the row is `NotApplicable`.
+    read as utf-8 is listed under `values.skipped`, one of which only the listing was read under
+    `values.unreadBodies`, and anything known to be missing from the count under
+    `values.notCounted`. If no file is readable, the row is `NotApplicable`.
     """
-    per_file: dict[str, dict[str, int]] = {}
-    skipped: list[str] = []
-    hashed: list[tuple[str, str, str]] = []
     # A file reached under two names is one file.
     found = {_subject_relative(p.path, root): (p.kind, p.path) for p in parts}
     named = [(name, kind, path) for name, (kind, path) in sorted(found.items())]
-    for name, kind, path in named:
-        try:
-            if too_large(path):
-                skipped.append(name)
-                continue
-            data = path.read_bytes()
-            text = data.decode("utf-8")
-        except (OSError, UnicodeDecodeError):
-            skipped.append(name)
-            continue
-        always, on_invoke = split_text(kind, text, target)
-        per_file[name] = {"alwaysOn": count_tokens(always), "onInvoke": count_tokens(on_invoke)}
-        hashed.append((name, kind, hashlib.sha256(data).hexdigest()))
+    seen = _count_parts(named, target)
+    per_file, hashed = seen.per_file, sorted(seen.hashed)
 
     if not per_file:
-        return not_measured(
+        none = not_measured(
             "cost.context_tokens",
             NOT_APPLICABLE,
-            reasoning="no text files to count",
+            reasoning="; not counted: ".join(["no text files to count", *(left_out or [])]),
             inputs=([name for name, _, _ in named],),
             binding=binding,
         )
+        return replace(none, values={"skipped": seen.skipped}) if seen.skipped else none
 
-    total = sum(f["alwaysOn"] for f in per_file.values())
+    scale = percent(target)
+    whole = {
+        key: sum(f.get(key, 0) for f in per_file.values())
+        for key in ("alwaysOn", _ON_USE, _APART, _IF_OPENED)
+    }
+    total = whole.pop("alwaysOn")
     values: dict[str, object] = {
-        "onInvoke": sum(f["onInvoke"] for f in per_file.values()),
+        **whole,
         "perFile": per_file,
     }
-    if skipped:
-        values["skipped"] = skipped
+    lists = {
+        "runsApart": seen.apart,
+        "skipped": seen.skipped,
+        "unreadBodies": seen.unread_bodies,
+        "notText": seen.no_text,
+    }
+    values |= {key: names for key, names in lists.items() if names}
     if left_out:
         values["notCounted"] = list(left_out)
 
@@ -194,11 +308,16 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
         attribute="cost.context_tokens",
         basis=RE_DERIVABLE,
         result=PASSED,
-        input_hash=input_hash(*binding, "cost.context_tokens", hashed, method, SURFACE),
+        input_hash=input_hash(*binding, "cost.context_tokens", hashed, method, scale, SURFACE),
         measurement=Measurement(
             unit="tokens", n=1, mean=total, min=total, max=total, percentiles={}
         ),
-        conditions={"tokenizer": method, "surface": SURFACE, "files": len(per_file)},
+        conditions={
+            "tokenizer": method,
+            "percent": scale,
+            "surface": SURFACE,
+            "files": len(per_file),
+        },
         values=values,
     )
 

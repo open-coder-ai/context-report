@@ -63,6 +63,7 @@ class Attempt:
     missing: str | None
     #: Ended by a shell or interpreter that gave up, not by the hook's own decision.
     fault: bool = False
+    stdout: str = ""
 
     @property
     def started(self) -> bool:
@@ -111,7 +112,7 @@ def attempts(  # noqa: PLR0913 -- keyword-only; how a hook is started
             raise HookError(f"from cwd {label!r} the command {why_it_failed(exc)}") from exc
         lacks = missing(proc, command, argv, where["root"])
         fault = ended_by_a_fault(proc, command, argv, where["root"])
-        out.append(Attempt(label, proc.returncode, proc.stderr, lacks, fault))
+        out.append(Attempt(label, proc.returncode, proc.stderr, lacks, fault, proc.stdout))
     return out
 
 

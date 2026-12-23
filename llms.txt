@@ -1,17 +1,19 @@
 # context-report
 
-> A command-line tool that finds what is broken in an AI agent plugin and how to fix it, for Claude Code,
-> Codex, Copilot and Cursor. It can start the plugin's hooks to see whether they really run. It uses no AI
-> model for this and sends nothing anywhere. Python 3.10 or later, Linux and macOS, Apache-2.0.
+> A command-line tool that measures what an AI agent plugin, skill or instruction file adds to the agent's
+> context, and finds what is broken in it and how to fix it, for Claude Code, Codex, Copilot and Cursor. It can
+> start the plugin's hooks to see whether they really run and what they tell the model. It uses no AI model for
+> this and sends nothing anywhere. Python 3.10 or later, Linux, macOS and Windows, Apache-2.0.
 
 Install with `pip install context-report`.
 
 - `context-report check PATH` reads a plugin, skill, instruction file or marketplace repository and lists each
   problem with its file and its fix. It runs nothing. Exit code 0: no problem found; 1: a problem was found;
-  2: it could not check. `--json` prints the result for a program.
+  2: it could not check. `--json` prints the result for a program. `--max-skill N` and
+  `--max-session N` make it fail when a skill, or what stands in every session, takes more than N tokens.
 - `context-report check --run PATH` also starts every hook with a small test event, in a copy of the plugin.
   **This runs the plugin's own code with your permissions. Do it only for code the user trusts.** For each hook
-  it says `ran`, `failed`, `broken` or `unknown`.
+  it says `ran`, `failed`, `broken` or `unknown`, and how much text it gave the model.
 - `context-report check --html FILE PATH` also writes the result as a page.
 - `context-report produce` writes a report that someone else can verify, and `context-report verify REPORT
   --subject PATH --run-hooks` does so. Both run the plugin's hooks. Each row of a report is `re-derivable`

@@ -109,7 +109,9 @@ def _manifest_findings(root: Path, bundle: Bundle, target: str, *, listed: bool)
                 f"move it to {d}/ at the top of the plugin",
             )
             for d in _PLUGIN_FOLDERS
-            if (root / folder / d).is_dir() and holds_something(root / folder / d)
+            if (own := inside(root, folder / d)) is not None
+            and own.is_dir()
+            and holds_something(own)
         )
     return out
 
@@ -457,9 +459,11 @@ def _unread_findings(root: Path, bundle: Bundle, target: str) -> list[Finding]:
                 f"add {layout(target)['manifests'][0]} if the hooks are meant for {target} too",
             )
         )
-    skills = root / "skills"
-    folders = sorted(skills.iterdir()) if skills.is_dir() else []
-    for folder in (f for f in folders if f.is_dir() and inside(root, f.relative_to(root))):
+    skills = inside(root, "skills")  # a link out of the plugin is not listed
+    folders = sorted((root / "skills").iterdir()) if skills and skills.is_dir() else []
+    for folder in (
+        f for f in folders if (own := inside(root, f.relative_to(root))) and own.is_dir()
+    ):
         names = {p.name for p in folder.iterdir()}
         wrong = next((n for n in sorted(names) if n.lower() == "skill.md"), None)
         if wrong and "SKILL.md" not in names:

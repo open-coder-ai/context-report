@@ -201,6 +201,120 @@
       "source": "https://cursor.com/docs/hooks"
     }
   },
+  "context": {
+    "percent": 100,
+    "moments": {
+      "session": [
+        "sessionStart"
+      ],
+      "prompt": [
+        "beforeSubmitPrompt"
+      ],
+      "tool": [
+        "preToolUse",
+        "postToolUse",
+        "postToolUseFailure",
+        "beforeShellExecution",
+        "beforeMCPExecution"
+      ],
+      "agent": [
+        "subagentStart",
+        "subagentStop"
+      ]
+    },
+    "plain": [],
+    "fields": [
+      {
+        "path": [
+          "additional_context"
+        ],
+        "events": [
+          "sessionStart",
+          "postToolUse",
+          "postToolUseFailure"
+        ]
+      },
+      {
+        "path": [
+          "followup_message"
+        ],
+        "events": [
+          "stop",
+          "subagentStop"
+        ]
+      },
+      {
+        "path": [
+          "agent_message"
+        ],
+        "events": [
+          "beforeShellExecution",
+          "beforeMCPExecution"
+        ]
+      },
+      {
+        "path": [
+          "agent_message"
+        ],
+        "events": [
+          "preToolUse"
+        ],
+        "only_if": [
+          [
+            "permission"
+          ],
+          "deny"
+        ],
+        "unknown_if": [
+          [
+            "permission"
+          ],
+          "ask"
+        ]
+      }
+    ],
+    "names_event": null,
+    "limit": null,
+    "startup": null,
+    "samples": {
+      "sessionStart": {
+        "is_background_agent": false,
+        "composer_mode": "agent"
+      },
+      "beforeSubmitPrompt": {
+        "prompt": "hello"
+      },
+      "postToolUse": {
+        "tool_name": "Shell",
+        "tool_input": {
+          "command": "true"
+        },
+        "tool_output": "{\"exitCode\":0,\"stdout\":\"\"}"
+      },
+      "stop": {
+        "status": "completed",
+        "loop_count": 0
+      }
+    },
+    "skill_kept": null,
+    "told_when_lost": false,
+    "source": "https://cursor.com/docs/hooks (it leads to https://docs.grok.com/build/agents-window/hooks)",
+    "continues": [
+      "stop",
+      "subagentStop"
+    ],
+    "exit_2": {
+      "stderr": [],
+      "known": false
+    },
+    "json_decides": false,
+    "background": null,
+    "percent_range": [
+      90,
+      103
+    ],
+    "percent_said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times; you pick the model, and a Claude model takes about half as much again"
+  },
   "watch": [
     {
       "url": "https://cursor.com/docs/hooks.md",

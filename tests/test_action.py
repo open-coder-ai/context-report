@@ -170,6 +170,11 @@ def _step(name: str) -> dict[str, Any]:
     return next(s for s in ACTION["runs"]["steps"] if s.get("name") == name)
 
 
+def _variable(name: str) -> str:
+    """The variable an input of the action reaches its script in."""
+    return "CHECK_" + name.upper().replace("-", "_")
+
+
 def _run_step(github: Path, event: str = "pull_request", **inputs: str) -> tuple[int, str]:
     """The action's own script, with the tool installed where the action puts it."""
     tool = github / "temp" / "context-report-venv" / "bin" / "python"
@@ -177,7 +182,8 @@ def _run_step(github: Path, event: str = "pull_request", **inputs: str) -> tuple
     tool.write_text(f"#!/bin/sh\nexec '{sys.executable}' \"$@\"\n")
     tool.chmod(0o755)
     defaults = {k: v["default"] for k, v in ACTION["inputs"].items()}
-    env = {f"CHECK_{k.upper()}": v for k, v in {**defaults, **inputs}.items()}
+    given = {**defaults, **{k.replace("_", "-"): v for k, v in inputs.items()}}
+    env = {_variable(k): v for k, v in given.items()}
     proc = subprocess.run(  # noqa: S603 -- the action's own script, test-only
         ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", _step("Check")["run"]],  # noqa: S607
         env={
@@ -198,7 +204,7 @@ def _run_step(github: Path, event: str = "pull_request", **inputs: str) -> tuple
 def test_every_input_reaches_the_script_as_a_variable() -> None:
     """Never pasted into it: an input could then hold shell code."""
     env = _step("Check")["env"]
-    assert env == {f"CHECK_{k.upper()}": f"${{{{ inputs.{k} }}}}" for k in ACTION["inputs"]}
+    assert env == {_variable(k): f"${{{{ inputs.{k} }}}}" for k in ACTION["inputs"]}
     for step in ACTION["runs"]["steps"]:
         assert "${{" not in step.get("run", "")
 
@@ -214,6 +220,23 @@ def test_the_script_passes_the_inputs_on(github: Path) -> None:
     assert "plugin for codex_cli" in out
     assert _run_step(github, path="a plugin", strict="yes")[0] == 2
     assert _run_step(github, path="--help")[0] == 2, "a path is never taken for an option"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs the bash of Linux or macOS")
+def test_a_limit_is_an_input_too(github: Path) -> None:
+    skill = _plugin(github / "p") / "skills" / "s" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("---\nname: s\ndescription: d\n---\n" + "word " * 100)
+    assert _run_step(github, path="p", max_skill="150", max_session="3")[0] == 0
+    code, out = _run_step(github, path="p", max_skill="149")
+    assert code == 1
+    assert "over the limit of 149 for one skill" in out
+    assert _run_step(github, path="p", max_session="2")[0] == 1
+    for wrong in ("-1", "4,400", "4400 --run", "$(touch x)", "*"):
+        code, out = _run_step(github, path="p", max_skill=wrong)
+        assert code == 2, wrong
+        assert "must be a number of tokens" in out
+    assert not (github / "x").exists()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="needs the bash of Linux or macOS")

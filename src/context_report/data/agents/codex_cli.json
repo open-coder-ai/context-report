@@ -174,6 +174,138 @@
       "source": "https://developers.openai.com/codex/hooks"
     }
   },
+  "context": {
+    "percent": 100,
+    "moments": {
+      "session": [
+        "SessionStart"
+      ],
+      "prompt": [
+        "UserPromptSubmit"
+      ],
+      "tool": [
+        "PreToolUse",
+        "PostToolUse",
+        "PermissionRequest"
+      ],
+      "agent": [
+        "SubagentStart",
+        "SubagentStop"
+      ]
+    },
+    "plain": [
+      "SessionStart",
+      "SubagentStart",
+      "UserPromptSubmit"
+    ],
+    "fields": [
+      {
+        "path": [
+          "hookSpecificOutput",
+          "additionalContext"
+        ],
+        "events": [
+          "SessionStart",
+          "SubagentStart",
+          "UserPromptSubmit",
+          "PreToolUse",
+          "PostToolUse"
+        ]
+      },
+      {
+        "path": [
+          "reason"
+        ],
+        "events": [
+          "PreToolUse",
+          "PostToolUse",
+          "Stop",
+          "SubagentStop"
+        ],
+        "only_if": [
+          [
+            "decision"
+          ],
+          "block"
+        ]
+      },
+      {
+        "path": [
+          "hookSpecificOutput",
+          "decision",
+          "message"
+        ],
+        "events": [
+          "PermissionRequest"
+        ],
+        "only_if": [
+          [
+            "hookSpecificOutput",
+            "decision",
+            "behavior"
+          ],
+          "deny"
+        ]
+      }
+    ],
+    "names_event": [
+      "hookSpecificOutput",
+      "hookEventName"
+    ],
+    "limit": {
+      "unit": "bytes",
+      "most": 2500,
+      "per_token": 4,
+      "kept": null,
+      "setting": "additionalContextLimit"
+    },
+    "startup": "startup",
+    "samples": {
+      "SessionStart": {
+        "source": "startup"
+      },
+      "UserPromptSubmit": {
+        "prompt": "hello"
+      },
+      "PostToolUse": {
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "true"
+        },
+        "tool_response": ""
+      }
+    },
+    "skill_kept": null,
+    "told_when_lost": true,
+    "source": "https://learn.chatgpt.com/docs/hooks, https://github.com/openai/codex (codex-rs/hooks, read at 46819280253eb9f1eb4a2d4ea19b50cccaa055a9)",
+    "continues": [
+      "Stop",
+      "SubagentStop"
+    ],
+    "exit_2": {
+      "stderr": [
+        "PreToolUse",
+        "PermissionRequest",
+        "PostToolUse",
+        "Stop",
+        "SubagentStop"
+      ],
+      "known": true
+    },
+    "json_decides": false,
+    "background": {
+      "settings": [
+        "async"
+      ],
+      "any_line": false
+    },
+    "percent_range": [
+      90,
+      103
+    ],
+    "percent_said": "compared with OpenAI's public tokenizer on 188 skill files, where 9 in 10 took 0.90 to 1.03 times",
+    "reader": "codex"
+  },
   "watch": [
     {
       "url": "https://learn.chatgpt.com/docs/hooks.md",
