@@ -51,16 +51,10 @@ def file_inside(root: Path, name: str | Path) -> Path | None:
     return path if path is not None and path.is_file() else None
 
 
-def there_in_any_case(root: Path, name: str) -> bool:
-    """`file_inside` as Windows sees it, where `Run.ps1` and `run.ps1` are one file."""
-    found = Path()
-    for part in Path(name).parts:
-        folder = inside(root, found)
-        if folder is None or not folder.is_dir():
-            return False
-        same = (e.name for e in folder.iterdir() if e.name.lower() == part.lower())
-        found /= part if (folder / part).exists() else next(same, part)
-    return file_inside(root, found) is not None
+def files_in_lower_case(root: Path) -> set[str]:
+    """Every file of the plugin as Windows compares names, where `Run.ps1` is also `run.ps1`."""
+    names = (p.relative_to(root) for p in Path(root).rglob("*") if p.is_file())
+    return {n.as_posix().lower() for n in names if inside(root, n) is not None}
 
 
 def holds_something(path: Path) -> bool:

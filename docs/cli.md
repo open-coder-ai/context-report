@@ -77,8 +77,8 @@ differ between machines: do not decide on the times in a report someone else wro
 
 `verify` runs no command it knows from the report alone. For a report on a single hook
 (`produce --kind hook --hook-command ...`), give the command yourself, as you would register it:
-`verify ... --run-hooks --hook-command "..."`. It must be the same text as in the report, so a report whose command
-names a folder of the author's machine can only be confirmed from that folder. Without it those rows stay unconfirmed, and with `--run-hooks`,
+`verify ... --run-hooks --hook-command "..."`. Where it names the folder of the
+artifact, write that folder as it is on your machine; everything else must be the same as in the report. Without it those rows stay unconfirmed, and with `--run-hooks`,
 which asks for every row, the exit code is then 1.
 
 If the report was made with `--env NAME=VALUE`, pass the same to `verify`. A report holds the names of such

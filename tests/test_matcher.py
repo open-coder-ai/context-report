@@ -50,7 +50,7 @@ def test_a_matcher_that_picks_nothing_is(pattern: object, expected: str) -> None
 
 
 @pytest.mark.parametrize(
-    "pattern", ["(?<n>zz)", "[^]zz", "z.z" * 70, "(zz)+", "a?" * 9 + "zz", "[[a]zz", "mcp.zz"]
+    "pattern", ["(?<n>zz)", "[^]zz", "z.z" * 70, "z{2}", r"\bzz", "[[a]zz", "mcp.zz"]
 )
 def test_a_pattern_that_cannot_be_judged_gets_no_finding(pattern: str) -> None:
     assert _said(pattern) == ""

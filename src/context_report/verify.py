@@ -170,7 +170,7 @@ def _not_compared(reported: dict[str, Any], recomputed: dict[str, Any]) -> tuple
     return tuple(out)
 
 
-def _rows_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
+def rows_match(reported: dict[str, Any], recomputed: dict[str, Any]) -> bool:
     """Compare what a recomputation can promise: result, values, and the measurement.
 
     A row marked `environmentSensitive` (latency) re-derives to a comparable distribution, not the
@@ -210,7 +210,7 @@ def recompute_rows(
                         attribute=row.get("attribute", ""),
                         reported_row=row,
                         recomputed_row=recomputed,
-                        matches=_rows_match(row, recomputed),
+                        matches=rows_match(row, recomputed),
                         not_compared=_not_compared(row, recomputed),
                     )
                 )

@@ -9,8 +9,7 @@ from typing import Any
 
 from context_report.frontmatter import (
     FrontmatterError,
-    TooMuchError,
-    names_field,
+    may_have_field,
     split,
     split_loosely,
 )
@@ -136,8 +135,21 @@ class InsideParts:
     unread: list[str]
 
 
-def _may_have_hooks(text: str, exc: FrontmatterError) -> bool:
-    return isinstance(exc, TooMuchError) or names_field(text, "hooks")
+def _own_hooks(path: Path) -> tuple[Any, bool]:
+    """What this file holds under `hooks`, or None; and whether it may hold hooks not read here."""
+    if too_large(path):
+        return None, True
+    text = _text_of(path)
+    try:
+        meta, _ = split(text)
+    except FrontmatterError:
+        return None, may_have_field(text, "hooks")
+    if "hooks" not in meta:
+        return None, "<<" in meta and may_have_field(text, "hooks")
+    try:
+        return _as_json(meta["hooks"], [_MAX_VALUES]), False
+    except ValueError:
+        return None, True
 
 
 def hooks_inside(
@@ -145,7 +157,7 @@ def hooks_inside(
 ) -> InsideParts:
     """The hooks written in the front matter of every skill and agent file.
 
-    Only Claude Code is documented to read them.
+    Only Claude Code is documented to read them, and in a plugin only those of a skill.
     """
     inside_parts = InsideParts({}, [])
     if target != "claude_code":
@@ -155,21 +167,13 @@ def hooks_inside(
             continue
         name = part.path.relative_to(subject).as_posix() if subject.is_dir() else subject.name
         try:
-            text = _text_of(part.path)
-            meta, _ = split(text)
+            hooks, unread = _own_hooks(part.path)
         except OSError:  # reported with the part itself
             continue
-        except FrontmatterError as exc:
-            if too_large(part.path) or _may_have_hooks(text, exc):
-                inside_parts.unread.append(name)
-            continue
-        if "hooks" not in meta:
-            continue
-        try:
-            hooks = _as_json(meta["hooks"], [_MAX_VALUES])
-        except ValueError:
-            hooks = None  # reported as no object
-        inside_parts.found.setdefault(part.kind, []).append((name, hooks))
+        if unread and not (part.kind == AGENT and subject_kind == "plugin"):
+            inside_parts.unread.append(name)
+        if hooks is not None:
+            inside_parts.found.setdefault(part.kind, []).append((name, hooks))
     return inside_parts
 
 

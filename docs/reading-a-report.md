@@ -48,6 +48,9 @@ starting them would fire a session's start or end outside any session. `values.p
 - `NotAvailable`: there are hooks, but none could be judged by reading it. Also for a skill or agent on its own that has
   hooks: whether they start can only be told in the plugin it belongs to.
 
+`values.notRead` names the skill files that may hold more hooks and could not be read. Without any other hook the row is
+then `NotAvailable`.
+
 A hook that starts and then refuses, or crashes, did start. This row is not about what it does next.
 
 ## decision

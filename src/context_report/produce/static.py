@@ -56,6 +56,8 @@ class Resolution:
     status: str
     detail: str
     finding: Finding | None = None
+    #: The system itself starts the script, so it needs permission; no interpreter is named.
+    direct: bool = False
 
 
 #: What a command for Windows is likely to start; any other file it names may be one it writes.
@@ -181,7 +183,9 @@ def _in_plugin(hook: Hook, subject: Path, relative: str, interpreter: str | None
     else:
         by_shell = hook.argv is None
         fault = None if interpreter else _not_runnable(script, name, by_shell=by_shell)
-    return _broken(hook, *fault) if fault else Resolution(STARTS, f"{name} is in the plugin")
+    if fault:
+        return _broken(hook, *fault)
+    return Resolution(STARTS, f"{name} is in the plugin", direct=interpreter is None)
 
 
 def _elsewhere(

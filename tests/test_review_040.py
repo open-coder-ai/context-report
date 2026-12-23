@@ -96,7 +96,7 @@ def test_hooks_that_cannot_be_read_are_never_passed_over(tmp_path: Path, skill: 
     stmt = produce_statement(subject=plugin, subject_kind="plugin", target="claude_code", n=1)
     rows = {r["attribute"]: r["result"] for r in stmt["predicate"]["attributes"]}
     assert rows["conformance"] == "WARNED"
-    assert rows["reachability"] == "Error"
+    assert rows["reachability"] == "NotAvailable"
 
 
 def test_a_block_that_cannot_be_read_and_has_no_hooks_is_not_accused(tmp_path: Path) -> None:
@@ -219,6 +219,11 @@ def test_exactly_the_most_hooks_are_read(tmp_path: Path) -> None:
 # --- 11, 16: verify
 
 
+def _on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("context_report.recompute", "context_report.produce.static"):
+        monkeypatch.setattr(sys.modules[name], "os", SimpleNamespace(name="nt"))
+
+
 @pytest.mark.skipif(os.name == "nt", reason="needs a file without execute permission")
 def test_windows_does_not_contradict_what_only_unix_can_see(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -227,12 +232,29 @@ def test_windows_does_not_contradict_what_only_unix_can_see(
     plugin = _plugin(tmp_path / "p", hooks, **{"h.sh": "#!/bin/sh\n"})
     (plugin / "h.sh").chmod(0o644)
     stmt = produce_statement(subject=plugin, subject_kind="plugin", target="claude_code", n=1)
-    module = sys.modules["context_report.recompute"]
-    monkeypatch.setattr(module, "os", SimpleNamespace(name="nt"))
+    _on_windows(monkeypatch)
     result = recompute(stmt, plugin)
     assert result.ok
-    assert "Windows" in result.not_recomputed["conformance"]
+    assert "the rest of the row agrees" in result.not_recomputed["conformance"]
     assert "Windows" in result.not_recomputed["reachability"]
+
+
+@pytest.mark.parametrize("direct", [True, False])
+def test_no_words_in_a_report_hide_a_false_row_on_windows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, direct: bool
+) -> None:
+    """The artifact decides what can't be seen there, and everything else must still agree."""
+    command = f'"{ROOT}/h.sh"' if direct else "true"
+    hooks = {"Stop": [_hook(command)], "PreToolUs": [_hook()]}
+    plugin = _plugin(tmp_path / "p", hooks, **{"h.sh": "#!/bin/sh\n"})
+    (plugin / "h.sh").chmod(0o755)
+    stmt = produce_statement(subject=plugin, subject_kind="plugin", target="claude_code", n=1)
+    [row] = [r for r in stmt["predicate"]["attributes"] if r["attribute"] == "conformance"]
+    row["result"] = "PASSED"
+    row["values"]["findings"] = []
+    row["reasoning"] = "no script has no execute permission"
+    _on_windows(monkeypatch)
+    assert [d.attribute for d in recompute(stmt, plugin).mismatches] == ["conformance"]
 
 
 def test_a_command_for_a_plugins_report_is_refused_not_ignored(
@@ -245,3 +267,104 @@ def test_a_command_for_a_plugins_report_is_refused_not_ignored(
     line = ["verify", str(report), "--subject", str(plugin), "--run-hooks", "--hook-command", "x"]
     assert main(line) == 2
     assert "not for a report on a plugin" in capsys.readouterr().err
+
+
+# --- the second look
+
+
+def test_many_events_that_are_no_lists_count_too(tmp_path: Path) -> None:
+    start = time.perf_counter()
+    result = check(_plugin(tmp_path / "p", {f"Prexyol{i}": 1 for i in range(100_000)}))
+    assert time.perf_counter() - start < 5
+    assert any("more than 5,000 hooks" in f.message for f in result.findings)
+
+
+def test_many_missing_windows_scripts_in_a_large_folder_take_one_look(tmp_path: Path) -> None:
+    command = " ".join(rf"$env:PLUGIN_ROOT\s\n{i}.ps1" for i in range(40))
+    hook = {"hooks": [{"type": "command", "command": "true", "commandWindows": command}]}
+    (tmp_path / "s").mkdir()
+    for i in range(3000):
+        (tmp_path / "s" / f"file{i}.ps1").touch()
+    (tmp_path / ".codex-plugin").mkdir()
+    (tmp_path / ".codex-plugin" / "plugin.json").write_text('{"name": "p"}')
+    (tmp_path / "hooks").mkdir()
+    (tmp_path / "hooks" / "hooks.json").write_text(json.dumps({"hooks": {"Stop": [hook] * 200}}))
+    start = time.perf_counter()
+    found = check(tmp_path, target="codex_cli").findings
+    assert time.perf_counter() - start < 5
+    assert len(found) == 40, "each script is told once"
+
+
+@pytest.mark.parametrize("kind", ["mcp-server", "hook", "subagent", "instruction-file"])
+def test_a_skill_with_hooks_cannot_be_reported_as_something_else(tmp_path: Path, kind: str) -> None:
+    (tmp_path / "SKILL.md").write_text(_skill())
+    how = {"subject": tmp_path, "target": "claude_code", "n": 1}
+    stmt = produce_statement(**how, subject_kind=kind)
+    for run_hooks in (False, True):
+        result = recompute(stmt, tmp_path, run_hooks=run_hooks)
+        assert "the artifact is a skill" in result.refused["reachability"]
+        assert not result.ok
+
+
+_UNREADABLE = [f"n: {'9' * 150}\n", "when: 2026-02-30\n"]
+_WRITTEN = ['"\\x68ooks":', "!!str hooks:", "? hooks\n:", "'hooks':", "&a hooks:"]
+
+
+@pytest.mark.parametrize("written", _WRITTEN)
+@pytest.mark.parametrize("extra", _UNREADABLE, ids=["a long number", "no such day"])
+def test_hooks_are_noticed_however_their_field_is_written(
+    tmp_path: Path, extra: str, written: str
+) -> None:
+    skill = _skill(extra=extra).replace("hooks:", written, 1)
+    plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": skill})
+    assert any("may declare hooks" in f.message for f in check(plugin).findings)
+
+
+def test_hooks_that_are_merged_in_are_noticed(tmp_path: Path) -> None:
+    hooks = json.dumps({"PreToolUse": [_hook(GONE)]})
+    text = f"---\nname: s\ndescription: D.\nbase: &b\n  hooks: {hooks}\n<<: *b\n---\nx\n"
+    plugin = _plugin(tmp_path / "p", **{"skills/s/SKILL.md": text})
+    assert any("may declare hooks" in f.message for f in check(plugin).findings)
+
+
+def test_more_values_than_can_be_read_are_not_called_nothing(tmp_path: Path) -> None:
+    lines = "a: &a [" + "x, " * 200 + "x]\n" + "b: &b [" + "*a, " * 200 + "*a]\nhooks: {Stop: *b}\n"
+    (tmp_path / "SKILL.md").write_text(f"---\nname: s\ndescription: D.\n{lines}---\nx\n")
+    said = [f.message for f in check(tmp_path, target="claude_code").findings]
+    assert any("may declare hooks" in m for m in said)
+    how = {"subject": tmp_path, "subject_kind": "skill", "target": "claude_code"}
+    [row] = [
+        r
+        for r in produce_statement(**how, n=1)["predicate"]["attributes"]
+        if r["attribute"] == "reachability"
+    ]
+    assert row["result"] == "NotAvailable"
+
+
+def test_one_file_that_cannot_be_read_does_not_blank_the_other_hooks(tmp_path: Path) -> None:
+    hooks = {"PreToolUse": [_hook()]}
+    agent = "---\nname: a\ndescription: Use it: for commands, hooks: and skills\n---\nx\n"
+    plugin = _plugin(tmp_path / "agent", hooks, **{"agents/a.md": agent})
+    assert check(plugin).findings == []
+    skill = _skill(description="Use it: when asked")
+    for name, files in (("q", {"agents/a.md": agent}), ("r", {"skills/s/SKILL.md": skill})):
+        plugin = _plugin(tmp_path / name, hooks, **files)
+        stmt = produce_statement(subject=plugin, subject_kind="plugin", target="claude_code", n=1)
+        rows = {r["attribute"]: r for r in stmt["predicate"]["attributes"]}
+        assert rows["reachability"]["result"] == "PASSED"
+        assert rows["cost.latency_ms"]["result"] == "PASSED"
+        unread = rows["reachability"]["values"].get("notRead", [])
+        assert unread == [f for f in files if f.startswith("skills/")]
+        assert recompute(stmt, plugin, run_hooks=True).ok
+
+
+def test_a_list_of_ordinary_patterns_is_judged() -> None:
+    assert "picks no claude_code tool" in _said("bash.*|edit.*|write.*|read.*")
+    assert _said("[^)]" + "(|||||)" * 20 + "!") == ""
+
+
+def test_the_time_for_all_matchers_of_a_plugin_is_limited(tmp_path: Path) -> None:
+    hooks = [_hook(matcher=f"{'(a|b)*' * 32}x{i}") for i in range(4_990)]
+    start = time.perf_counter()
+    check(_plugin(tmp_path / "p", {"PreToolUse": hooks}))
+    assert time.perf_counter() - start < 15

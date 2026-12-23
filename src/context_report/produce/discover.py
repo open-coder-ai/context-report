@@ -95,7 +95,7 @@ def unread_hooks(name: str) -> Finding:
     return warning(
         name,
         "may declare hooks, but the `---` block at its top can't be read, so they were not checked",
-        "make the block valid YAML, no longer than 20,000 characters",
+        "make the block valid YAML without `<<`, no longer than 20,000 characters",
     )
 
 
@@ -106,7 +106,7 @@ def _size(doc: HooksDoc) -> int:
         return 0
     entries = [e for listed in hooks.values() if isinstance(listed, list) for e in listed]
     inner = (e.get("hooks") if isinstance(e, dict) else None for e in entries)
-    empty = sum(not listed for listed in hooks.values())
+    empty = sum(not isinstance(listed, list) or not listed for listed in hooks.values())
     return empty + sum(len(h) if isinstance(h, list) and h else 1 for h in inner)
 
 
@@ -142,6 +142,8 @@ class Bundle:
     open_format: bool = False
     #: Hooks this client is documented to ignore for where they are written.
     ignored: tuple[HooksDoc, ...] = ()
+    #: Skill files that may declare hooks, but whose front matter could not be read in full.
+    unread_parts: tuple[str, ...] = ()
 
 
 #: Deeper nesting than any real file has. A fixed limit, because the interpreter's own differs
@@ -348,7 +350,6 @@ def read_bundle(subject_path: Path, target: str) -> Bundle:
         else:
             docs.append(HooksDoc(name, body))
     inside_parts = hooks_inside(root, "plugin", target, manifest.body)
-    unreadable.extend(unread_hooks(name) for name in inside_parts.unread)
     in_parts = {
         kind: [HooksDoc(name, {"hooks": hooks}) for name, hooks in found]
         for kind, found in inside_parts.found.items()
@@ -364,6 +365,7 @@ def read_bundle(subject_path: Path, target: str) -> Bundle:
         info["hook_env"],
         manifest.open_format,
         tuple(in_parts.get(AGENT, [])),
+        tuple(inside_parts.unread),
     )
 
 
@@ -389,8 +391,8 @@ def is_plugin(root: Path, target: str) -> bool:
         return True
     bundle = read_bundle(root, target)
     # A skill's own folder is no plugin for having hooks in its SKILL.md.
-    sources = [*(f.path for f in bundle.unreadable), *(h.source for h in hooks_in(bundle))]
-    return any(source != "SKILL.md" for source in sources)
+    found = [*(f.path for f in bundle.unreadable), *(h.source for h in hooks_in(bundle))]
+    return any(source != "SKILL.md" for source in (*found, *bundle.unread_parts))
 
 
 def lone_hooks(subject: Path, subject_kind: str, target: str) -> list[Hook]:

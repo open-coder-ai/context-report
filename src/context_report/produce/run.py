@@ -85,7 +85,27 @@ def _why_nothing_runs(subject_kind: str) -> str:
     return "no hook command was declared for this artifact"
 
 
-def _declares_hooks(subject: Path, subject_kind: str, target: str) -> bool:
+def _told_of_unread(
+    rows: list[Row], unread: tuple[str, ...], binding: tuple[object, ...]
+) -> list[Row]:
+    """The rows on a plugin's hooks, which must not pass over a file that may hold more of them."""
+    if not unread:
+        return rows
+    why = f"{', '.join(unread)} may declare hooks, but the block at the top can't be read"
+    out = []
+    for row in rows:
+        if row.result == NOT_APPLICABLE:
+            out.append(
+                not_measured(row.attribute, NOT_AVAILABLE, why, inputs=unread, binding=binding)
+            )
+        elif row.attribute == "reachability" and row.values is not None:
+            out.append(dataclasses.replace(row, values={**row.values, "notRead": list(unread)}))
+        else:
+            out.append(row)
+    return out
+
+
+def declares_hooks(subject: Path, subject_kind: str, target: str) -> bool:
     """Whether a skill or agent file has hooks of its own, or may have some that can't be read."""
     if subject_kind not in ("skill", "subagent"):
         return False
@@ -283,12 +303,14 @@ def derived_rows(  # noqa: PLR0913 -- keyword-only; everything a row's inputHash
         # A plugin is self-describing: its own hooks.json says what runs and when, so a passed
         # --hook-command (a usage error the CLI already rejects) is simply ignored here too.
         rows = _plugin_exec_rows(subject, target, env, n, binding, run_hooks=run_hooks)
-        manifest = discover.read_bundle(subject, target).manifest
+        bundle = discover.read_bundle(subject, target)
+        rows = _told_of_unread(rows, bundle.unread_parts, binding)
+        manifest = bundle.manifest
     else:
         manifest = None
         if hook_command:
             rows = _command_exec_rows(subject, target, hook_command, env=env, n=n, binding=binding)
-        elif _declares_hooks(subject, subject_kind, target):
+        elif declares_hooks(subject, subject_kind, target):
             why = (
                 f"the {subject_kind} declares hooks; whether they start can only be told where it "
                 "is installed, so make the report on the plugin it belongs to"
