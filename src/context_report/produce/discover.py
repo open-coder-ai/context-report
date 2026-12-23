@@ -37,6 +37,10 @@ class Hook:
     handler: dict[str, Any] = field(default_factory=dict, compare=False)
     #: Variables it asks its client to set for it.
     env: dict[str, str] = field(default_factory=dict, compare=False)
+    #: Its entry's `matcher`, as written.
+    matcher: Any = field(default=None, compare=False)
+    #: Declared inside a skill, so it lives only while that skill is in use.
+    inside_part: bool = field(default=False, compare=False)
 
     @property
     def hook_id(self) -> str:
@@ -434,7 +438,10 @@ def hooks_in(bundle: Bundle) -> list[Hook]:
                 env = handler.get("env") if bundle.hook_env else None
                 env = env if isinstance(env, dict) else {}
                 env = {k: v for k, v in env.items() if isinstance(v, str) and _usable(k, v)}
-                discovered.append(Hook(event, index, command, doc.source, argv, handler, env))
+                matcher, inside = entry.get("matcher"), doc.source.endswith(".md")
+                discovered.append(
+                    Hook(event, index, command, doc.source, argv, handler, env, matcher, inside)
+                )
                 index_by_event[event] = index + 1
     return discovered
 

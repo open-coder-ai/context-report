@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,11 @@ _YES = ("true", "yes", "on", "1")
 _MARKDOWN = (".md", ".mdc", ".markdown")
 #: Frontmatter fields the agent lists so the model can choose a part it has not opened.
 _LISTED_FIELDS = ("name", "description", "when_to_use")
+
+
+MCP_TOOLS = "MCP tool descriptions, which only the running server can list"
+#: The most files beside a plugin's skills that are counted.
+MAX_BESIDE = 2_000
 
 
 @dataclass(frozen=True)
@@ -85,6 +91,39 @@ def _folders(target: str) -> dict[str, Any]:
     return info["parts"] if info else {SKILL: {"folders": ["skills"], "declared": "add"}}
 
 
+def _markdown_below(folder: Path) -> Iterator[Path]:
+    """Every Markdown file in this folder, leaving out hidden folders and installed packages."""
+    for here, folders, names in os.walk(folder):
+        folders[:] = sorted(d for d in folders if not d.startswith(".") and d != "node_modules")
+        yield from (Path(here) / n for n in sorted(names) if Path(n).suffix in _MARKDOWN)
+
+
+def beside(root: Path, parts: list[Part]) -> list[Part]:
+    """The Markdown kept in the folders of these skills that no agent loads by itself.
+
+    A skill's text may tell the agent to open one, and then it costs what it holds. At most
+    `MAX_BESIDE` files; `uncounted_beside` says so when that is all there was room for.
+    """
+    root = Path(root)
+    known = {p.path.resolve() for p in parts}
+    out: list[Part] = []
+    for folder in sorted({p.path.parent for p in parts if p.kind == SKILL}):
+        for path in _markdown_below(folder):
+            whole = path.resolve()
+            if whole in known or not file_inside(root, path.relative_to(root)):
+                continue
+            if len(out) == MAX_BESIDE:
+                return out
+            known.add(whole)
+            out.append(Part(REFERENCE, path))
+    return out
+
+
+def uncounted_beside(found: list[Part]) -> list[str]:
+    full = len(found) >= MAX_BESIDE
+    return [f"files beside the skills after the first {MAX_BESIDE:,}"] if full else []
+
+
 def _files(folder: Path, pattern: str) -> list[Path]:
     return sorted(p for p in folder.glob(pattern) if file_inside(folder, p.name))
 
@@ -95,9 +134,7 @@ def parts_of(subject: Path, subject_kind: str, target: str, manifest: Any = None
     if subject_kind == "plugin":
         return _plugin_parts(subject, target, manifest)
     if subject_kind == "skill":
-        others = [p for p in _files(subject, "*.md") if p.name != "SKILL.md"]
-        main = [Part(SKILL, p) for p in _files(subject, "SKILL.md")]
-        return [*main, *(Part(REFERENCE, p) for p in others)]
+        return [Part(SKILL, p) for p in _files(subject, "SKILL.md")]
     if subject_kind == "subagent":
         return [Part(AGENT, subject)]
     if subject_kind == "instruction-file":
@@ -189,7 +226,7 @@ def uncounted(subject: Path, subject_kind: str, target: str) -> list[str]:
     if target == "claude_code" and (Path(subject) / "CLAUDE.md").is_file():
         out.append("CLAUDE.md, which Claude Code does not load from a plugin")
     if any((Path(subject) / name).is_file() for name in (".mcp.json", "mcp.json")):
-        out.append("MCP tool descriptions, which only the running server can list")
+        out.append(MCP_TOOLS)
     read = {f for where in _folders(target).values() for f in where["folders"]}
     out.extend(
         f"{d}/, which {target} is not documented to load"

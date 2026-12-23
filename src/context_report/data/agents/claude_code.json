@@ -362,6 +362,133 @@
       "source": "https://code.claude.com/docs/en/hooks"
     }
   },
+  "context": {
+    "percent": 150,
+    "percent_basis": "measured 2026-12-23 with the Claude model then current: 91 tool results of 6,000 characters or more in one session took 1.51 times this count, 8 in 10 between 1.38 and 1.69; older models may take fewer",
+    "moments": {
+      "session": [
+        "SessionStart"
+      ],
+      "prompt": [
+        "UserPromptSubmit",
+        "UserPromptExpansion"
+      ],
+      "tool": [
+        "PreToolUse",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "PostToolBatch"
+      ],
+      "agent": [
+        "SubagentStart",
+        "SubagentStop"
+      ]
+    },
+    "plain": [
+      "SessionStart",
+      "UserPromptSubmit",
+      "UserPromptExpansion",
+      "PostModelSwitch"
+    ],
+    "fields": [
+      {
+        "path": [
+          "hookSpecificOutput",
+          "additionalContext"
+        ],
+        "events": [
+          "SessionStart",
+          "UserPromptSubmit",
+          "UserPromptExpansion",
+          "PreToolUse",
+          "PostToolUse",
+          "PostToolUseFailure",
+          "PostToolBatch",
+          "SubagentStart",
+          "SubagentStop",
+          "Stop",
+          "PostModelSwitch"
+        ]
+      },
+      {
+        "path": [
+          "hookSpecificOutput",
+          "initialUserMessage"
+        ],
+        "events": [
+          "SessionStart"
+        ]
+      },
+      {
+        "path": [
+          "reason"
+        ],
+        "events": [
+          "PostToolUse",
+          "PostToolUseFailure",
+          "PostToolBatch",
+          "Stop",
+          "SubagentStop"
+        ],
+        "only_if": [
+          [
+            "decision"
+          ],
+          "block"
+        ]
+      },
+      {
+        "path": [
+          "hookSpecificOutput",
+          "permissionDecisionReason"
+        ],
+        "events": [
+          "PreToolUse"
+        ],
+        "only_if": [
+          [
+            "hookSpecificOutput",
+            "permissionDecision"
+          ],
+          "deny"
+        ]
+      }
+    ],
+    "names_event": [
+      "hookSpecificOutput",
+      "hookEventName"
+    ],
+    "limit": {
+      "unit": "characters",
+      "most": 10000,
+      "kept": 2000,
+      "setting": null
+    },
+    "startup": "startup",
+    "samples": {
+      "SessionStart": {
+        "source": "startup"
+      },
+      "UserPromptSubmit": {
+        "prompt": "hello"
+      },
+      "PostToolUse": {
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "true"
+        },
+        "tool_response": {
+          "stdout": "",
+          "stderr": "",
+          "interrupted": false,
+          "isImage": false
+        }
+      }
+    },
+    "skill_kept": 5000,
+    "told_when_lost": true,
+    "source": "https://code.claude.com/docs/en/hooks, https://code.claude.com/docs/en/skills"
+  },
   "watch": [
     {
       "url": "https://code.claude.com/docs/en/hooks.md",

@@ -99,7 +99,7 @@ def _get_path(obj: Any, path: list[str]) -> Any:
     return obj
 
 
-def _printed(target: str, text: str) -> Any:
+def printed(target: str, text: str) -> Any:
     """The answer a hook printed: JSON with nothing around it, or it is plain text to the client.
 
     Copilot also takes progress messages before it, each a JSON object on its own line.
@@ -115,7 +115,7 @@ def stdout_decision(target: str, stdout: str) -> str | None:
     text = stdout.strip()
     if not text:
         return None
-    doc = _printed(target, text)
+    doc = printed(target, text)
     s = shape(target)
     paths = (
         s["deny_paths"]
@@ -156,7 +156,7 @@ def lets_through(target: str, code: int, stdout: str, *, blocks_on_failure: bool
     on_failure = (shape(target) or {}).get("on_failure", {})
     if code != 0:
         return on_failure.get("error_exit") != "deny" and not blocks_on_failure
-    if not stdout.strip() or _printed(target, stdout.strip()) is not None:
+    if not stdout.strip() or printed(target, stdout.strip()) is not None:
         return True
     if on_failure.get("unreadable_output") == "deny":
         return False

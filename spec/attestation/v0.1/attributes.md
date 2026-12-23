@@ -334,7 +334,8 @@ every session, and how many more when its parts are used?
 
 **Applies to**: `plugin`, `instruction-file`, `skill`, `mcp-server` (tool/resource descriptions),
 `subagent`. `NotApplicable` for `hook` — a hook script's own content is not injected into the
-context window (only its declared trigger metadata is, which is small and vendor-fixed).
+context window. What a hook *prints* may be: a producer that did not measure that says so in
+`values.notCounted`.
 
 **basis**: `re-derivable`. Token count under a named, versioned tokenizer is deterministic given
 the artifact's exact text.
@@ -348,11 +349,15 @@ always-applied rule whole, and of a skill, command or subagent only what the age
 opened (name, description, `when_to_use`). `conditions.surface` is `"always-on"`. `n` is typically
 `1` for a single deterministic count, but MAY be greater when sampling multiple injection contexts
 (e.g. the count varies with how many other skills are installed alongside it). `values.onInvoke` is
-the total of the bodies loaded only on use, never added to `measurement`, since no session loads them
-all. `values.perFile` gives both numbers per file; `values.notCounted` names anything known to be
-missing, such as the tool descriptions of a plugin's MCP servers. Only folders the target is
-documented to load are counted. No `estimate`. `approx-regex-v2` counts each run
-of letters and digits as one token and any other mark as one; the letters are fixed ranges, so the
+the total of the skill and command bodies loaded only on use, never added to `measurement`, since no
+session loads them all. `values.separate` is the total of the prompts of a plugin's own agents, which
+fill a context of their own, and `values.ifOpened` that of other Markdown files in a skill's folder,
+which cost something only if the agent opens them. `values.perFile` gives the numbers per file;
+`values.notCounted` names anything known to be missing, such as the tool descriptions of a plugin's MCP
+servers or the text its hooks print. Only folders the target is
+documented to load are counted. No `estimate`. `approx-regex-v3` counts each run
+of letters and digits as one and any other mark as one, then takes `conditions.percent` of that for each
+text, rounded to the nearest token: 150 for `claude_code`, 100 for the others; the letters are fixed ranges, so the
 count is the same everywhere. A character outside them, such as a Chinese or Korean one, counts as one token.
 
 **result semantics**: `PASSED` means "measured; see `measurement.mean`" — there is no per-artifact

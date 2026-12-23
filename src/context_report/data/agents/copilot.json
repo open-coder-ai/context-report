@@ -294,6 +294,103 @@
       "source": "https://docs.github.com/en/copilot/reference/hooks-reference"
     }
   },
+  "context": {
+    "percent": 100,
+    "percent_basis": "as for codex_cli; the user picks the model, and with Claude it is more, as for claude_code",
+    "moments": {
+      "session": [
+        "SessionStart",
+        "sessionStart"
+      ],
+      "prompt": [
+        "UserPromptSubmit",
+        "userPromptSubmitted"
+      ],
+      "tool": [
+        "PostToolUse",
+        "postToolUse",
+        "PostToolUseFailure",
+        "postToolUseFailure"
+      ],
+      "agent": [
+        "SubagentStart",
+        "subagentStart",
+        "SubagentStop",
+        "subagentStop"
+      ]
+    },
+    "plain": [],
+    "fields": [
+      {
+        "path": [
+          "additionalContext"
+        ],
+        "events": [
+          "SessionStart",
+          "sessionStart",
+          "SubagentStart",
+          "subagentStart",
+          "PostToolUse",
+          "postToolUse",
+          "PostToolUseFailure",
+          "postToolUseFailure",
+          "notification"
+        ]
+      },
+      {
+        "path": [
+          "reason"
+        ],
+        "events": [
+          "Stop",
+          "agentStop",
+          "SubagentStop",
+          "subagentStop"
+        ],
+        "only_if": [
+          [
+            "decision"
+          ],
+          "block"
+        ]
+      },
+      {
+        "path": [
+          "permissionDecisionReason"
+        ],
+        "events": [
+          "PreToolUse",
+          "preToolUse"
+        ],
+        "only_if": [
+          [
+            "permissionDecision"
+          ],
+          "deny"
+        ]
+      }
+    ],
+    "names_event": null,
+    "limit": null,
+    "startup": null,
+    "samples": {
+      "SessionStart": {
+        "source": "startup"
+      },
+      "sessionStart": {
+        "source": "startup"
+      },
+      "UserPromptSubmit": {
+        "prompt": "hello"
+      },
+      "userPromptSubmitted": {
+        "prompt": "hello"
+      }
+    },
+    "skill_kept": null,
+    "told_when_lost": false,
+    "source": "https://docs.github.com/en/copilot/reference/hooks-reference"
+  },
   "watch": [
     {
       "url": "https://raw.githubusercontent.com/github/docs/main/content/copilot/reference/hooks-reference.md",

@@ -38,7 +38,20 @@ An entry in `checked`:
 | `ok` | Whether it has no problem; it may have warnings. |
 | `findings` | A list of `{severity, path, message, fix, detail}`. `severity` is `problem` or `warning`; `path` is relative to `folder`; `detail` is a parser's own words, or empty. |
 | `hooks` | For each hook, named `EVENT:NUMBER` from 0, its `status` and a `detail`. |
-| `tokens` | About how many tokens it adds: `alwaysOn` in every session, `onInvoke` when its parts are used. `notCounted` names what was left out. |
+| `tokens` | About how many tokens it adds to the context, and when; the next table explains it. `null` when it holds no text for the model. |
+
+The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three largest are named:
+
+| Field | Meaning |
+| :--- | :--- |
+| `alwaysOn` | In every session, from files: instructions, and the names and descriptions of skills, commands and agents. |
+| `hooks` | For each hook that ran: its name, the `tokens` it gave the model, and `when`: `session` (at the start of every session, on top of `alwaysOn`), `prompt` (with every prompt), `tool` (with a tool call), `agent` (in a separate agent) or `other`. |
+| `onInvoke`, `largest` | When the skills and commands are used, all together. |
+| `separate`, `separateAgents`, `largestSeparate` | The instructions of the plugin's own agents, and how many there are. They never enter this session. |
+| `ifOpened`, `filesBesideSkills`, `largestIfOpened` | Other Markdown files in the skills' folders, and how many. They cost something only if the agent opens them. |
+| `keptOfASkill`, `longerThanKept` | How many tokens of a skill this agent keeps when a long session is shortened, or `null` when its vendor does not say, and the parts that are longer. |
+| `atLeast` | Whether something that is not counted comes on top in every session. |
+| `notCounted` | What was left out. |
 
 A hook's `status`:
 

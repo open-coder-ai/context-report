@@ -201,6 +201,93 @@
       "source": "https://cursor.com/docs/hooks"
     }
   },
+  "context": {
+    "percent": 100,
+    "percent_basis": "as for codex_cli; the user picks the model, and with Claude it is more, as for claude_code",
+    "moments": {
+      "session": [
+        "sessionStart"
+      ],
+      "prompt": [
+        "beforeSubmitPrompt"
+      ],
+      "tool": [
+        "preToolUse",
+        "postToolUse",
+        "postToolUseFailure",
+        "beforeShellExecution",
+        "beforeMCPExecution"
+      ],
+      "agent": [
+        "subagentStart",
+        "subagentStop"
+      ]
+    },
+    "plain": [],
+    "fields": [
+      {
+        "path": [
+          "additional_context"
+        ],
+        "events": [
+          "sessionStart",
+          "postToolUse",
+          "postToolUseFailure"
+        ]
+      },
+      {
+        "path": [
+          "followup_message"
+        ],
+        "events": [
+          "stop",
+          "subagentStop"
+        ]
+      },
+      {
+        "path": [
+          "agent_message"
+        ],
+        "events": [
+          "preToolUse",
+          "beforeShellExecution",
+          "beforeMCPExecution"
+        ],
+        "only_if": [
+          [
+            "permission"
+          ],
+          "deny"
+        ]
+      }
+    ],
+    "names_event": null,
+    "limit": null,
+    "startup": null,
+    "samples": {
+      "sessionStart": {
+        "is_background_agent": false,
+        "composer_mode": "agent"
+      },
+      "beforeSubmitPrompt": {
+        "prompt": "hello"
+      },
+      "postToolUse": {
+        "tool_name": "Shell",
+        "tool_input": {
+          "command": "true"
+        },
+        "tool_output": "{\"exitCode\":0,\"stdout\":\"\"}"
+      },
+      "stop": {
+        "status": "completed",
+        "loop_count": 0
+      }
+    },
+    "skill_kept": null,
+    "told_when_lost": true,
+    "source": "https://cursor.com/docs/hooks"
+  },
   "watch": [
     {
       "url": "https://cursor.com/docs/hooks.md",

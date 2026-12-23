@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from context_report import annotate, page
+from context_report import annotate, impact, page
 from context_report.locate import (
     DEFAULT_TARGET,
     kind_of,
@@ -21,13 +21,18 @@ from context_report.locate import (
     marketplace_of,
     targets_of,
 )
-from context_report.produce import discover, payloads, static
+from context_report.produce import added, discover, payloads, static
 from context_report.produce.conformance import OLD_RULES_DAYS, never_runs, rules_age, ruleset
 from context_report.produce.conformance import findings as structure_findings
 from context_report.produce.cost import context_tokens_row
 from context_report.produce.findings import PROBLEM, Checked, Finding, problem, warning
-from context_report.produce.parts import parts_of, uncounted
-from context_report.produce.reachability import HookError, run_attempts, start_folders
+from context_report.produce.parts import beside, parts_of, uncounted, uncounted_beside
+from context_report.produce.reachability import (
+    Attempt,
+    HookError,
+    run_attempts,
+    start_folders,
+)
 from context_report.produce.run import parse_env
 from context_report.produce.workdir import hook_environ, scoped_environ, workdir
 from context_report.terminal import emit, printable
@@ -57,14 +62,33 @@ def _meanwhile(hook: discover.Hook, target: str, exit_code: int) -> str:
     return f"until it works, {target} refuses every call it is asked about"
 
 
+def _said(hook: discover.Hook, target: str, runs: list[Attempt]) -> tuple[int, Finding | None]:
+    """The most tokens a run of this hook put in the context, and text of it that is lost."""
+    put = [added.added(target, hook, r.exit_code, r.stdout) for r in runs]
+    most = max(put, key=lambda a: a.tokens)
+    label = f"{hook.event} hook {hook.index + 1}"
+    if any(a.cut for a in put):
+        cut = next(a.cut for a in put if a.cut)
+        fix = "print less, or write the rest to a file and name that file in the text"
+        return most.tokens, warning(hook.source, f"{label} printed {cut}", fix)
+    if any(a.lost for a in put):
+        text = f"{label} prints text for the model in a form {target} does not read, so it is lost"
+        return most.tokens, warning(hook.source, text, added.right_form(target, hook.event))
+    return most.tokens, None
+
+
 def _run_one(
     hook: discover.Hook, plugin: Path, target: str
-) -> tuple[dict[str, str], Finding | None]:
-    """Start one hook from every folder its agent may start it in, and say how it went."""
+) -> tuple[dict[str, str], Finding | None, int | None]:
+    """Start one hook from every folder its agent may start it in, and say how it went.
+
+    Last comes how many tokens it put in the context, None when no run can tell.
+    """
     if payloads.shape(target, hook.event):
         payload, _ = payloads.pre_tool_payload(target, "true", cwd=str(plugin), event=hook.event)
     else:
         payload = payloads.event_payload(target, hook.event, cwd=str(plugin))
+        payload.update(added.sample(target, hook.event))
     folders = start_folders(target, hook.event)
     label = f"{hook.event} hook {hook.index + 1}"
     try:
@@ -75,7 +99,7 @@ def _run_one(
     except HookError:
         why = "it did not finish in 10 seconds or could not be run"
         found = warning(hook.source, f"{label}: {why}", "run it by hand to see what it waits for")
-        return {"status": static.UNKNOWN, "detail": why}, found
+        return {"status": static.UNKNOWN, "detail": why}, found, None
     lost = [r for r in runs if not r.started]
     if lost:
         where = "any folder" if len(lost) == len(folders) else _FOLDER[lost[0].folder]
@@ -86,7 +110,7 @@ def _run_one(
         if lost[0].missing and "/" not in lost[0].missing and len(lost) == len(folders):
             fix = f"install `{lost[0].missing}`, or bring it with the plugin"
         found = problem(hook.source, f"{label} can't start: {detail}", fix)
-        return {"status": static.BROKEN, "detail": detail}, found
+        return {"status": static.BROKEN, "detail": detail}, found, None
     failed = next(
         (r for r in runs if r.exit_code not in (0, payloads.REFUSES) or r.fault),
         None,
@@ -98,15 +122,19 @@ def _run_one(
         )
         fix = "run it by hand with the same input; " + _meanwhile(hook, target, failed.exit_code)
         found = warning(hook.source, f"{label} failed: {detail}", fix)
-        return {"status": FAILED, "detail": detail}, found
-    return {"status": RAN, "detail": "it ran, whichever folder it was started from"}, None
+        return {"status": FAILED, "detail": detail}, found, None
+    tokens, lost = _said(hook, target, runs)
+    ran = {"status": RAN, "detail": "it ran, whichever folder it was started from"}
+    return ran, lost, tokens
 
 
 def _check_hooks(
-    plugin: Path, target: str, *, run: bool, env: dict[str, str]
-) -> tuple[dict[str, dict[str, str]], list[Finding]]:
-    """Each hook's status, and what running it found. What reading it finds is in `findings`."""
-    hooks = discover.discover_hooks(plugin, target)
+    hooks: list[discover.Hook], plugin: Path, target: str, *, run: bool, env: dict[str, str]
+) -> tuple[dict[str, dict[str, str]], list[Finding], dict[str, int]]:
+    """Each hook's status, what running it found, and the tokens each that ran put in the context.
+
+    What reading it finds is in `findings`.
+    """
     statuses: dict[str, dict[str, str]] = {}
     for h in hooks:
         read = static.resolve(h, plugin, target)
@@ -123,14 +151,17 @@ def _check_hooks(
         if statuses[h.hook_id]["status"] != static.BROKEN and setting not in h.command
     ]
     found: list[Finding] = []
+    put: dict[str, int] = {}
     while run and unbroken:
         with workdir(plugin, target) as work, scoped_environ({**work.variables, **env}):
             while unbroken and work.plugin.is_dir():  # a hook may remove it: then a new copy
                 h = unbroken.pop(0)
-                statuses[h.hook_id], finding = _run_one(h, work.plugin, target)
+                statuses[h.hook_id], finding, tokens = _run_one(h, work.plugin, target)
                 if finding:
                     found.append(finding)
-    return statuses, found
+                if tokens is not None:
+                    put[h.hook_id] = tokens
+    return statuses, found, put
 
 
 #: Its script is named from the plugin's folder, or from a project: neither is known here.
@@ -157,23 +188,22 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
     target = target or (targets_of(path)[0] if kind == "plugin" else DEFAULT_TARGET)
     found = structure_findings(path, kind, target, listed=listed)
     hooks: dict[str, dict[str, str]] = {}
-    manifest = None
+    manifest, declared, put = None, [], {}
     if kind == "plugin":
-        manifest = discover.read_bundle(path, target).manifest
-        hooks, hook_findings = _check_hooks(path, target, run=run, env=env or {})
+        bundle = discover.read_bundle(path, target)
+        manifest, declared = bundle.manifest, discover.hooks_in(bundle)
+        hooks, hook_findings, put = _check_hooks(declared, path, target, run=run, env=env or {})
         found.extend(hook_findings)
     for h in discover.lone_hooks(path, kind, target):
         hooks[h.hook_id] = {"status": static.UNKNOWN, "detail": ALONE}
-    row = context_tokens_row(parts_of(path, kind, target, manifest), root=path, target=target)
+    parts = parts_of(path, kind, target, manifest)
+    more = beside(path, parts)
+    row = context_tokens_row([*parts, *more], root=path, target=target)
     if kind == "instruction-file" and not row.measurement:
         found.append(problem(path.name, "can't be read as UTF-8 text", "save it as UTF-8"))
-    tokens = None
-    if row.measurement:
-        tokens = {
-            "alwaysOn": int(row.measurement.mean or 0),
-            "onInvoke": row.values["onInvoke"],
-            "notCounted": uncounted(path, kind, target),
-        }
+    alive = [h for h in declared if hooks[h.hook_id]["status"] != static.BROKEN]
+    left_out = [*uncounted(path, kind, target), *uncounted_beside(more)]
+    tokens = impact.summary(row, target, left_out, hooks=alive, added=put if run else None)
     found.sort(key=lambda f: f.severity != PROBLEM)  # problems first, otherwise in file order
     folder = str(path if path.is_dir() else path.parent)
     return Checked(path.resolve().name, kind, target, found, hooks, tokens, folder)
@@ -212,6 +242,10 @@ def _render(c: Checked, *, ran: bool) -> str:
         lines.append(f"  {'':8} fix: {printable(f.fix)}")
     if c.findings:
         lines.append("")
+    if c.tokens:
+        lines.append(f"  Context  {impact.headline(c.tokens)}")
+        lines.extend(f"  {'':8} {printable(d)}" for d in impact.details(c.tokens, c.target))
+        lines.extend(f"  {'':8} not counted: {n}" for n in c.tokens["notCounted"])
     if c.hooks:
         lines.append(_hooks_line(c.hooks, ran=ran, startable=c.kind == "plugin"))
         lines.extend(
@@ -219,10 +253,6 @@ def _render(c: Checked, *, ran: bool) -> str:
             for hook_id, h in c.hooks.items()
             if h["status"] == static.UNKNOWN
         )
-    if c.tokens:
-        used = f", {c.tokens['onInvoke']:,} more as its parts are used" * bool(c.tokens["onInvoke"])
-        lines.append(f"  Context  about {c.tokens['alwaysOn']:,} tokens in every session{used}")
-        lines.extend(f"  {'':8} not counted: {n}" for n in c.tokens["notCounted"])
     problems = sum(f.severity == PROBLEM for f in c.findings)
     warnings = len(c.findings) - problems
     lines.append(f"  Result   {_count(problems, 'problem')}, {_count(warnings, 'warning')}")

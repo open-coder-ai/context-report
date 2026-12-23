@@ -10,8 +10,9 @@ import html
 from importlib.resources import files
 from pathlib import Path
 from string import Template
+from typing import Any
 
-from context_report import __version__
+from context_report import __version__, impact
 from context_report.produce.conformance import OLD_RULES_DAYS, rules_age, ruleset
 from context_report.produce.findings import PROBLEM, Checked, Finding
 from context_report.terminal import printable
@@ -77,6 +78,22 @@ def _agent(target: str) -> str:
     return AGENTS.get(target, target)
 
 
+def _context(tokens: dict[str, Any], target: str) -> str:
+    """The numbers of each moment that has any, and what stands behind them."""
+    about = "At least about" if tokens["atLeast"] else "About"
+    panes = [("In every session", about, impact.in_every_session(tokens))]
+    panes.append(("Only when used", "About", tokens["onInvoke"]))
+    if tokens["separate"]:
+        panes.append(("In separate agents", "About", tokens["separate"]))
+    shown = "".join(
+        f'<div class="pane"><b>{title}</b><p>{word} {_count(n, "token")}</p></div>'
+        for title, word, n in panes
+    )
+    told = impact.details(tokens, target)
+    lines = "".join(f"<li>{_text(d[:1].upper() + d[1:])}</li>" for d in told)
+    return f'<div class="pair">{shown}</div>' + (f"<ul>{lines}</ul>" if lines else "")
+
+
 def _checked(c: Checked, ident: str) -> str:
     """One artifact for one agent: what needs attention, each hook, and the context it takes."""
     body = [f'<p class="who">{html.escape(c.kind)} for {html.escape(_agent(c.target))}</p>']
@@ -84,15 +101,10 @@ def _checked(c: Checked, ident: str) -> str:
         body.append("<h4>Needs your attention</h4>" + _rows([_finding(f) for f in c.findings]))
     else:
         body.append("<p>No problems found.</p>")
+    if c.tokens:
+        body.append("<h4>What it adds to the context</h4>" + _context(c.tokens, c.target))
     if c.hooks:
         body.append("<h4>Hooks</h4>" + _rows([_hook(i, h) for i, h in c.hooks.items()]))
-    if c.tokens:
-        panes = (("In every session", "alwaysOn"), ("Only when used", "onInvoke"))
-        shown = "".join(
-            f'<div class="pane"><b>{title}</b><p>About {_count(c.tokens[key], "token")}</p></div>'
-            for title, key in panes
-        )
-        body.append(f'<h4>What it adds to the context</h4><div class="pair">{shown}</div>')
     name = html.escape(printable(c.name))
     return f'<section class="sec" id="{ident}"><h3>{name}</h3>{"".join(body)}</section>'
 
@@ -119,7 +131,7 @@ def _unseen(checked: list[Checked], *, ran: bool) -> str:
     out = [f"{_count(unknown, 'hook')} could not be judged."] if unknown else []
     if any(c.hooks for c in checked):
         if ran:
-            out.append("What a hook does with a real event: it was sent a small test event.")
+            out.append("What a hook does and says at a real event: it was sent a small test event.")
         out.append("Whether the agent itself calls a hook.")
         out.append("Whether a hook's matcher picks the tools you mean.")
     if any(c.target == "codex_cli" and c.hooks for c in checked):
@@ -194,7 +206,11 @@ def render(checked: list[Checked], listing: list[Finding], *, ran: bool) -> str:
     age = rules_age()
     sections = _sections(checked, listing, ran=ran)
     hooks = sum(len(c.hooks) for c in checked)
-    counts = (_count(problems, "problem"), _count(warnings, "warning"), _count(hooks, "hook"))
+    counts = [_count(problems, "problem"), _count(warnings, "warning"), _count(hooks, "hook")]
+    if len(checked) == 1 and (tokens := checked[0].tokens):
+        about = "at least " if tokens["atLeast"] else ""
+        start = _count(impact.in_every_session(tokens), "token")
+        counts.append(f"{about}{start} in every session")
     ran_where = "The hooks were run in a copy of the plugin."
     return Template(_data("page.html")).substitute(
         style=_data("page.css"),

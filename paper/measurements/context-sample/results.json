@@ -1,0 +1,510 @@
+{
+ "repositories": {
+  "open-coder-ai/session-verdict": "e0f27b3cb13ad86595e978f93affe44a1228c9ff",
+  "open-coder-ai/code-manifest": "26cae76682b5fb63161baf08437cd52c774adea2",
+  "open-coder-ai/engineering-loop": "b2978b216842739c9118bb4ccfe7afc13d264615"
+ },
+ "checked": [
+  {
+   "plugin": "session-verdict",
+   "target": "claude_code",
+   "findings": [],
+   "hooks": {
+    "SessionStart:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 0,
+    "onInvoke": 4622,
+    "separate": 0,
+    "hooks": [
+     {
+      "hook": "SessionStart:0",
+      "when": "session",
+      "tokens": 0
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/session-verdict/SKILL.md",
+      "tokens": 4622
+     }
+    ],
+    "separateAgents": 0,
+    "largestSeparate": [],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": 5000,
+    "longerThanKept": [],
+    "atLeast": false,
+    "notCounted": []
+   }
+  },
+  {
+   "plugin": "session-verdict",
+   "target": "codex_cli",
+   "findings": [],
+   "hooks": {
+    "SessionStart:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 60,
+    "onInvoke": 3081,
+    "separate": 0,
+    "hooks": [
+     {
+      "hook": "SessionStart:0",
+      "when": "session",
+      "tokens": 0
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/session-verdict/SKILL.md",
+      "tokens": 3081
+     }
+    ],
+    "separateAgents": 0,
+    "largestSeparate": [],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "notCounted": []
+   }
+  },
+  {
+   "plugin": "session-verdict",
+   "target": "cursor",
+   "findings": [],
+   "hooks": {
+    "sessionStart:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 60,
+    "onInvoke": 3081,
+    "separate": 0,
+    "hooks": [
+     {
+      "hook": "sessionStart:0",
+      "when": "session",
+      "tokens": 0
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/session-verdict/SKILL.md",
+      "tokens": 3081
+     }
+    ],
+    "separateAgents": 0,
+    "largestSeparate": [],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "notCounted": []
+   }
+  },
+  {
+   "plugin": "code-manifest",
+   "target": "claude_code",
+   "findings": [],
+   "hooks": {},
+   "tokens": {
+    "alwaysOn": 279,
+    "onInvoke": 3445,
+    "separate": 3734,
+    "hooks": [],
+    "largest": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 2048
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 1397
+     }
+    ],
+    "separateAgents": 2,
+    "largestSeparate": [
+     {
+      "path": "agents/explainer.md",
+      "tokens": 3702
+     },
+     {
+      "path": "agents/checker.md",
+      "tokens": 32
+     }
+    ],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": 5000,
+    "longerThanKept": [],
+    "atLeast": false,
+    "notCounted": []
+   }
+  },
+  {
+   "plugin": "code-manifest",
+   "target": "codex_cli",
+   "findings": [],
+   "hooks": {},
+   "tokens": {
+    "alwaysOn": 117,
+    "onInvoke": 2296,
+    "separate": 0,
+    "hooks": [],
+    "largest": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 1365
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 931
+     }
+    ],
+    "separateAgents": 0,
+    "largestSeparate": [],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "notCounted": [
+     "agents/, which codex_cli is not documented to load"
+    ]
+   }
+  },
+  {
+   "plugin": "code-manifest",
+   "target": "cursor",
+   "findings": [],
+   "hooks": {},
+   "tokens": {
+    "alwaysOn": 173,
+    "onInvoke": 2296,
+    "separate": 26,
+    "hooks": [],
+    "largest": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 1365
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 931
+     }
+    ],
+    "separateAgents": 2,
+    "largestSeparate": [
+     {
+      "path": "cursor/agents/code-manifest-checker.md",
+      "tokens": 19
+     },
+     {
+      "path": "cursor/agents/code-manifest-explainer.md",
+      "tokens": 7
+     }
+    ],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "notCounted": []
+   }
+  },
+  {
+   "plugin": "code-manifest",
+   "target": "copilot",
+   "findings": [],
+   "hooks": {},
+   "tokens": {
+    "alwaysOn": 261,
+    "onInvoke": 2296,
+    "separate": 4978,
+    "hooks": [],
+    "largest": [
+     {
+      "path": "skills/code-manifest/SKILL.md",
+      "tokens": 1365
+     },
+     {
+      "path": "skills/check-report/SKILL.md",
+      "tokens": 931
+     }
+    ],
+    "separateAgents": 4,
+    "largestSeparate": [
+     {
+      "path": "agents/explainer.md",
+      "tokens": 2468
+     },
+     {
+      "path": "copilot/agents/code-manifest-explainer.agent.md",
+      "tokens": 2468
+     },
+     {
+      "path": "agents/checker.md",
+      "tokens": 21
+     }
+    ],
+    "ifOpened": 0,
+    "filesBesideSkills": 0,
+    "largestIfOpened": [],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "notCounted": []
+   }
+  },
+  {
+   "plugin": "engineering-loop",
+   "target": "claude_code",
+   "findings": [],
+   "hooks": {
+    "PreToolUse:0": "ran",
+    "PreToolUse:1": "ran",
+    "PostToolUse:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 2668,
+    "onInvoke": 93115,
+    "separate": 34946,
+    "hooks": [
+     {
+      "hook": "PreToolUse:0",
+      "when": "tool",
+      "tokens": 0
+     },
+     {
+      "hook": "PreToolUse:1",
+      "when": "tool",
+      "tokens": 0
+     },
+     {
+      "hook": "PostToolUse:0",
+      "when": "tool",
+      "tokens": 0
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/rules/SKILL.md",
+      "tokens": 13346
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 11427
+     },
+     {
+      "path": "skills/build/SKILL.md",
+      "tokens": 9824
+     }
+    ],
+    "separateAgents": 17,
+    "largestSeparate": [
+     {
+      "path": "skills/build/agents/reviewer-agent.md",
+      "tokens": 5262
+     },
+     {
+      "path": "skills/plan/agents/plan-reviewer-agent.md",
+      "tokens": 3959
+     },
+     {
+      "path": "skills/idea-to-pr/agents/backlog-challenger-agent.md",
+      "tokens": 3449
+     }
+    ],
+    "ifOpened": 101419,
+    "filesBesideSkills": 41,
+    "largestIfOpened": [
+     {
+      "path": "skills/rules/gate-layers.md",
+      "tokens": 55443
+     },
+     {
+      "path": "skills/rules/run-log.md",
+      "tokens": 5162
+     },
+     {
+      "path": "skills/rules/project-mode.md",
+      "tokens": 4514
+     }
+    ],
+    "keptOfASkill": 5000,
+    "longerThanKept": [
+     {
+      "path": "skills/rules/SKILL.md",
+      "tokens": 13346
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 11427
+     },
+     {
+      "path": "skills/build/SKILL.md",
+      "tokens": 9824
+     },
+     {
+      "path": "skills/import-spec/SKILL.md",
+      "tokens": 9258
+     },
+     {
+      "path": "skills/setup/SKILL.md",
+      "tokens": 8463
+     },
+     {
+      "path": "skills/project-lead/SKILL.md",
+      "tokens": 8174
+     },
+     {
+      "path": "skills/dry-run/SKILL.md",
+      "tokens": 6642
+     },
+     {
+      "path": "skills/verify/SKILL.md",
+      "tokens": 5760
+     }
+    ],
+    "atLeast": false,
+    "notCounted": []
+   }
+  },
+  {
+   "plugin": "engineering-loop",
+   "target": "codex_cli",
+   "findings": [],
+   "hooks": {
+    "PreToolUse:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 941,
+    "onInvoke": 62074,
+    "separate": 0,
+    "hooks": [
+     {
+      "hook": "PreToolUse:0",
+      "when": "tool",
+      "tokens": 0
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/rules/SKILL.md",
+      "tokens": 8897
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 7618
+     },
+     {
+      "path": "skills/build/SKILL.md",
+      "tokens": 6549
+     }
+    ],
+    "separateAgents": 0,
+    "largestSeparate": [],
+    "ifOpened": 92158,
+    "filesBesideSkills": 58,
+    "largestIfOpened": [
+     {
+      "path": "skills/rules/gate-layers.md",
+      "tokens": 36962
+     },
+     {
+      "path": "skills/build/agents/reviewer-agent.md",
+      "tokens": 3589
+     },
+     {
+      "path": "skills/rules/run-log.md",
+      "tokens": 3441
+     }
+    ],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "notCounted": []
+   }
+  },
+  {
+   "plugin": "engineering-loop",
+   "target": "cursor",
+   "findings": [],
+   "hooks": {
+    "preToolUse:0": "ran"
+   },
+   "tokens": {
+    "alwaysOn": 1811,
+    "onInvoke": 62074,
+    "separate": 23293,
+    "hooks": [
+     {
+      "hook": "preToolUse:0",
+      "when": "tool",
+      "tokens": 0
+     }
+    ],
+    "largest": [
+     {
+      "path": "skills/rules/SKILL.md",
+      "tokens": 8897
+     },
+     {
+      "path": "skills/idea-to-pr/SKILL.md",
+      "tokens": 7618
+     },
+     {
+      "path": "skills/build/SKILL.md",
+      "tokens": 6549
+     }
+    ],
+    "separateAgents": 17,
+    "largestSeparate": [
+     {
+      "path": "skills/build/agents/reviewer-agent.md",
+      "tokens": 3508
+     },
+     {
+      "path": "skills/plan/agents/plan-reviewer-agent.md",
+      "tokens": 2639
+     },
+     {
+      "path": "skills/idea-to-pr/agents/backlog-challenger-agent.md",
+      "tokens": 2299
+     }
+    ],
+    "ifOpened": 67605,
+    "filesBesideSkills": 41,
+    "largestIfOpened": [
+     {
+      "path": "skills/rules/gate-layers.md",
+      "tokens": 36962
+     },
+     {
+      "path": "skills/rules/run-log.md",
+      "tokens": 3441
+     },
+     {
+      "path": "skills/rules/project-mode.md",
+      "tokens": 3009
+     }
+    ],
+    "keptOfASkill": null,
+    "longerThanKept": [],
+    "atLeast": false,
+    "notCounted": []
+   }
+  }
+ ]
+}

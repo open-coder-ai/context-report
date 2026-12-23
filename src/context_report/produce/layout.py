@@ -18,9 +18,9 @@ def _agents() -> dict[str, dict[str, Any]]:
     return {name: json.loads(found[name].read_text("utf-8")) for name in sorted(found)}
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=4)
 def facts(part: str) -> dict[str, Any]:
-    """One part of what is recorded, `layout`, `rules` or `payloads`, for every target."""
+    """One part of what is recorded, for every target; `about.json` says which there are."""
     return {name: body[part] for name, body in _agents().items() if name != "about"}
 
 

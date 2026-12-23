@@ -11,7 +11,8 @@ import subprocess
 import time
 from pathlib import Path
 
-from context_report.produce.parts import Part, split_text
+from context_report.produce.layout import facts
+from context_report.produce.parts import AGENT, REFERENCE, Part, split_text
 from context_report.produce.paths import too_large
 from context_report.produce.payloads import portable
 from context_report.produce.start import start_hook, why_it_failed
@@ -31,7 +32,9 @@ from context_report.rows import (
 #: a row must come out the same on each. Chinese, Japanese and Korean count one token a character.
 _WORD = "0-9A-Za-z_\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u1fff"
 TOKEN_RE = re.compile(rf"[{_WORD}]+|[^{_WORD}\s]")
-METHOD = "approx-regex-v2"
+METHOD = "approx-regex-v3"
+#: Under which key a part's body is counted, where using it does not put it in this session.
+_WHEN_USED = {AGENT: "separate", REFERENCE: "ifOpened"}
 #: Which part of the context the headline number counts.
 SURFACE = "always-on"
 
@@ -127,8 +130,18 @@ def latency_rows(  # noqa: PLR0913 -- keyword-only; this is the measurement's wh
 
 
 def count_tokens(text: str) -> int:
-    """`approx-regex-v2`: each run of word characters is one token, and so is each other mark."""
+    """Each run of word characters is one, and so is each other mark."""
     return sum(1 for _ in TOKEN_RE.finditer(text))
+
+
+def percent(target: str) -> int:
+    """How many tokens this agent's model takes for 100 of `count_tokens`, as it was measured."""
+    return facts("context").get(target, {}).get("percent", 100)
+
+
+def estimate(text: str, target: str) -> int:
+    """`approx-regex-v3`: `count_tokens`, corrected for the model of this agent."""
+    return (count_tokens(text) * percent(target) + 50) // 100
 
 
 def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole configuration
@@ -144,7 +157,9 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
 
     `measurement` is the always-on count: a skill, command or agent is listed by its name and
     description, and its body is loaded only when it is used. The bodies are counted apart, in
-    `values.onInvoke`, because adding the two describes no session that ever happens.
+    `values.onInvoke`, because adding the two describes no session that ever happens. An agent's
+    own prompt is in `values.separate`: it fills a context of its own, never this session's. What
+    lies beside a skill is in `values.ifOpened`: it costs something only if the agent opens it.
 
     Files are named relative to `root` (the subject) in `values.perFile` and the `inputHash`, so
     the row recomputes to the same hash wherever the subject is checked out. A file that cannot be
@@ -168,21 +183,27 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
             skipped.append(name)
             continue
         always, on_invoke = split_text(kind, text, target)
-        per_file[name] = {"alwaysOn": count_tokens(always), "onInvoke": count_tokens(on_invoke)}
+        used = _WHEN_USED.get(kind, "onInvoke")
+        per_file[name] = {"alwaysOn": estimate(always, target), used: estimate(on_invoke, target)}
         hashed.append((name, kind, hashlib.sha256(data).hexdigest()))
 
     if not per_file:
         return not_measured(
             "cost.context_tokens",
             NOT_APPLICABLE,
-            reasoning="no text files to count",
+            reasoning="; not counted: ".join(["no text files to count", *(left_out or [])]),
             inputs=([name for name, _, _ in named],),
             binding=binding,
         )
 
-    total = sum(f["alwaysOn"] for f in per_file.values())
+    scale = percent(target)
+    whole = {
+        key: sum(f.get(key, 0) for f in per_file.values())
+        for key in ("alwaysOn", "onInvoke", *_WHEN_USED.values())
+    }
+    total = whole.pop("alwaysOn")
     values: dict[str, object] = {
-        "onInvoke": sum(f["onInvoke"] for f in per_file.values()),
+        **whole,
         "perFile": per_file,
     }
     if skipped:
@@ -194,11 +215,16 @@ def context_tokens_row(  # noqa: PLR0913 -- keyword-only; the count's whole conf
         attribute="cost.context_tokens",
         basis=RE_DERIVABLE,
         result=PASSED,
-        input_hash=input_hash(*binding, "cost.context_tokens", hashed, method, SURFACE),
+        input_hash=input_hash(*binding, "cost.context_tokens", hashed, method, scale, SURFACE),
         measurement=Measurement(
             unit="tokens", n=1, mean=total, min=total, max=total, percentiles={}
         ),
-        conditions={"tokenizer": method, "surface": SURFACE, "files": len(per_file)},
+        conditions={
+            "tokenizer": method,
+            "percent": scale,
+            "surface": SURFACE,
+            "files": len(per_file),
+        },
         values=values,
     )
 

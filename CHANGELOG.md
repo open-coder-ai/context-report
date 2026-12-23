@@ -3,6 +3,30 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
+## [Unreleased]
+
+### Added
+
+- `check` says when a plugin's text enters the agent's context, not only how much there is. With `--run` it measures what
+  each hook gives the model, by the agent's own rules: at the start of every session, with every prompt or with a tool
+  call. A plugin that is only a hook had no context cost at all before.
+- A hook whose text is cut, because it is longer than the agent passes on, or lost, because it is in another agent's
+  form, is a warning with the form that works.
+- The largest parts are named, and for Claude Code the skills that are too long to be kept whole when a long session is
+  shortened.
+- Other Markdown files in a skill's folder are counted apart: they cost something only if the agent opens them.
+- `--run` sends a hook the fields its event really brings, such as how the session started.
+- What three plugins of our own cost, next to what Claude Code itself says: `paper/measurements/context-sample`.
+
+### Changed
+
+- For Claude Code, a text counts half as many tokens again as before. The old count was a third too low: in a real
+  session 91 texts took 1.51 times as many.
+- The instructions of a plugin's own agents are no longer part of "as its parts are used": they fill a context of their
+  own. In `--json` they are in `separate`.
+- When something that is not counted comes on top in every session, `check` says "at least".
+- `verify` does not accept a `cost.context_tokens` row of 0.4.0 or earlier, because it was counted in another way.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

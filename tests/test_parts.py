@@ -14,6 +14,7 @@ from context_report.produce.parts import (
     SKILL,
     TEXT,
     Part,
+    beside,
     parts_of,
     split_text,
     uncounted,
@@ -85,10 +86,9 @@ def test_a_declared_path_outside_the_plugin_is_not_read(plugin: Path) -> None:
 def test_the_other_kinds(tmp_path: Path) -> None:
     skill = _write(tmp_path / "s" / "SKILL.md").parent
     other = _write(skill / "more.md")
-    assert parts_of(skill, "skill", "claude_code") == [
-        Part(SKILL, skill / "SKILL.md"),
-        Part(REFERENCE, other),
-    ]
+    main = parts_of(skill, "skill", "claude_code")
+    assert main == [Part(SKILL, skill / "SKILL.md")]
+    assert beside(skill, main) == [Part(REFERENCE, other)]
     assert parts_of(other, "instruction-file", "codex_cli") == [Part(TEXT, other)]
     assert parts_of(other, "subagent", "claude_code") == [Part(AGENT, other)]
     assert parts_of(skill, "hook", "claude_code") == []

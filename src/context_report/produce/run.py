@@ -12,11 +12,17 @@ from pathlib import Path
 from typing import Any
 
 from context_report import __version__
-from context_report.produce import aggregate, discover, payloads, static
+from context_report.produce import added, aggregate, discover, payloads, static
 from context_report.produce.conformance import conformance_row
 from context_report.produce.cost import context_tokens_row, latency_rows
 from context_report.produce.fault import client_dependent_rows, malformed_output_row
-from context_report.produce.parts import hooks_inside, parts_of, uncounted
+from context_report.produce.parts import (
+    beside,
+    hooks_inside,
+    parts_of,
+    uncounted,
+    uncounted_beside,
+)
 from context_report.produce.reachability import reachability_row, start_folders
 from context_report.produce.workdir import NO_BYTECODE, scoped_environ, workdir
 from context_report.rows import (
@@ -305,9 +311,9 @@ def derived_rows(  # noqa: PLR0913 -- keyword-only; everything a row's inputHash
         rows = _plugin_exec_rows(subject, target, env, n, binding, run_hooks=run_hooks)
         bundle = discover.read_bundle(subject, target)
         rows = _told_of_unread(rows, bundle.unread_parts, binding)
-        manifest = bundle.manifest
+        manifest, said = bundle.manifest, added.unmeasured(target, discover.hooks_in(bundle))
     else:
-        manifest = None
+        manifest, said = None, []
         if hook_command:
             rows = _command_exec_rows(subject, target, hook_command, env=env, n=n, binding=binding)
         elif declares_hooks(subject, subject_kind, target):
@@ -319,12 +325,14 @@ def derived_rows(  # noqa: PLR0913 -- keyword-only; everything a row's inputHash
         else:
             why = _why_nothing_runs(subject_kind)
             rows = _exec_rows_without_a_run(NOT_APPLICABLE, why, subject_kind, binding)
+    parts = parts_of(subject, subject_kind, target, manifest)
+    more = beside(subject, parts)
     rows.append(
         context_tokens_row(
-            parts_of(subject, subject_kind, target, manifest),
+            [*parts, *more],
             root=subject,
             target=target,
-            left_out=uncounted(subject, subject_kind, target),
+            left_out=[*uncounted(subject, subject_kind, target), *uncounted_beside(more), *said],
             binding=binding,
         )
     )
