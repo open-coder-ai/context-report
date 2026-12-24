@@ -3,14 +3,19 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
-## [Unreleased]
+## [0.8.0] - 2026-12-24
+
+### Added
+
+- `handover` writes what a checker is to do into a file and prints two lines; `answer` saves what the checker found
+  beside it. The `check-plugin` skill and its checker use them.
 
 ### Changed
 
 - `check-plugin` and its checker hand each other files, so that a filter on messages between agents is not tripped by
-  a plugin's folder or a finding: the new `handover` command writes what the checker is to do and prints two lines,
-  `answer` saves what it found, and the checker replies `Saved.`. After a refusal by a hook or a permission rule the
+  a plugin's folder or a finding, and the checker replies `Saved.`. After a refusal by a hook or a permission rule the
   skill stops and says so.
+- Both skills need `context-report` 0.8.0 or later.
 
 ## [0.7.0] - 2026-12-24
 
@@ -366,6 +371,7 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
+[0.8.0]: https://github.com/open-coder-ai/context-report/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/open-coder-ai/context-report/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/open-coder-ai/context-report/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/open-coder-ai/context-report/compare/v0.4.0...v0.5.0

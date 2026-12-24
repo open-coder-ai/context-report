@@ -14,12 +14,9 @@ it does not judge the plugin, before or after a fix.
 Run every command here from a new empty folder, not from the folder you are looking at, and name that folder by
 its absolute path: no file in it may stand in for Python or the tool.
 
-Run `context-report --version`. You need 0.7.0 or later. If it is missing or older, ask before you install it with
-`python -I -m pip install "context-report>=0.7.0"` (on Windows, `py -I -m pip ...`). If it may not write there, use
+Run `context-report --version`. You need 0.8.0 or later. If it is missing or older, ask before you install it with
+`python -I -m pip install "context-report>=0.8.0"` (on Windows, `py -I -m pip ...`). If it may not write there, use
 `python -m pip install --user ...`, from that same empty folder.
-
-Then run `context-report handover --help`. If it does not know `handover`, this copy of the tool is older than this
-plugin: say so and stop.
 
 ## 2. Start a checker
 

@@ -7,6 +7,7 @@
 | `verify` | Checks a report and, with `--subject`, works out its rows again | only with `--run-hooks` | no |
 | `efficacy`, `run`, `judge` | Measure whether instructions change what a model does | `run`: yes | yes |
 | `compare`, `ingest-eval` | Read results that are already there | no | no |
+| `handover`, `answer` | Pass the `check-plugin` skill's request and its checker's answer through files | no | no |
 
 Where a command runs the plugin's code, it does so in a copy of the plugin and with your permissions. That is
 not a sandbox. `context-report COMMAND --help` lists every option.
@@ -18,6 +19,20 @@ not a sandbox. `context-report COMMAND --help` lists every option.
 | 0 | `check`: no problem found. `verify`: every check that was asked for holds. Others: done. |
 | 1 | `check`: a problem was found, a limit set with `--max-skill` or `--max-session` was passed, or there was a warning with `--strict`. `verify`: the report is not well-formed, is about something else, or has a row that is not true. |
 | 2 | It could not do what was asked: a file is missing, an option is wrong, no model was named. |
+
+## handover and answer
+
+The `check-plugin` skill and its checker run these; you don't need them to check a plugin. A message between two
+agents then holds a fixed sentence and a folder's path, and the request and the answer stand in files that the agents
+read. The files hide nothing from a filter that looks at what agents read and write.
+
+| Command | What it does |
+| :--- | :--- |
+| `handover PLUGIN` | Writes `order.md` into a new folder of the system's temporary folder and prints the two lines to start a checker with. Options: `--agents`, `--start-hooks` (only after the person agreed), `--command`, `--fixed-since FILE`, `--instructions FILE`. |
+| `answer FOLDER` | Reads one JSON object with a `plugin` field on standard input and saves it as `answer.json` in `FOLDER`, beside the order. It prints `Saved.`, or an error that repeats nothing of the input. |
+
+The order holds the command that saves the answer. That command ends with a word made fresh for each order, so that
+text copied from a plugin cannot end it early.
 
 ## check
 
