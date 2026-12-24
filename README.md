@@ -36,12 +36,26 @@ my-plugin: plugin for claude_code
            SessionStart hook 1 adds 47 at the start of every session, counted above
            not counted: what 1 hook may add: running it here could not tell
   Hooks    4 found: 1 ran, 1 failed, 2 broken
+
+  What it can do on your computer (read from its files; nothing was run)
+    runs a command
+      SessionStart hook: sh "${CLAUDE_PLUGIN_ROOT}/scripts/welcome.sh" (hooks/hooks.json:8)
+      PreToolUse hook: "${CLAUDE_PLUGIN_ROOT}/scripts/guard.sh" (hooks/hooks.json:18)
+      PostToolUze hook: sh "${CLAUDE_PLUGIN_ROOT}/scripts/welcome.sh" (hooks/hooks.json:28)
+      Stop hook: python3 "${CLAUDE_PLUGIN_ROOT}/scripts/summary.py" (hooks/hooks.json:38)
+    runs something at install or at start
+      SessionStart hook: sh "${CLAUDE_PLUGIN_ROOT}/scripts/welcome.sh" (hooks/hooks.json:8)
+    not looked at: what a program fetches or is sent while it runs, and what a tool server does
+
   Result   2 problems, 1 warning
 
 Checked for: claude_code
 
 Tokens for claude_code are estimates: words and marks times 1.5, measured with one Claude model, where 8 in 10 texts took 1.38 to 1.75 times.
 ```
+
+Under **What it can do on your computer**, `check` lists what it read in the plugin's files, such as the commands it runs
+and the addresses it calls; it runs nothing for this and does not see everything.
 
 **`--run` runs the plugin's own code, with your permissions.** It works in a copy, so the plugin stays as it
 was, but a copy is not a sandbox: use `--run` only on code you trust. Without it, `check` only reads files.

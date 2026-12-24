@@ -43,6 +43,8 @@ class Checked:
     tokens: dict[str, Any] | None
     #: the folder each finding's `path` starts from.
     folder: str = "."
+    #: What its files can do on the computer: facts, warnings, and what was not looked at.
+    safety: dict[str, Any] | None = None
 
     @property
     def ok(self) -> bool:
