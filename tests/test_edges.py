@@ -119,11 +119,11 @@ def test_a_link_that_stays_in_the_current_folder_is_a_folder_like_any(
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such permissions")
-def test_only_the_owner_may_write_a_new_file_and_an_old_one_keeps_its_mode(
+def test_a_new_file_is_as_a_plain_write_makes_it_and_an_old_one_keeps_its_mode(
     tmp_path: Path,
 ) -> None:
     out = tmp_path / "out"
-    before = os.umask(0)
+    before = os.umask(0o022)  # the usual one: what a plain write then gives
     try:
         write_text(out, "x", ours=lambda _: True)
     finally:

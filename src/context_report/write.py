@@ -69,10 +69,6 @@ def refusal(path: str | Path, ours: Ours) -> str | None:
     )
 
 
-def _new_file(path: str, flags: int) -> int:
-    return os.open(path, flags, 0o644)
-
-
 def write_text(path: str | Path, text: str, *, ours: Ours) -> None:
     """Write `text` to `path`, making its folders, unless `refusal` has a reason not to."""
     path = Path(path)
@@ -82,8 +78,8 @@ def write_text(path: str | Path, text: str, *, ours: Ours) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     beside = path.parent / f".context-report-{secrets.token_hex(8)}.tmp"
     try:
-        # "x": only a new file. Others may read it, and only its owner may write it.
-        with open(beside, "x", encoding="utf-8", opener=_new_file) as f:
+        # "x": only a new file, with the permissions any plain write gives one.
+        with beside.open("x", encoding="utf-8") as f:
             f.write(text)
         if path.is_file():
             os.chmod(beside, stat.S_IMODE(os.stat(path).st_mode))
