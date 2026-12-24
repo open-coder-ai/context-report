@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 from collections.abc import Iterable, Iterator
 from functools import lru_cache
 from importlib.resources import files
@@ -257,17 +258,35 @@ class _Reader:
         self.too_large: set[str] = set()
         self.binary: set[str] = set()
         self.programs: dict[str, bool] = {}  # asked once: resolving a name is slow on Windows
+        self.walked: set[str] = set()  # names found by walking the folder, which follows no link
+        self._at: dict[str, tuple[Path | None, int]] = {}
+
+    def at(self, name: str) -> tuple[Path | None, int]:
+        """The file of this name inside the artifact, and its size; (None, 0) if there is none.
+
+        A walked file that is no link is inside already, so it is not resolved.
+        """
+        if name not in self._at:
+            path: Path | None = self.root / name
+            try:
+                info = os.lstat(path)
+                if name not in self.walked or not stat.S_ISREG(info.st_mode):
+                    path = file_inside(self.root, name)
+                    info = path.stat() if path else info
+                self._at[name] = (path, info.st_size if path else 0)
+            except (OSError, ValueError):
+                self._at[name] = (None, 0)
+        return self._at[name]
 
     def text(self, name: str) -> str | None:
-        path = file_inside(self.root, name)
+        path, size = self.at(name)
         if path is None:
             return None
         try:
-            size = path.stat().st_size
             if size > min(MAX_FILE, self.room):
                 self.too_large.add(name)
                 return None
-            raw = path.read_bytes()
+            raw = path.read_bytes() if size else b""
         except OSError:
             self.binary.add(name)
             return None
@@ -524,14 +543,6 @@ def _all_names(reader: _Reader) -> list[str]:
     return sorted(out)
 
 
-def _size(reader: _Reader, name: str) -> int:
-    path = file_inside(reader.root, name)
-    try:
-        return path.stat().st_size if path else 0
-    except OSError:
-        return 0
-
-
 def _every_other(seen: _Seen, reader: _Reader, names: list[str]) -> list[str]:
     """Read what no signal has read, for a few kinds only; return the programs no text names.
 
@@ -542,7 +553,7 @@ def _every_other(seen: _Seen, reader: _Reader, names: list[str]) -> list[str]:
     programs = {n for n in names if _is_program(reader, n)}
     order = sorted(
         (n for n in names if n not in reader.scanned),
-        key=lambda n: (n not in programs, _size(reader, n), n),
+        key=lambda n: (n not in programs, reader.at(n)[1], n),
     )
     for name in order:
         text = reader.text(name)
@@ -559,7 +570,7 @@ def _left_out(reader: _Reader, names: list[str], unnamed: list[str]) -> list[str
     out = [NOT_FETCHED]
     if unnamed:
         many = len(unnamed) > _MANY
-        shown = sorted(unnamed, key=lambda n: (-_size(reader, n), n))[:3] if many else unnamed
+        shown = sorted(unnamed, key=lambda n: (-reader.at(n)[1], n))[:3] if many else unnamed
         which = "the largest: " if many else ""
         out.append(
             f"all but a few things in {len(unnamed):,} program files that no text names, "
@@ -591,6 +602,7 @@ def look(
         if found := _part(seen, reader, part):
             named_in.append(found)
     names = _all_names(reader) if path.is_dir() else []
+    reader.walked.update(names)
     skills = {os.path.dirname(reader.name_of(p.path)) for p in parts if p.kind == SKILL}
     named_in += [
         (os.path.basename(n), n)
