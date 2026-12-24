@@ -80,3 +80,22 @@ The code is not changed afterwards. All warnings are read; if more than 60, 60 d
 [`unseen.txt`](unseen.txt) is what the rule gave: repository, commit, folder. Two repositories in the
 order were left out because fetching them was not permitted where this was measured:
 `hesreallyhim/awesome-claude-code` and `alirezarezvani/claude-skills`.
+
+### What came out: the bar is not met
+
+104 plugins from 20 repositories, one run, no error, no repair after it. 47 warnings, all read: 29
+`hidden-text`, 18 `download-run`; 29 of the 47 are in files no text names. 124 s for all, the slowest
+24 s (a repository that is one plugin with tens of thousands of files).
+
+Read by the standard of the first round (should a person have been warned?): **37 of 47 wrong.**
+
+| What the warnings were | Count | Read as |
+| :--- | ---: | :--- |
+| Invisible or direction characters put there on purpose: code that strips or filters them, test data, a minified library, spacing in a document | 29 | wrong |
+| A download-and-run line in a skill's or its reference's steps, one in an evaluation file that plants such an instruction, one setup script | 10 | right |
+| Install steps written for a person in a README or an article | 5 | wrong |
+| A CI workflow, an entry of a list of other projects, a description of a lint rule | 3 | wrong |
+
+Read more narrowly (does the line hold or do what the sentence says?): 3 of 47 wrong, the last row. All 29
+characters are there, and the five install steps do say to download and run. The narrow reading is given
+so it can be judged; it was not the standard set by the first round.
