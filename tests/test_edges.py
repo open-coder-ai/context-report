@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 
 import pytest
@@ -109,7 +110,7 @@ def _hostile_folder(folder: Path) -> Path:
 def test_the_command_loads_nothing_from_the_folder_it_is_started_in(
     tmp_path: Path, pythonpath: str | None
 ) -> None:
-    tool = shutil.which("context-report", path=str(Path(sys.executable).parent))
+    tool = shutil.which("context-report", path=sysconfig.get_path("scripts"))
     assert tool, "the package is installed with its command"
     here, temp = tmp_path / "here", tmp_path / "temp"
     temp.mkdir()
