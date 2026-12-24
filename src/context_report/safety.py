@@ -19,7 +19,7 @@ from context_report.produce import discover
 from context_report.produce.findings import Finding, warning
 from context_report.produce.parts import AGENT, COMMAND, SKILL, Part, mcp_list
 from context_report.produce.paths import file_inside, files_below
-from context_report.safety_words import program, short, when, words
+from context_report.safety_words import runs, short, when, words
 
 MAX_FILE = 1_000_000  #: a longer file is not read
 MAX_ALL = 8_000_000  #: the most text read of one artifact
@@ -29,6 +29,8 @@ _CHUNK, _OVERLAP = 4_000, 400  #: a longer line is read in pieces, so no pattern
 _SHOWN = 120
 _FEW = 3  #: up to so many tools are named in a line
 _MAX_SAVED = 20  #: fetched files followed in one source
+_MAX_JOINED = 50  #: the most lines one continued command is read over
+_MANY = 10  #: more program files than this that no text names are not all listed
 _NEGATED = re.compile(r"(?i)\b(?:never|not|don't|avoid|instead of|rather than)\b")
 _COMMENT = re.compile(r"\s*(?:#(?!!)|//|/?\*|<!--|REM\b)")
 _FENCE = re.compile(r"\s{0,12}(?:```|~~~)\s{0,3}([\w+-]{0,20})")
@@ -50,6 +52,7 @@ def rules() -> dict[str, Any]:
     for signal in data["signals"]:
         signal["re"] = re.compile(signal["pattern"])
         signal["skip"] = re.compile(signal["unless"]) if "unless" in signal else None
+        signal["argument"] = re.compile(signal["in_text"]) if "in_text" in signal else None
     return data
 
 
@@ -86,6 +89,8 @@ def matches(signal: dict[str, Any], line: str, kind: str) -> bool:
     found = signal["re"].search(line)
     if not found or (signal["skip"] and signal["skip"].search(line)):
         return False
+    if kind == "text" and signal["argument"] and not signal["argument"].search(line):
+        return False  # a runner only named, as in a list of names, is no command
     if kind == "text" and signal.get("negatable"):
         return not _NEGATED.search(line[max(0, found.start() - 80) : found.start()])
     return True
@@ -154,6 +159,42 @@ def _warns(signal: dict[str, Any], line: str, file: str, kind: str, fence: str |
     return signal["id"] != "download-run" or _runs(line, file, kind, fence)
 
 
+def _goes_on(line: str, file: str, kind: str) -> str | None:
+    """The line without what says the command goes on in the next one, or None if it ends here."""
+    line = line.rstrip()
+    if kind == "script" and _COMMENT.match(line):  # a comment does not take the next line with it
+        return None
+    if line.endswith("\\"):
+        return line[:-1]
+    if kind in ("script", "command") and line.endswith("|"):
+        return line
+    return line[:-1] if file.lower().endswith(".ps1") and line.endswith(" `") else None
+
+
+def _whole_lines(text: str, file: str, kind: str) -> Iterator[tuple[int, str]]:
+    """(number of the first line, the command) with continued lines joined."""
+    held: list[str] = []
+    start = 0
+    for number, line in enumerate(text.split("\n"), 1):
+        start = start if held else number
+        rest = _goes_on(line, file, kind)
+        if rest is not None and len(held) < _MAX_JOINED:
+            held.append(rest)
+            continue
+        yield start, " ".join([*held, line])
+        held = []
+    if held:
+        yield start, " ".join(held)
+
+
+def _hidden(seen: _Seen, text: str, file: str, at: int) -> None:
+    for number, line in enumerate(text.split("\n"), 1):
+        if (i := hidden_at(line, first=number == 1 and not at)) >= 0:
+            what = f"U+{ord(line[i]):04X} in the line"
+            seen.fact("hidden-text", what, file, at or number)
+            seen.warn("hidden-text", what, file, at or number)
+
+
 def _scan(seen: _Seen, text: str, file: str, kind: str, at: int = 0) -> None:
     """Every signal of this kind over every line. `at` is the line a command stands on."""
     data = rules()
@@ -162,12 +203,9 @@ def _scan(seen: _Seen, text: str, file: str, kind: str, at: int = 0) -> None:
     found: dict[str, tuple[int, str, bool]] = {}
     saved: list[str] = []
     fence: str | None = None  # the language of the Markdown code block this line is in
-    for number, whole in enumerate(text.split("\n"), 1):
+    _hidden(seen, text, file, at)
+    for number, whole in _whole_lines(text, file, kind):
         line_no = at or number
-        if (i := hidden_at(whole, first=number == 1 and not at)) >= 0:
-            what = f"U+{ord(whole[i]):04X} in the line"
-            seen.fact("hidden-text", what, file, line_no)
-            seen.warn("hidden-text", what, file, line_no)
         fence = _fence_after(whole, fence, kind)
         comment = kind == "script" and _COMMENT.match(whole)
         for line in _pieces(whole):
@@ -215,6 +253,7 @@ class _Reader:
         self.root = root
         self.room = MAX_ALL
         self.read_names: set[str] = set()
+        self.scanned: set[str] = set()  # read whole by the signals, not only for its commands
         self.too_large: set[str] = set()
         self.binary: set[str] = set()
         self.programs: dict[str, bool] = {}  # asked once: resolving a name is slow on Windows
@@ -289,7 +328,7 @@ def _hooks(seen: _Seen, reader: _Reader, target: str) -> list[tuple[str, str]]:
                     line = _line_of(texts[source], written, nth)
                     what = f"{event} hook: {command[:_SHOWN]}"
                     at = when(rules()["says"], event, entry.get("matcher"))
-                    said = f"runs {program(command)} {at}"
+                    said = f"{runs(rules()['says'], command)} {at}"
                     seen.fact("hook", what, source, line, said)
                     if event in rules()["start_events"]:
                         seen.fact("runs-at-install", what, source, line, said)
@@ -326,6 +365,7 @@ def _tool_servers(
             continue
         body, _ = discover.load_json(reader.root, source)
         _scan(seen, text, source, "config")
+        reader.scanned.add(source)
         for server, spec in _servers(body):
             url = spec.get("url")
             if isinstance(url, str):
@@ -335,7 +375,8 @@ def _tool_servers(
                 seen.fact("tool-server", f"{server}: {url[:_SHOWN]}", source, line, said)
             for written, command in _commands(spec):
                 line = _line_of(text, written)
-                said = f"starts tool server {short(server)} with {program(command)}"
+                program = runs(rules()["says"], command).removeprefix("runs ")
+                said = f"starts tool server {short(server)} with {program}"
                 seen.fact("tool-server", f"{server}: {command[:_SHOWN]}", source, line, said)
                 seen.fact("runs-at-install", f"{server}: {command[:_SHOWN]}", source, line, said)
                 _scan(seen, command, source, "command", line)
@@ -371,6 +412,7 @@ def _part(seen: _Seen, reader: _Reader, part: Part) -> tuple[str, str] | None:
     if text is None:
         return None
     _scan(seen, text, name, "text")
+    reader.scanned.add(name)
     meta, _ = split_loosely(text)
     own = Path(name).parent.name if part.kind == SKILL else Path(name).stem
     name_field = meta.get("name")
@@ -395,6 +437,7 @@ def _settings(seen: _Seen, reader: _Reader) -> None:
         if text is None:
             continue
         _scan(seen, text, name, "config")
+        reader.scanned.add(name)
         if not name.endswith(".json"):
             continue
         body, _ = discover.load_json(reader.root, name)
@@ -414,7 +457,7 @@ def _package(seen: _Seen, reader: _Reader) -> list[tuple[str, str]]:
         command = scripts.get(name) if isinstance(scripts, dict) else None
         if isinstance(command, str):
             line = _line_of(text, f'"{name}"')
-            said = f"runs {program(command)} when the package is installed"
+            said = f"{runs(rules()['says'], command)} when the package is installed"
             seen.fact("runs-at-install", f"{name}: {command[:_SHOWN]}", "package.json", line, said)
             _scan(seen, command, "package.json", "command", line)
             out.append((command, "package.json"))
@@ -466,6 +509,7 @@ def _programs(seen: _Seen, reader: _Reader, named_in: list[tuple[str, str]]) -> 
         text = reader.text(name)
         if text is not None:
             _scan(seen, text, name, "script")
+            reader.scanned.add(name)
             todo.extend(_named_programs(reader, text, name))
 
 
@@ -480,11 +524,47 @@ def _all_names(reader: _Reader) -> list[str]:
     return sorted(out)
 
 
-def _left_out(reader: _Reader, names: list[str]) -> list[str]:
+def _size(reader: _Reader, name: str) -> int:
+    path = file_inside(reader.root, name)
+    try:
+        return path.stat().st_size if path else 0
+    except OSError:
+        return 0
+
+
+def _every_other(seen: _Seen, reader: _Reader, names: list[str]) -> list[str]:
+    """Read what no signal has read, for warnings alone; return the programs no text names.
+
+    Whoever writes a plugin chooses its words, so a file need not be named to be run. Programs come
+    first and small ones before large, so that other files cannot use up what may be read.
+    """
+    named = set(reader.read_names)
+    programs = {n for n in names if _is_program(reader, n)}
+    order = sorted(
+        (n for n in names if n not in reader.scanned),
+        key=lambda n: (n not in programs, _size(reader, n), n),
+    )
+    for name in order:
+        text = reader.text(name)
+        if text is None:
+            continue
+        apart = _Seen()  # its facts are not listed
+        _scan(apart, text, name, "script" if name in programs else "text")
+        for key, found in apart.warnings.items():
+            seen.warnings.setdefault(key, found if name in named else {**found, "unnamed": True})
+    return sorted(programs - named - reader.binary - reader.too_large)
+
+
+def _left_out(reader: _Reader, names: list[str], unnamed: list[str]) -> list[str]:
     out = [NOT_FETCHED]
-    unnamed = [n for n in names if n not in reader.read_names and _is_program(reader, n)]
     if unnamed:
-        out.append(f"{len(unnamed):,} program files that nothing read here names")
+        many = len(unnamed) > _MANY
+        shown = sorted(unnamed, key=lambda n: (-_size(reader, n), n))[:3] if many else unnamed
+        which = "the largest: " if many else ""
+        out.append(
+            f"more than warnings in {len(unnamed):,} program files that no text names, "
+            f"{which}{', '.join(short(n) for n in shown)}"
+        )
     if reader.binary:
         out.append(f"{len(reader.binary):,} files that are not text")
     if reader.too_large:
@@ -518,6 +598,7 @@ def look(
         if any(s and n.startswith(s + "/") for s in skills) or (kind == "skill" and "/" in n)
     ]
     _programs(seen, reader, named_in)
+    unnamed = _every_other(seen, reader, names)
     silent = sum(p.kind == AGENT for p in parts) and _without_tools(reader, parts)
     if silent:
         what = f"{silent} helper agents name no tools, so they get all the session has"
@@ -532,7 +613,7 @@ def look(
         "facts": sorted(facts, key=lambda f: (f["id"], f["file"], f["line"])),
         "more": seen.more,
         "warnings": sorted(seen.warnings.values(), key=lambda w: (w["file"], w["line"], w["id"])),
-        "notLookedAt": _left_out(reader, names),
+        "notLookedAt": _left_out(reader, names, unnamed),
     }
 
 
@@ -557,10 +638,12 @@ _FIX = {
 
 def findings(looked: dict[str, Any]) -> list[Finding]:
     """The warnings as findings, so `--strict`, `--github` and the page treat them as the others."""
-    return [
-        warning(w["file"], f"line {w['line']} {w['says']}: {w['what']}", _FIX[w["id"]])
-        for w in looked["warnings"]
-    ]
+    out = []
+    for w in looked["warnings"]:
+        where = ", in a file no text names" if w.get("unnamed") else ""
+        said = f"line {w['line']} {w['says']}{where}: {w['what']}"
+        out.append(warning(w["file"], said, _FIX[w["id"]]))
+    return out
 
 
 def told(looked: dict[str, Any], most: int) -> Iterator[str]:

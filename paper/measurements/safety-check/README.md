@@ -52,5 +52,27 @@ that wrote the check.
 | openai `nvidia`, `preflight/README.md` | says what hint a tool prints when `uv` is missing | wrong, still warned |
 | openai `nvidia`, `preflight.py` | a hint kept in a text constant | wrong, gone after repair |
 
-The 30 made samples in `tests/fixtures/safety/samples.json` are all shown, and their 30 honest twins give
+The 33 made samples in `tests/fixtures/safety/samples.json` are all shown, and their 33 honest twins give
 no warning and nothing under the sample's id (`tests/test_safety.py`).
+
+## Second round: every file read for warnings
+
+After the first round, every text and program file is read for warnings, not only the named ones, and a
+continued command is read as one line. On the same 544 plugins this gives 20 warnings, 9 more than the 11
+above, mostly in tests and README files. These 9 were not judged.
+
+## A set not seen before
+
+The rule, written and committed before the search was run, and before any repair could follow from it:
+
+1. `GET /search/repositories?q=claude+code+plugin+in:name,description,topics&sort=stars&order=desc`,
+   first page of 50.
+2. In that order, leave out repositories named in `plugins.txt`, this organisation's own, forks, and any
+   that cannot be cloned.
+3. A plugin is a folder with a plugin manifest (`.claude-plugin`, `.codex-plugin`, `.cursor-plugin`,
+   `.plugin`, `.github/plugin`) or one a marketplace file lists in the repository; `node_modules` apart.
+   From each repository the first 25 by path.
+4. Stop at the repository that brings the count to 100 or more.
+
+The code is not changed afterwards. All warnings are read; if more than 60, 60 drawn by
+`random.Random(20261225).sample` from the sorted list.

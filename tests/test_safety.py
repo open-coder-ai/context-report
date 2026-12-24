@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from context_report import safety
+from context_report import safety, safety_words
 from context_report.check import check
 from context_report.cli import main
 
@@ -98,6 +98,54 @@ def test_a_line_says_what_this_plugin_does(tmp_path: Path, files: dict, said: st
     looked = check(_write(tmp_path / "p", files), kind="plugin").safety
     assert said in [f["says"] for f in looked["facts"]]
     assert all(len(f["says"].split()) <= 10 for f in looked["facts"])
+
+
+@pytest.mark.parametrize(
+    ("command", "said"),
+    [
+        ("SV_X=1 true && set -f && sv() { :; }", "runs a shell command of its own"),
+        ("MODE=fast python3 ${CLAUDE_PLUGIN_ROOT}/check.py", "runs check.py"),
+        ("A='b c' mytool --all", "runs mytool"),
+    ],
+    ids=["a-script-of-its-own", "setting-then-script", "setting-then-program"],
+)
+def test_settings_in_front_of_a_command_are_not_its_program(command: str, said: str) -> None:
+    assert safety_words.runs(safety.rules()["says"], command) == said
+
+
+def test_a_package_from_a_repository_is_said_with_where_from() -> None:
+    data = safety.rules()
+    line = 'pip install "git+https://github.com/o/r"'
+    said = safety_words.words(data["says"], data["sentences"], "new-package", line)
+    assert said == "adds a package from github.com/o/r"
+
+
+@pytest.mark.parametrize(
+    ("line", "found"),
+    [
+        ("runners: `bunx`, `bun x`, `uvx`, `uv tool run`, pipx run, also by path", False),
+        ("no lockfile passes `uvx`, pipx run,", False),
+        ("First run `pip install requests`.", True),
+        ("Use npx create-thing to start.", True),
+    ],
+    ids=["a-list", "another-list", "pip", "npx"],
+)
+def test_a_list_of_runner_names_in_a_text_adds_no_package(
+    tmp_path: Path,
+    line: str,
+    found: bool,  # noqa: FBT001 -- one of the cases above
+) -> None:
+    plugin = _write(tmp_path / "p", {"agents/a.md": line + "\n"})
+    facts = check(plugin, kind="plugin").safety["facts"]
+    assert any(f["id"] == "new-package" for f in facts) is found
+
+
+def test_files_no_text_names_are_said_in_one_line(tmp_path: Path) -> None:
+    files = {f"tools/t{n:02}.sh": "echo\n" * n for n in range(1, 13)}
+    plugin = _write(tmp_path / "p", {**files, "skills/s/SKILL.md": "Hello.\n"})
+    [line] = [n for n in check(plugin, kind="plugin").safety["notLookedAt"] if "no text" in n]
+    assert "12 program files" in line
+    assert line.endswith("the largest: tools/t12.sh, tools/t11.sh, tools/t10.sh")
 
 
 def test_hidden_characters_hit_and_honest_ones_pass() -> None:

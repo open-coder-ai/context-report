@@ -19,6 +19,14 @@ _PACKAGE = re.compile(
     r"|(?:pip3?|brew|apt|apt-get|cargo|go|gem|uv\s+pip|uv\s+tool)\s+install|uv\s+add)"
     r"\s+(?:-{1,2}[\w-]{1,30}\s+){0,4}[\"']?([@A-Za-z][\w@./:-]{0,80})"
 )
+#: A package taken from a repository or an address, not from a registry.
+_FROM = re.compile(
+    r"\b(?:git\+)?(?:https?|ssh|git)://(?:[\w.-]{1,60}@)?([\w.-]{1,100}(?:/[\w.-]{1,60}){0,2})"
+)
+#: Settings in front of a command: `NAME=value`, which run nothing themselves.
+_SETTING = re.compile(
+    r"^\s*(?:[A-Za-z_]\w{0,60}=(?:\"[^\"]{0,200}\"|'[^']{0,200}'|[^\s;&\"']{0,200})[\s;&]+){1,20}"
+)
 _SENDS = re.compile(r"(?:\s-d\b|--data|\bPOST\b|\.post\(|\bdata\s*=|\bbody\s*:)")
 
 
@@ -26,12 +34,15 @@ def short(text: str) -> str:
     return text if len(text) <= _SHOWN else text[: _SHOWN - 1] + "…"
 
 
-def program(command: str) -> str:
-    """The script a command runs, else the program it starts."""
+def runs(phrases: dict[str, Any], command: str) -> str:
+    """What a command runs: its script, else its program; a longer shell script is only named."""
+    command = _SETTING.sub("", command)
     if found := _PROGRAM.search(_URL.sub(" ", command)):  # a name in an address is not run
-        return short(found[0])
-    first = next(iter(command.split(maxsplit=1)), "a command")
-    return short(first.strip("\"'").rsplit("/", 1)[-1])
+        return f"runs {short(found[0])}"
+    first = next(iter(command.split(maxsplit=1)), "").strip("\"'").rsplit("/", 1)[-1]
+    if not first or first in phrases["shell_words"] or "()" in first:
+        return phrases["own-script"]
+    return f"runs {short(first.rstrip(';'))}"
 
 
 def when(phrases: dict[str, Any], event: str, matcher: Any) -> str:
@@ -53,6 +64,9 @@ def words(phrases: dict[str, Any], sentences: dict[str, str], ident: str, line: 
         for pattern, phrase in phrases[ident]:
             if found := re.search(pattern, line):
                 return phrase.format(short(found[found.lastindex or 0]))
-    if ident == "new-package" and (found := _PACKAGE.search(line)):
-        return phrases[ident].format(short(found[1]))
+    if ident == "new-package":
+        if source := _FROM.search(line):
+            return phrases["package-from"].format(short(source[1].removesuffix(".git")))
+        if found := _PACKAGE.search(line):
+            return phrases[ident].format(short(found[1]))
     return phrases["plain"].get(ident) or sentences[ident]
