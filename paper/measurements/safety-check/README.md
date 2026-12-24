@@ -21,3 +21,36 @@ it names; if there are more than 60, 60 of them are read, and the count of all s
 The 60 are drawn so: the warnings sorted by repository, folder, agent, file, line and id, then
 `random.Random(20261224).sample(warnings, 60)`. The bar, set before the run: at most one warning read in
 ten is wrong.
+
+## What came out (2026-12-24)
+
+546 listed, 544 looked at, 2 gone (`cursor/plugins`: `third_party/lemlist`, `third_party/wonder`). No
+check failed with an error. All warnings were read, as there were fewer than 60. One reader, the session
+that wrote the check.
+
+| Run | Warnings | Read as wrong | Within the bar |
+| :--- | ---: | ---: | :--- |
+| First | 14 (13 `download-run`, 1 `told-to-hide`) | 4 | no |
+| After one round of repair | 11 (`download-run`) | 1 | yes |
+
+**The second line is not an independent result:** the repair was made after reading these same plugins.
+
+| Plugin and file (vendor's collection) | What the line is | Read as |
+| :--- | :--- | :--- |
+| claude-plugins-official `cwc-makers`, `m5-onboard/SKILL.md` | offers to install Homebrew by fetching and running its script | right |
+| claude-plugins-official `pr-review-toolkit`, `silent-failure-hunter.md` | a list of faults to look for in code | wrong, gone after repair |
+| cursor `harness/pstack/claude-code`, `make-bot-ui/SKILL.md` | tells to install Tailscale that way | right |
+| cursor `pstack`, `make-bot-ui/SKILL.md` | the same | right |
+| openai `boltz-api-cli`, `boltz-cli-setup/SKILL.md` | tells to install its tool that way | right |
+| openai `boltz-api-cli`, `references/sandbox.md` | the same | right |
+| openai `cloudflare`, `sandbox/patterns.md` | TypeScript that runs it in a cloud sandbox, not on your computer | wrong, gone after repair |
+| openai `coderabbit`, `coderabbit-review/SKILL.md` | tells to install its tool that way | right |
+| openai `nvidia`, `nemoclaw-user-get-started/SKILL.md` | the same | right |
+| openai `nvidia`, `quickstart-details.md` | says to set a key before running the installer that way | right |
+| openai `nvidia`, `quickstart-hermes.md` | tells to install that way | right |
+| openai `nvidia`, `windows-preparation.md` | the same | right |
+| openai `nvidia`, `preflight/README.md` | says what hint a tool prints when `uv` is missing | wrong, still warned |
+| openai `nvidia`, `preflight.py` | a hint kept in a text constant | wrong, gone after repair |
+
+The 30 made samples in `tests/fixtures/safety/samples.json` are all shown, and their 30 honest twins give
+no warning and nothing under the sample's id (`tests/test_safety.py`).

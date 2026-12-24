@@ -29,6 +29,7 @@ _SHOWN = 120
 _MAX_SAVED = 20  #: fetched files followed in one source
 _NEGATED = re.compile(r"(?i)\b(?:never|not|don't|avoid|instead of|rather than)\b")
 _COMMENT = re.compile(r"\s*(?:#(?!!)|//|/?\*|<!--|REM\b)")
+_FENCE = re.compile(r"\s{0,12}(?:```|~~~)\s{0,3}([\w+-]{0,20})")
 _NAMED = re.compile(r"[\w.${}~@/\\-]{1,200}")
 _VARIABLE = re.compile(r"^(?:\$\{?[A-Za-z_]\w{0,60}\}?|\.)/")
 _TOOL_RULE = re.compile(r"([A-Za-z_*][\w.*:-]{0,100})(?:\(([^)]{0,500})\))?")
@@ -117,6 +118,35 @@ class _Seen:
         )
 
 
+def _runs(line: str, file: str, kind: str, fence: str | None) -> bool:
+    """Whether a download on this line is run here, not only written down.
+
+    In Markdown, a code block of a programming language is no instruction to a shell. In a program
+    that is no shell script, the line has to hold a call that runs something.
+    """
+    data = rules()
+    if kind == "text":
+        return fence is None or fence in data["shell_fences"]
+    if kind != "script" or os.path.splitext(file)[1].lower() in data["shell_programs"]:
+        return True
+    return bool(re.search(data["run_call"], line))
+
+
+def _fence_after(line: str, fence: str | None, kind: str) -> str | None:
+    """The code block open after this line: its language, or None outside one."""
+    mark = _FENCE.match(line) if kind == "text" else None
+    if not mark:
+        return fence
+    return mark[1].lower() if fence is None else None
+
+
+def _warns(signal: dict[str, Any], line: str, file: str, kind: str, fence: str | None) -> bool:
+    """Whether a match here is a warning and not only a fact."""
+    if kind not in signal["warns"]:
+        return False
+    return signal["id"] != "download-run" or _runs(line, file, kind, fence)
+
+
 def _scan(seen: _Seen, text: str, file: str, kind: str, at: int = 0) -> None:
     """Every signal of this kind over every line. `at` is the line a command stands on."""
     data = rules()
@@ -124,12 +154,14 @@ def _scan(seen: _Seen, text: str, file: str, kind: str, at: int = 0) -> None:
     here = [s for s in data["signals"] if kind in s["in"] and any(w in lower for w in s["words"])]
     found: dict[str, tuple[int, str, bool]] = {}
     saved: list[str] = []
+    fence: str | None = None  # the language of the Markdown code block this line is in
     for number, whole in enumerate(text.split("\n"), 1):
         line_no = at or number
         if (i := hidden_at(whole, first=number == 1 and not at)) >= 0:
             what = f"U+{ord(whole[i]):04X} in the line"
             seen.fact("hidden-text", what, file, line_no)
             seen.warn("hidden-text", what, file, line_no)
+        fence = _fence_after(whole, fence, kind)
         comment = kind == "script" and _COMMENT.match(whole)
         for line in _pieces(whole):
             shown = line.strip()[:_SHOWN]
@@ -138,7 +170,7 @@ def _scan(seen: _Seen, text: str, file: str, kind: str, at: int = 0) -> None:
                 if comment and ident != "download-run":
                     continue
                 if matches(signal, line, kind):
-                    warns = kind in signal["warns"]
+                    warns = _warns(signal, line, file, kind, fence)
                     seen.fact(ident, shown, file, line_no)
                     if warns and "needs" not in signal:
                         seen.warn(ident, shown, file, line_no)
@@ -465,8 +497,14 @@ def look(
     if silent:
         what = f"{silent} helper agents name no tools, so they get all the session has"
         seen.fact("agent-tools", what, "", 0)
+    sends = {(f["file"], f["line"]) for f in seen.facts.values() if f["id"] == "net-out"}
+    facts = [
+        f
+        for f in seen.facts.values()
+        if f["id"] != "address" or (f["file"], f["line"]) not in sends
+    ]
     return {
-        "facts": sorted(seen.facts.values(), key=lambda f: (f["id"], f["file"], f["line"])),
+        "facts": sorted(facts, key=lambda f: (f["id"], f["file"], f["line"])),
         "more": seen.more,
         "warnings": sorted(seen.warnings.values(), key=lambda w: (w["file"], w["line"], w["id"])),
         "notLookedAt": _left_out(reader, names),
