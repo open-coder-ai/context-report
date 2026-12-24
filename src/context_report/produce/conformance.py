@@ -515,13 +515,15 @@ def _description_findings(
         fields = " and ".join(f"`{f}`" for f in missing)
         return [problem(name, f"has no {fields}, so the agent is skipped", f"add {fields}")]
     if "description" in missing:
-        return [
-            warning(
-                name,
-                "has no `description`, which is how the model decides to use it",
-                "add a `description` that says when to use it",
-            )
-        ]
+        # Claude Code lists a skill or command without one by the first line of its text.
+        said = (
+            ": Claude Code shows the first line of its text instead, which may not say when to "
+            "use it"
+            if target == "claude_code"
+            else ", which is how the model decides to use it"
+        )
+        fix = "add a `description` that says when to use it"
+        return [warning(name, f"has no `description`{said}", fix)]
     listed = len(field_text(meta, "description")) + len(field_text(meta, "when_to_use"))
     if part.kind == SKILL and listing_max and listed > listing_max:
         return [

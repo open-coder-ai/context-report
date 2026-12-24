@@ -492,3 +492,9 @@ def test_the_skill_gives_the_findings_when_the_remarks_are_missing() -> None:
     assert "Whatever it replies, then run `context-report result 'FOLDER'`" in text
     assert "Findings and no remarks: give the findings" in text
     assert "checker's remarks are missing" in text
+
+
+def test_the_skill_names_the_largest_part_and_the_sum_only_as_all_together() -> None:
+    text = " ".join(held(SKILL).split())
+    assert "the largest part when used (`largest`)" in text
+    assert 'give it only as "all parts together"' in text

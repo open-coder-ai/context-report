@@ -20,6 +20,9 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   a plugin's folder or a finding, and the checker replies `Saved.`. After a refusal by a hook or a permission rule the
   skill stops and says so.
 - Both skills need `context-report` 0.8.0 or later.
+- For Claude Code, the warning about a skill or command without a `description` says what happens: the first line of its
+  text is shown instead. A report made by 0.7.0 or earlier that holds this warning no longer verifies: make it again.
+- The `check-plugin` skill names the largest part when used, and gives the sum only as "all parts together".
 - Each command of the skills and the checker is one program call, run where the session is, instead of a chain that
   first makes a new empty folder. The `context-report` command takes the folder it is started in off Python's import
   path, so that an empty or relative entry in `PYTHONPATH` loads nothing from it.
