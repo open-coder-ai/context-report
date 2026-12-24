@@ -38,13 +38,10 @@ my-plugin: plugin for claude_code
   Hooks    4 found: 1 ran, 1 failed, 2 broken
 
   What it can do on your computer (read from its files; nothing was run)
-    runs a command
-      SessionStart hook: sh "${CLAUDE_PLUGIN_ROOT}/scripts/welcome.sh" (hooks/hooks.json:8)
-      PreToolUse hook: "${CLAUDE_PLUGIN_ROOT}/scripts/guard.sh" (hooks/hooks.json:18)
-      PostToolUze hook: sh "${CLAUDE_PLUGIN_ROOT}/scripts/welcome.sh" (hooks/hooks.json:28)
-      Stop hook: python3 "${CLAUDE_PLUGIN_ROOT}/scripts/summary.py" (hooks/hooks.json:38)
-    runs something at install or at start
-      SessionStart hook: sh "${CLAUDE_PLUGIN_ROOT}/scripts/welcome.sh" (hooks/hooks.json:8)
+    runs welcome.sh when a session starts (hooks/hooks.json:8)
+    runs guard.sh before every tool call (hooks/hooks.json:18)
+    runs welcome.sh on PostToolUze (hooks/hooks.json:28)
+    runs summary.py when the agent stops (hooks/hooks.json:38)
     not looked at: what a program fetches or is sent while it runs, and what a tool server does
 
   Result   2 problems, 1 warning

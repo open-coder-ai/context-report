@@ -19,6 +19,7 @@ from context_report.produce import discover
 from context_report.produce.findings import Finding, warning
 from context_report.produce.parts import AGENT, COMMAND, SKILL, Part, mcp_list
 from context_report.produce.paths import file_inside, files_below
+from context_report.safety_words import program, short, when, words
 
 MAX_FILE = 1_000_000  #: a longer file is not read
 MAX_ALL = 8_000_000  #: the most text read of one artifact
@@ -26,6 +27,7 @@ MAX_WALKED = 5_000
 MAX_FACTS = 500
 _CHUNK, _OVERLAP = 4_000, 400  #: a longer line is read in pieces, so no pattern runs over all of it
 _SHOWN = 120
+_FEW = 3  #: up to so many tools are named in a line
 _MAX_SAVED = 20  #: fetched files followed in one source
 _NEGATED = re.compile(r"(?i)\b(?:never|not|don't|avoid|instead of|rather than)\b")
 _COMMENT = re.compile(r"\s*(?:#(?!!)|//|/?\*|<!--|REM\b)")
@@ -94,6 +96,13 @@ def _pieces(line: str) -> Iterator[str]:
         yield line[start : start + _CHUNK]
 
 
+def _found(ident: str, what: str, file: str, line: int, says: str) -> dict[str, Any]:
+    """A fact or warning: `what` is the line as found, `says` what it does in plain words."""
+    data = rules()
+    says = says or words(data["says"], data["sentences"], ident, what)
+    return {"id": ident, "what": what, "file": file, "line": line, "says": says}
+
+
 class _Seen:
     """What has been found, each fact once."""
 
@@ -102,20 +111,18 @@ class _Seen:
         self.warnings: dict[tuple[str, str], dict[str, Any]] = {}
         self.more = 0
 
-    def fact(self, ident: str, what: str, file: str, line: int) -> None:
+    def fact(self, ident: str, what: str, file: str, line: int, says: str = "") -> None:
         key = (ident, file, what)
         if key in self.facts:
             return
         if len(self.facts) >= MAX_FACTS:
             self.more += 1
             return
-        self.facts[key] = {"id": ident, "what": what, "file": file, "line": line}
+        self.facts[key] = _found(ident, what, file, line, says)
 
     def warn(self, ident: str, what: str, file: str, line: int) -> None:
         """One warning for each id in each file, at its first line."""
-        self.warnings.setdefault(
-            (ident, file), {"id": ident, "what": what, "file": file, "line": line}
-        )
+        self.warnings.setdefault((ident, file), _found(ident, what, file, line, ""))
 
 
 def _runs(line: str, file: str, kind: str, fence: str | None) -> bool:
@@ -274,15 +281,18 @@ def _hooks(seen: _Seen, reader: _Reader, target: str) -> list[tuple[str, str]]:
                 url = handler.get("url")
                 if isinstance(url, str):
                     line = _line_of(texts[source], url)
-                    _address(seen, f"{event} hook calls {url[:_SHOWN]}", url, source, line)
+                    what = f"{event} hook calls {url[:_SHOWN]}"
+                    _address(seen, what, url, source, line)
                 for written, command in _commands(handler):
                     nth = times.get((source, written), 0)
                     times[source, written] = nth + 1
                     line = _line_of(texts[source], written, nth)
                     what = f"{event} hook: {command[:_SHOWN]}"
-                    seen.fact("hook", what, source, line)
+                    at = when(rules()["says"], event, entry.get("matcher"))
+                    said = f"runs {program(command)} {at}"
+                    seen.fact("hook", what, source, line, said)
                     if event in rules()["start_events"]:
-                        seen.fact("runs-at-install", what, source, line)
+                        seen.fact("runs-at-install", what, source, line, said)
                     _scan(seen, command, source, "command", line)
                     out.append((command, source))
     return out
@@ -321,11 +331,13 @@ def _tool_servers(
             if isinstance(url, str):
                 line = _line_of(text, url)
                 _address(seen, f"tool server {server} at {url[:_SHOWN]}", url, source, line)
-                seen.fact("tool-server", f"{server}: {url[:_SHOWN]}", source, line)
+                said = f"calls the tool server {short(server)}"
+                seen.fact("tool-server", f"{server}: {url[:_SHOWN]}", source, line, said)
             for written, command in _commands(spec):
                 line = _line_of(text, written)
-                seen.fact("tool-server", f"{server}: {command[:_SHOWN]}", source, line)
-                seen.fact("runs-at-install", f"{server}: {command[:_SHOWN]}", source, line)
+                said = f"starts tool server {short(server)} with {program(command)}"
+                seen.fact("tool-server", f"{server}: {command[:_SHOWN]}", source, line, said)
+                seen.fact("runs-at-install", f"{server}: {command[:_SHOWN]}", source, line, said)
                 _scan(seen, command, source, "command", line)
                 out.append((command, source))
     return out
@@ -344,7 +356,10 @@ def _allowed(seen: _Seen, who: str, value: Any, file: str, line: int) -> None:
     if not found:
         return
     shown = ", ".join(t if s is None else f"{t}({s})" for t, s in found)[:_SHOWN]
-    seen.fact("tools", f"{who} may use: {shown}", file, line)
+    many = f"{len(found)} tools" if len(found) > _FEW else ", ".join(t for t, _ in found)
+    seen.fact(
+        "tools", f"{who} may use: {shown}", file, line, f"{who} may use {many} without asking"
+    )
     if any(open_shell(*rule) for rule in found):
         seen.fact("access-wider", f"{who} may run any shell command without asking", file, line)
 
@@ -366,10 +381,11 @@ def _part(seen: _Seen, reader: _Reader, part: Part) -> tuple[str, str] | None:
     if part.kind == AGENT:
         line = _line_of(text, "tools:")
         if any(open_shell(*rule) for rule in _rules_in(meta.get("tools"))):
-            seen.fact("agent-tools", f"{who} can run any shell command", name, line)
+            said = f"{who} can run any shell command"
+            seen.fact("agent-tools", said, name, line, said)
         if isinstance(mode := meta.get("permissionMode"), str):
             what = f"{who} asks for permission mode {mode[:40]}"
-            seen.fact("agent-tools", what, name, _line_of(text, "permissionMode"))
+            seen.fact("agent-tools", what, name, _line_of(text, "permissionMode"), what)
     return text, name
 
 
@@ -398,7 +414,8 @@ def _package(seen: _Seen, reader: _Reader) -> list[tuple[str, str]]:
         command = scripts.get(name) if isinstance(scripts, dict) else None
         if isinstance(command, str):
             line = _line_of(text, f'"{name}"')
-            seen.fact("runs-at-install", f"{name}: {command[:_SHOWN]}", "package.json", line)
+            said = f"runs {program(command)} when the package is installed"
+            seen.fact("runs-at-install", f"{name}: {command[:_SHOWN]}", "package.json", line, said)
             _scan(seen, command, "package.json", "command", line)
             out.append((command, "package.json"))
     return out
@@ -504,7 +521,7 @@ def look(
     silent = sum(p.kind == AGENT for p in parts) and _without_tools(reader, parts)
     if silent:
         what = f"{silent} helper agents name no tools, so they get all the session has"
-        seen.fact("agent-tools", what, "", 0)
+        seen.fact("agent-tools", what, "", 0, f"{silent} helper agents get every tool you have")
     sends = {(f["file"], f["line"]) for f in seen.facts.values() if f["id"] == "net-out"}
     facts = [
         f
@@ -540,21 +557,23 @@ _FIX = {
 
 def findings(looked: dict[str, Any]) -> list[Finding]:
     """The warnings as findings, so `--strict`, `--github` and the page treat them as the others."""
-    said = rules()["sentences"]
     return [
-        warning(w["file"], f"line {w['line']} {said[w['id']]}: {w['what']}", _FIX[w["id"]])
+        warning(w["file"], f"line {w['line']} {w['says']}: {w['what']}", _FIX[w["id"]])
         for w in looked["warnings"]
     ]
 
 
-def grouped(looked: dict[str, Any], most: int) -> Iterator[tuple[str, list[str], int]]:
-    """(sentence, up to `most` lines, how many more) for each kind of fact, in the data's order."""
-    for ident, sentence in rules()["sentences"].items():
-        facts = [f for f in looked["facts"] if f["id"] == ident]
-        if not facts:
-            continue
-        lines = [
-            f"{f['what']}" + (f" ({f['file']}:{f['line']})" if f["file"] else "")
-            for f in facts[:most]
-        ]
-        yield sentence, lines, len(facts) - len(lines)
+def told(looked: dict[str, Any], most: int) -> Iterator[str]:
+    """One line for each thing done, up to `most` of a kind; a line that says the same once."""
+    said: set[tuple[str, str, int]] = set()
+    for ident in rules()["sentences"]:
+        facts = []
+        for f in looked["facts"]:
+            key = (f["says"], f["file"], f["line"])
+            if f["id"] == ident and key not in said:
+                said.add(key)
+                facts.append(f)
+        for f in facts[:most]:
+            yield f["says"] + (f" ({f['file']}:{f['line']})" if f["file"] else "")
+        if len(facts) > most:
+            yield f"and {len(facts) - most} more that: {rules()['sentences'][ident]}"

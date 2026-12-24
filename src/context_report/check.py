@@ -273,11 +273,7 @@ _MOST_SHOWN = 4
 
 def _can_do(looked: dict[str, Any]) -> list[str]:
     lines = ["", "  What it can do on your computer (read from its files; nothing was run)"]
-    for sentence, shown, more in safety.grouped(looked, _MOST_SHOWN):
-        lines.append(f"    {sentence}")
-        lines.extend(f"      {printable(line)}" for line in shown)
-        if more:
-            lines.append(f"      and {more} more (--json has them)")
+    lines.extend(f"    {printable(line)}" for line in safety.told(looked, _MOST_SHOWN))
     if not looked["facts"]:
         lines.append("    nothing of the kinds looked for was seen")
     lines.extend(f"    not looked at: {n}" for n in looked["notLookedAt"])

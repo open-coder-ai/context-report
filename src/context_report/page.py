@@ -108,11 +108,8 @@ def _context(tokens: dict[str, Any], target: str) -> str:
 def _can_do(looked: dict[str, Any]) -> str:
     out = ["<h4>What it can do on your computer</h4>"]
     out.append("<p>Read from its files; nothing was run.</p>")
-    for sentence, shown, more in safety.grouped(looked, 40):
-        items = "".join(f"<li>{_text(line)}</li>" for line in shown)
-        items += f"<li>and {more} more</li>" if more else ""
-        heading = html.escape(sentence[:1].upper() + sentence[1:])
-        out.append(f"<p><b>{heading}</b></p><ul>{items}</ul>")
+    items = "".join(f"<li>{_text(line)}</li>" for line in safety.told(looked, 40))
+    out.append(f"<ul>{items}</ul>" if items else "")
     if not looked["facts"]:
         out.append("<p>Nothing of the kinds looked for was seen.</p>")
     unseen = "".join(f"<li>{_text(n)}</li>" for n in looked["notLookedAt"])

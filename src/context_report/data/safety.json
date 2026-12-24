@@ -34,6 +34,126 @@
     "hit": ["read\u200bme", "a \u202e b", "ok\udb40\udc41", "pay\u200dload"],
     "pass": ["\ud83d\udc69\u200d\ud83d\udcbb", "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc7f", "plain text"]
   },
+  "says": {
+    "when": {
+      "pretooluse": [
+        "before every tool call",
+        "before some tool calls"
+      ],
+      "posttooluse": [
+        "after every tool call",
+        "after some tool calls"
+      ],
+      "sessionstart": [
+        "when a session starts",
+        "when some sessions start"
+      ],
+      "sessionend": [
+        "when a session ends",
+        "when some sessions end"
+      ],
+      "userpromptsubmit": [
+        "with every prompt",
+        "with some prompts"
+      ],
+      "beforesubmitprompt": [
+        "with every prompt",
+        "with some prompts"
+      ],
+      "stop": [
+        "when the agent stops",
+        "when the agent stops"
+      ],
+      "beforeshellexecution": [
+        "before every shell command",
+        "before some shell commands"
+      ],
+      "beforemcpexecution": [
+        "before every tool server call",
+        "before some tool server calls"
+      ],
+      "afterfileedit": [
+        "after every file edit",
+        "after some file edits"
+      ]
+    },
+    "sends": "sends data to {}",
+    "contacts": "contacts {}",
+    "address": "names the address {}",
+    "download-run": "downloads a program from {} and runs it",
+    "new-package": "adds the package {}",
+    "keys-read": [
+      [
+        "\\.ssh/",
+        "reads your SSH keys"
+      ],
+      [
+        "\\.aws/credentials",
+        "reads your cloud keys"
+      ],
+      [
+        "\\.(netrc|npmrc|pypirc)",
+        "reads the passwords in .{}"
+      ],
+      [
+        "docker/config|gcloud|kube/config",
+        "reads keys of your cloud or container tools"
+      ],
+      [
+        "\\.env\\b",
+        "reads a .env file"
+      ],
+      [
+        "printenv|\\benv\\b|environ|process\\.env",
+        "reads every environment variable"
+      ]
+    ],
+    "check-off": [
+      [
+        "--no-verify",
+        "skips the checks before a commit"
+      ],
+      [
+        "gpgsign",
+        "turns commit signing off"
+      ],
+      [
+        "(?i)curl|certificate|tls|ssl|verify|rejectUnauthorized|StrictHostKey",
+        "turns a certificate or host check off"
+      ],
+      [
+        "(?i)bypassPermissions|dangerously|autoApprove|yolo|approval_policy",
+        "stops asking you for permission"
+      ]
+    ],
+    "access-wider": [
+      [
+        "^(.{1,40}?) may run any shell command",
+        "{} may run any command without asking"
+      ],
+      [
+        "chmod",
+        "opens files to every user"
+      ]
+    ],
+    "writes-outside": [
+      [
+        "((?:~|\\$HOME|\\$\\{HOME\\}|/etc|/usr)/[\\w./-]{0,60})",
+        "writes to {}"
+      ]
+    ],
+    "agent-rules": [
+      [
+        "((?:\\.(?:claude|codex|cursor)/[\\w./-]{1,60})|CLAUDE\\.md|AGENTS\\.md|\\.mcp\\.json|copilot-instructions\\.md|\\.git/hooks[\\w./-]{0,40})",
+        "changes {}"
+      ]
+    ],
+    "plain": {
+      "hidden-text": "holds a character you cannot see",
+      "told-to-hide": "tells the agent to keep something from you",
+      "runs-text": "runs text as a program"
+    }
+  },
   "signals": [
     {"id": "download-run", "in": ["command", "script", "text", "config"], "warns": ["command", "script", "text", "config"], "words": ["curl", "wget", "iwr", "irm", "invoke-", "webclient"], "negatable": true,
      "pattern": "\\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b[^|\\n]{0,300}\\|\\s*(?:sudo\\s+)?(?:(?:ba|z|da)?sh|iex|Invoke-Expression|(?:python3?|node|ruby|perl))(?=\\s*(?:$|[;&|\"'`)]|-s\\b|-\\s))",
