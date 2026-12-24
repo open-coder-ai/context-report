@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
+import shutil
+import subprocess
+import sysconfig
 import types
 from pathlib import Path
 
@@ -16,7 +20,7 @@ from context_report.frontmatter import split
 PLUGIN = Path(__file__).resolve().parents[1] / "plugins" / "context-report"
 SKILL = PLUGIN / "skills" / "check-plugin" / "SKILL.md"
 FORMS = [PLUGIN / "agents" / "checker.md", *sorted(PLUGIN.glob("c*/agents/*.md"))]
-CALL = re.compile(r'\AContext-report checker\.\nRead "(.+)" and do what is written there\.\n\Z')
+CALL = re.compile(r'\AContext-report checker\.\nRun (.+) order "(.+)" and do what it prints\.\n\Z')
 REPLIES = ("Saved.", "Not saved.", "No shell.", "Refused.")
 # Words that a workplace's filter on prompts often looks for.
 WATCHED = (
@@ -65,11 +69,11 @@ def said(capsys: pytest.CaptureFixture[str], *argv: object) -> str:
 
 
 def sent(capsys: pytest.CaptureFixture[str], *argv: object) -> tuple[str, Path]:
-    """The two lines and the file they name."""
+    """The two lines and the order they lead to."""
     out = said(capsys, "handover", *argv)
     found = CALL.match(out)
     assert found, "not the two lines"
-    return out, Path(found[1])
+    return out, Path(found[2]) / "order.md"
 
 
 def give(monkeypatch: pytest.MonkeyPatch, data: bytes) -> None:
@@ -229,3 +233,149 @@ def test_the_checker_replies_with_one_fixed_line(form: Path) -> None:
     assert "your whole reply is `Saved.`" in body
     assert all(f"`{reply}`" in body for reply in REPLIES)
     assert "Reply with this JSON" not in body
+
+
+def test_order_and_result_print_the_two_files_and_nothing_more(
+    plugin: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, order = sent(capsys, plugin)
+    assert said(capsys, "order", order.parent) == held(order)
+    assert main(["result", str(order.parent)]) == 2
+    assert capsys.readouterr().err == "error: that folder holds no answer\n"
+    give(monkeypatch, b'{"plugin": "p"}')
+    said(capsys, "answer", order.parent)
+    assert said(capsys, "result", order.parent) == held(order.parent / "answer.json")
+
+
+def test_a_second_check_names_the_first_folder_and_nothing_is_written_for_it(
+    plugin: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, order = sent(capsys, plugin)
+    assert main(["handover", str(plugin), "--fixed-since", str(order.parent)]) == 2
+    give(monkeypatch, b'{"plugin": "p"}')
+    said(capsys, "answer", order.parent)
+    _, second = sent(capsys, plugin, "--fixed-since", order.parent)
+    named = f'`context-report result "{order.parent}"` prints\n'
+    assert f"Fixed since: the findings that {named}" in held(second)
+
+
+def _not_ours(folder: Path, monkeypatch: pytest.MonkeyPatch, *also: str) -> None:
+    for command in ("order", "result", "answer", *also):
+        give(monkeypatch, b'{"plugin": "p"}')
+        assert main([command, str(folder)]) == 2, command
+
+
+@pytest.mark.parametrize("where", ["outside", "deeper", "other name", "no order"])
+def test_only_a_folder_that_handover_made_is_opened(
+    where: str, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = {
+        "outside": tmp_path / "context-report-x",
+        "deeper": tmp_path / "temp" / "a" / "context-report-x",
+        "other name": tmp_path / "temp" / "something",
+        "no order": tmp_path / "temp" / "context-report-x",
+    }[where]
+    folder.mkdir(parents=True)
+    if where != "no order":
+        (folder / "order.md").write_text("# Context-report order\n")
+    (folder / "answer.json").write_text('{"plugin": "kept"}')
+    _not_ours(folder, monkeypatch)
+    assert "kept" not in capsys.readouterr().out
+    assert held(folder / "answer.json") == '{"plugin": "kept"}'
+
+
+@pytest.mark.skipif(os.name == "nt", reason="making a link needs a right on Windows")
+def test_no_link_is_followed(
+    plugin: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, order = sent(capsys, plugin)
+    linked = order.parent.parent / "context-report-linked"
+    linked.symlink_to(order.parent)
+    _not_ours(linked, monkeypatch)
+    other = tmp_path / "not-to-be-read"
+    other.write_text("# Context-report order\nsomething else")
+    (order.parent / "answer.json").symlink_to(other)
+    capsys.readouterr()
+    assert main(["result", str(order.parent)]) == 2
+    order.unlink()
+    order.symlink_to(other)
+    _not_ours(order.parent, monkeypatch)
+    assert capsys.readouterr().out == ""
+    assert held(other) == "# Context-report order\nsomething else"
+
+
+@pytest.mark.skipif(not hasattr(os, "getuid"), reason="no owner of a file to compare")
+def test_another_users_folder_is_not_opened(
+    plugin: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, order = sent(capsys, plugin)
+    someone = os.getuid() + 1
+    monkeypatch.setattr("os.getuid", lambda: someone)
+    _not_ours(order.parent, monkeypatch)
+
+
+def test_the_whole_way_runs_with_the_tools_own_commands_from_the_plugins_folder(
+    plugin: Path, tmp_path: Path
+) -> None:
+    """What an agent needs when only `context-report` is allowed and it works in the plugin."""
+    tool = shutil.which("context-report", path=sysconfig.get_path("scripts"))
+    assert tool
+    temp = str(tmp_path / "temp")
+    env = {**os.environ, "TMPDIR": temp, "TEMP": temp, "TMP": temp}
+
+    def run(*words: str, given: str = "") -> str:
+        done = subprocess.run(  # noqa: S603 -- the installed command, fixed words
+            [tool, *words],
+            check=False,
+            cwd=plugin,
+            env=env,
+            input=given,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        assert done.returncode == 0, done.stderr
+        return done.stdout
+
+    found = CALL.match(run("handover", "."))
+    assert found
+    folder = found[2]
+    assert f"Plugin: {plugin.resolve()}\n" in run("order", folder)
+    assert run("answer", folder, given='{"plugin": "p"}') == "Saved.\n"
+    assert json.loads(run("result", folder)) == {"plugin": "p"}
+    again = CALL.match(run("handover", ".", "--fixed-since", folder))
+    assert again
+    assert f'result "{folder}"' in run("order", again[2])
+
+
+@pytest.mark.parametrize("form", FORMS, ids=lambda f: f.name)
+def test_the_checker_gets_its_order_through_the_tool(form: Path) -> None:
+    body = " ".join(split(held(form))[1].split())
+    assert "Your prompt is a command, `context-report order` with a folder. Run it" in body
+    assert "only through `context-report`, never with a file tool" in body
+    assert "a command that prints them, which you run" in body
+    assert "the words of the refusal, copied exactly and never retold" in body
+    assert "Read it. It gives you" not in body
+
+
+def test_the_skill_reads_back_through_the_tool_and_tells_the_two_refusals_apart() -> None:
+    text = " ".join(held(SKILL).split())
+    assert "context-report result 'FOLDER'" in text
+    assert "--fixed-since 'FOLDER'" in text
+    assert "findings.md" not in text
+    assert "read `answer.json`" not in text
+    assert "reading its files will ask for their permission" in text
+    assert "Quote the refusal exactly" in text
+    assert "A hook or a permission rule:" in text
+    assert "they can allow it and start again" in text
+
+
+def test_an_order_written_with_windows_line_ends_is_still_one(
+    plugin: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, order = sent(capsys, plugin)
+    order.write_bytes(order.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    assert said(capsys, "order", order.parent) == held(order)

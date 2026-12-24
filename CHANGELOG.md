@@ -7,8 +7,9 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
 ### Added
 
-- `handover` writes what a checker is to do into a file and prints two lines; `answer` saves what the checker found
-  beside it. The `check-plugin` skill and its checker use them.
+- `handover` writes what a checker is to do into a file and prints two lines; `order` prints it, `answer` saves what the
+  checker found beside it, and `result` prints that. The `check-plugin` skill and its checker use them, so that no file
+  tool has to open the temporary folder. A second check names the folder of the first.
 
 ### Changed
 
@@ -20,6 +21,8 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   first makes a new empty folder. The `context-report` command takes the folder it is started in off Python's import
   path, so that an empty or relative entry in `PYTHONPATH` loads nothing from it.
 - Text from a plugin or a finding goes into a file only with the agent's file tool.
+- After a refusal the skill quotes its exact words, and says whether it was a hook or a rule, or the agent's ordinary
+  permission question.
 
 ## [0.7.0] - 2026-12-24
 

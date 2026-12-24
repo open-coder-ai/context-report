@@ -50,7 +50,9 @@ def test_a_skill_tells_an_agent_only_what_the_tool_offers(
     assert fields["name"] == skill.parent.name
     assert len(fields["description"]) <= 500
     assert len(text.splitlines()) <= 150
-    used = re.findall(r"context-report (check|produce|verify|handover|answer)\b([^`\n]*)", body)
+    used = re.findall(
+        r"context-report (check|produce|verify|handover|order|answer|result)\b([^`\n]*)", body
+    )
     assert used
     for command, rest in used:
         assert main([command, "--help"]) == 0

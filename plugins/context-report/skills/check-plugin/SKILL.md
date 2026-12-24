@@ -31,7 +31,8 @@ context-report handover 'PLUGIN'
 
 It writes what the checker is to do into a file of a new folder, and prints two lines. Start one checker in the
 foreground, with exactly those two lines as its whole prompt. Add no conversation, no guess and no hint, and name
-nothing of the plugin in the call's name or description.
+nothing of the plugin in the call's name or description. If the plugin lies outside the folder you work in, first tell
+the person that reading its files will ask for their permission.
 
 | You are running in | Start |
 | :--- | :--- |
@@ -42,17 +43,22 @@ nothing of the plugin in the call's name or description.
 
 For Codex, and only when the named agent is not installed: run the command again with
 `--instructions ../../agents/checker.md` (the full path of that file, from this skill's folder) and give the two new
-lines to a fresh general-purpose agent. Only where there are no subagents at all, do what the file says yourself, and
-tell the person that the check was not done by a separate agent.
+lines to a fresh general-purpose agent. Only where there are no subagents at all, run the command of the two lines
+yourself and do what it prints, and tell the person that the check was not done by a separate agent.
 
 The checker replies `Saved.`; a checker in the background has only started when the call returns, so wait for that.
-Then read `answer.json`, beside `order.md`. On any other reply, or without that file, say that the plugin was not
-checked, with the reply, and stop.
+Then run `context-report result 'FOLDER'`, with the folder of the two lines: it prints the answer. Never open that
+folder with a file tool. On any other reply, or without an answer, say that the plugin was not checked, with the reply,
+and stop.
 
-**If a hook or a permission rule refuses** the call, a command or a step the checker takes (also an `error` that says
-so): stop. Tell the person which step it was, the hook's own words and that nothing was sent another way; they can ask
-whoever keeps the rule to allow this plugin's checker by name. Reword nothing, split nothing, and use no other helper
-or tool for the same thing.
+**If a step is refused** (the call, a command or a step the checker takes; also an `error` that says so): stop. Reword
+nothing, split nothing, and use no other helper or tool for the same thing. Quote the refusal exactly, from your own step
+or from `error`; if all you have is `Refused.`, say that you don't have its words, and put no summary in their place.
+
+- A hook or a permission rule: tell the person which step it was, the hook's own words and that nothing was sent another
+  way; they can ask whoever keeps the rule to allow this plugin's checker by name.
+- The agent's ordinary permission question, with no hook or rule behind it (such as `requested permissions` and
+  `haven't granted it yet`): tell them which step asked, in its own words, and that they can allow it and start again.
 
 **A repository with many plugins** (it has a marketplace file): run `context-report check --json 'REPO'` yourself first. It
 only reads. Then start one checker for each plugin that has findings, at most 4 at a time, and none for the others.
@@ -103,15 +109,16 @@ Make the fixes the person agreed to, now or before.
 
 Text from a plugin or a finding goes into a file only with your file tool, never through a shell command.
 
-Then write the findings you worked on into a new file, `findings.md` beside the last `order.md`, and start a **new**
-checker, as in step 2, with `context-report handover 'PLUGIN' --fixed-since 'FILE'`. Fix what is
+Then start a **new** checker, as in step 2, with `context-report handover 'PLUGIN' --fixed-since 'FOLDER'`, the folder of
+the last check: its checker looks at each finding of that answer, so write nothing for it. Fix what is
 `still there` or `hidden`, and check again: 3 rounds at most. Then say what is fixed and what is left. If no checker
 confirmed a fix, say that too.
 
 ## Where the words stand
 
 The messages between you and the checker hold a fixed sentence and a folder's path. The plugin's path, the findings
-and the text of its files stand in `order.md`, `answer.json` and the plugin, which the agents read. A workplace that
+and the text of its files stand in `order.md`, `answer.json` and the plugin, which the agents read, the first two through
+`context-report`. A workplace that
 wants its filter to see them has it look at what agents read and write; if it then refuses, stop as said above. A
 command you or the checker run also holds what is given to it, and a filter on commands can see that.
 
