@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -120,6 +121,52 @@ def _read_listing(root: Path, listing: str, target: str, out: Marketplace, *, ba
             name = entry.get("name") if isinstance(entry, dict) else None
             label = f"plugin {name!r}" if isinstance(name, str) else f"plugin entry {i + 1}"
             out.problems.append(problem(listing, f"{label} {fault}", "correct its `source`"))
+
+
+#: How far above a plugin's folder its marketplace is looked for.
+_ABOVE = 4
+
+
+def entry_of(plugin: Path, target: str) -> tuple[dict[str, Any], str] | None:
+    """The marketplace entry that lists this folder for this agent, and the listing's name.
+
+    Looked for in the folder itself and those above it, up to the repository's own.
+    """
+    info = discover.layout(target)
+    if info is None:
+        return None
+    own = plugin.resolve()
+    for root in [own, *own.parents][: _ABOVE + 1]:
+        listing = next((n for n in info["marketplaces"] if os.path.isfile(root / n)), None)
+        if listing:
+            stamp = os.stat(root / listing)
+            key = (root, listing, stamp.st_mtime_ns, stamp.st_size)
+            if entry := _listed(key, bare=info["bare_sources"]).get(own):
+                return entry, listing
+        if os.path.exists(root / ".git"):
+            break
+    return None
+
+
+@lru_cache(maxsize=4)
+def _listed(key: tuple[Path, str, int, int], *, bare: bool) -> dict[Path, dict[str, Any]]:
+    """The folders a marketplace file lists, read once however many of them are checked.
+
+    `key` is its folder, its name, and when and how long it was written.
+    """
+    root, listing = key[:2]
+    doc, bad = discover.load_json(root, listing)
+    entries, unusable = ([], bad) if bad else _entries(doc, listing)
+    if unusable:
+        return {}
+    metadata = doc.get("metadata")
+    base = metadata.get("pluginRoot") if isinstance(metadata, dict) else None
+    base = base if isinstance(base, str) else None
+    found: dict[Path, dict[str, Any]] = {}
+    for entry in entries:
+        if path := _local_plugin(root, entry, base, bare=bare)[0]:
+            found.setdefault(path, entry)
+    return found
 
 
 def _local_plugin(
