@@ -31,8 +31,11 @@ statements against the one subject digest, never a single statement with four ta
 
 **The digest of a folder** is the SHA-256 of one line per file: the file's path from the top of the
 folder with `/` between names, a NUL byte, the SHA-256 of its content in lower-case hex, and a line
-feed. The lines are sorted by the bytes of the path. The top folder's own `.git` is left out, and a
-folder with a link that leads outside it has no digest. A file's permissions are **not** covered, since
+feed. A link that stays inside the folder also gives a line of its own: its path, a NUL byte, `-> `,
+the target it holds (with `/` between names) and a line feed; a linked folder is not walked, and a
+linked file has its content line too. The lines are sorted by the bytes of the path, then of the line.
+The top folder's own `.git` is left out, and a folder with a link that leads outside it has no digest.
+Digests made before 0.7.0 have no link lines, so for a folder with links they no longer match. A file's permissions are **not** covered, since
 archives and Windows do not keep them; a script that lost its execute permission shows in the
 `conformance` and `reachability` rows instead.
 

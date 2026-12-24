@@ -28,6 +28,7 @@ not a sandbox. `context-report COMMAND --help` lists every option.
 | `passed` | Whether the exit code is 0. |
 | `rules` | The version of the rules it checked against; it starts with their date. |
 | `marketplace` | Findings about the marketplace file itself. |
+| `link` | Only when the path is a link or goes through one: `path` as given and `to`, what was read. |
 | `checked` | One entry for each artifact and agent. |
 
 An entry in `checked`:
@@ -39,7 +40,21 @@ An entry in `checked`:
 | `findings` | A list of `{severity, path, message, fix, detail, over_limit}`. `severity` is `problem` or `warning`; `path` is relative to `folder`; `detail` is a parser's own words, or empty; `over_limit` is true for a problem that is only more than a limit you set. |
 | `hooks` | For each hook, named `EVENT:NUMBER` from 0, its `status` and a `detail`. |
 | `tokens` | About how many tokens it adds to the context, and when; the next table explains it. `null` when it holds no text for the model. |
-| `safety` | What the files can do on the computer, listed, never a finding: `facts`, each `{id, says, what, file, line}` (`says` in plain words, `what` the line as found), `more` (facts left out after 500) and `notLookedAt`. |
+| `safety` | What the files can do on the computer, listed, never a finding: `facts`, each `{id, says, what, file, line}` (`says` in plain words, `what` the line as found), `more` (facts left out after 500), `moreByKind` (the same, for each kind) and `notLookedAt`. |
+
+**What `safety` reads.** The plugin's hooks, tool and language servers, background monitors, the commands of `bin/`,
+workflows and extensions, the install scripts of `package.json`, settings files, the fields a marketplace entry adds,
+and its skills, commands, agents and rules; the programs these name, and what those load from the plugin, its bundled
+packages included.
+
+**What it does not read** is named in a `not-read` fact or in `notLookedAt`: compiled code, a file over 1 MB or past
+8 MB in all, files after the first 5,000, a packed tool server (`.mcpb`, `.dxt`), what a link leading out of the plugin
+points at, a file named only while a program runs, and files that are not text. What a program fetches or is sent
+while it runs, and what a tool server does, can't be told from files. A bundled package is read only where a program
+of the plugin loads it.
+
+**The files `check` and `produce` write.** `--html` and `--out` are not written through a link, or over a file that
+context-report did not write; the message says which. A link that stays inside the current folder is followed.
 
 The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three largest are named:
 

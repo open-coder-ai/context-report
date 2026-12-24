@@ -17,7 +17,23 @@
     "agent-rules": "changes what an agent is told or may do",
     "runs-text": "runs text as a program",
     "tools": "lets the agent use tools without asking",
-    "agent-tools": "gives a helper agent tools"
+    "agent-tools": "gives a helper agent tools",
+    "on-path": "puts a command on your agent's shell path",
+    "not-read": "has a part that can run and was not read"
+  },
+  "texts": [".md", ".mdc", ".markdown", ".json", ".toml", ".yaml", ".yml", ".txt"],
+  "packed": [".mcpb", ".dxt"],
+  "loads": {
+    "_comment": "What each client starts or loads from a plugin beyond its Markdown parts, from the vendor's pages in `source`, read on the day in `read`. `servers` and `lsp` are the default files of tool servers and language servers, `monitors` of background commands; `folders` are folders whose files can run; `bin` is put on the agent's shell path; `shell_in_text` is true where `!` in a skill or command runs a shell command. `entry` are the fields of a marketplace entry that apply beside a plugin manifest; without one, all do.",
+    "claude_code": {"read": "2026-12-24", "source": "https://code.claude.com/docs/en/plugins/components, https://code.claude.com/docs/en/plugins-reference, https://code.claude.com/docs/en/plugins/marketplace-reference, https://code.claude.com/docs/en/plugins/mods/reference, https://code.claude.com/docs/en/skills", "servers": [".mcp.json"], "lsp": [".lsp.json"], "monitors": ["monitors/monitors.json"], "folders": ["bin", "workflows"], "bin": true, "shell_in_text": true, "entry": ["commands", "agents", "skills", "hooks", "outputStyles", "themes", "monitors", "workflows"]},
+    "codex_cli": {"read": "2026-12-24", "source": "https://developers.openai.com/plugins/build/plugins", "servers": [".mcp.json", "mcp.json"], "lsp": [], "monitors": [], "folders": [], "bin": false, "shell_in_text": false, "entry": []},
+    "cursor": {"read": "2026-12-22", "source": "https://cursor.com/docs/reference/plugins", "moved": "source moved: on 2026-12-24 this address led to another product's pages, so the last statement read from it is kept", "servers": ["mcp.json"], "lsp": [], "monitors": [], "folders": [], "bin": false, "shell_in_text": false, "entry": []},
+    "copilot": {"read": "2026-12-24", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference", "servers": [".mcp.json", "mcp.json", ".github/mcp.json"], "lsp": ["lsp.json", ".github/lsp.json", "com.github.copilot/lsp.json", "lsp-config/servers.json"], "monitors": [], "folders": ["extensions", "com.github.copilot/extensions"], "bin": false, "shell_in_text": false, "entry": ["commands", "agents", "skills", "hooks", "mcpServers", "lspServers"]}
+  },
+  "as_before": {
+    "_comment": "Signals whose new lines were read by hand and wrong more than one time in ten: they are matched and listed by the earlier rules, in the sources read before, so that no new line of theirs appears. `sends data to` was not wrong and is listed wherever it is found.",
+    "ids": ["new-package", "net-out", "writes-outside", "download-run", "keys-read", "runs-text", "check-off", "agent-rules"],
+    "also": "sends data to "
   },
   "start_events": ["SessionStart", "Setup", "sessionStart"],
   "shell_tools": ["Bash", "PowerShell", "Shell", "shell", "execute", "terminal", "run_in_terminal"],
@@ -28,11 +44,11 @@
   "programs": [".py", ".sh", ".bash", ".zsh", ".js", ".mjs", ".cjs", ".ts", ".ps1", ".psm1", ".bat", ".cmd", ".rb", ".pl", ".php"],
   "settings_files": ["settings.json", ".claude/settings.json", ".claude/settings.local.json", ".codex/config.toml", ".vscode/settings.json", ".cursor/settings.json"],
   "hidden": {
-    "always": [[8234, 8238], [8294, 8297], [6158, 6158], [8203, 8203], [8288, 8292], [65279, 65279]],
+    "always": [[8234, 8238], [8294, 8297], [6158, 6158], [8203, 8203], [8288, 8292], [65279, 65279], [4447, 4448], [65440, 65440]],
     "tags": [917504, 917631],
     "joiners": [8204, 8205],
     "hit": ["read\u200bme", "a \u202e b", "ok\udb40\udc41", "pay\u200dload"],
-    "pass": ["\ud83d\udc69\u200d\ud83d\udcbb", "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc7f", "plain text"]
+    "pass": ["\ud83d\udc69\u200d\ud83d\udcbb", "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "plain text"]
   },
   "says": {
     "when": {

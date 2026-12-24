@@ -1,6 +1,6 @@
 {
   "name": "context-report",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Finds what is broken in an agent plugin and fixes it, and can start its hooks to see if they really run.",
   "author": {
     "name": "open-coder-ai"

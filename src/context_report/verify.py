@@ -42,6 +42,16 @@ class Verification:
     rederivable: list[str]
     unmeasured: list[str]
     ok: bool
+    #: Why the digest does not match, where more is known than that.
+    note: str = ""
+
+
+#: Said when everything matches but the links, which digests of 0.6.0 and earlier left out.
+LINKS_ONLY = (
+    "the files are the ones this report is about, but its digest does not cover the links inside "
+    "the artifact: a link was added or changed since, or the report was made by context-report "
+    "0.6.0 or earlier, which left links out. Make the report again"
+)
 
 
 def verify_statement(stmt: dict[str, Any], *, subject_path: str | None = None) -> Verification:
@@ -54,6 +64,7 @@ def verify_statement(stmt: dict[str, Any], *, subject_path: str | None = None) -
     schema_errors = validate(stmt)
 
     subject_digest_matches: bool | None = None
+    note = ""
     if subject_path is not None:
         try:
             (only,) = stmt["subject"]  # a second one would go unchecked
@@ -61,6 +72,9 @@ def verify_statement(stmt: dict[str, Any], *, subject_path: str | None = None) -
         except (KeyError, TypeError, ValueError):
             expected = None
         subject_digest_matches = expected is not None and digest_path(subject_path) == expected
+        if subject_digest_matches is False and expected:
+            old = digest_path(subject_path, with_links=False)
+            note = LINKS_ONLY if old == expected else ""
 
     predicate = stmt.get("predicate") if isinstance(stmt, dict) else None
     attributes = predicate.get("attributes") if isinstance(predicate, dict) else None
@@ -87,6 +101,7 @@ def verify_statement(stmt: dict[str, Any], *, subject_path: str | None = None) -
         rederivable=rederivable,
         unmeasured=unmeasured,
         ok=ok,
+        note=note,
     )
 
 
