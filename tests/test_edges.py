@@ -119,13 +119,20 @@ def test_a_link_that_stays_in_the_current_folder_is_a_folder_like_any(
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such permissions")
-def test_a_written_file_has_the_permissions_a_plain_write_gives(tmp_path: Path) -> None:
-    (tmp_path / "plain").write_text("x")
-    write_text(tmp_path / "out", "x", ours=lambda _: True)
-    assert (tmp_path / "out").stat().st_mode == (tmp_path / "plain").stat().st_mode
-    (tmp_path / "out").chmod(0o600)
-    write_text(tmp_path / "out", "y", ours=lambda _: True)
-    assert (tmp_path / "out").stat().st_mode & 0o777 == 0o600
+def test_only_the_owner_may_write_a_new_file_and_an_old_one_keeps_its_mode(
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "out"
+    before = os.umask(0)
+    try:
+        write_text(out, "x", ours=lambda _: True)
+    finally:
+        os.umask(before)
+    assert out.stat().st_mode & 0o777 == 0o644
+    for mode in (0o600, 0o664):
+        out.chmod(mode)
+        write_text(out, "y", ours=lambda _: True)
+        assert out.stat().st_mode & 0o777 == mode
 
 
 def test_output_is_never_a_device_or_a_folder(tmp_path: Path) -> None:
