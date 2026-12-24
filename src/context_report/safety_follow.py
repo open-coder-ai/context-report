@@ -121,7 +121,7 @@ def _js_file(reader: Reader, base: str) -> str | None:
     if found := _module(reader, base, ends):
         return found
     manifest = os.path.normpath(os.path.join(base, "package.json"))
-    text = reader.text(manifest) or ""
+    text = reader.text(manifest, added=True) or ""
     main = re.search(r'"main"\s*:\s*"([^"\n]{1,200})"', text)
     if main and (found := _module(reader, os.path.join(base, main[1]), ends)):
         return found
@@ -172,33 +172,44 @@ def loaded_by(reader: Reader, text: str, source: str, *, packages: int) -> Itera
         reader.not_read(source, why.BUILT_NAME)
 
 
-def read_programs(
+def read_programs(  # noqa: PLR0913, PLR0917 -- what each kind of source gave
     seen: Seen,
     reader: Reader,
     named_in: list[tuple[str, str]],
+    named_new: list[tuple[str, str]],
     run_files: list[str],
     packages: int,
 ) -> None:
-    """Read whole every program that is run or named, and those they name, run or load."""
+    """Read whole every program that is run or named, and those they name, run or load.
+
+    First those the earlier sources name, then those only the newly read ones lead to.
+    """
     todo = [n for text, source in dict.fromkeys(named_in) for n in _named(reader, text, source)]
-    todo += run_files
+    later = [n for text, source in dict.fromkeys(named_new) for n in _named(reader, text, source)]
+    later += run_files
     done: set[str] = set()
-    while todo and len(done) < MAX_WALKED:
-        name = todo.pop()
-        if name in done:
-            continue
-        done.add(name)
-        reader.runs.add(name)
-        text = reader.text(name)
-        if text is None:
-            continue
-        scan(seen, text, name, "script")
-        reader.scanned.add(name)
-        if "node_modules" not in Path(name).parts:  # a package's text names files of its own
-            todo.extend(_named(reader, text, name))
-        if is_shell(name, text):  # elsewhere a listed name is no file that is run
-            todo.extend(run_by(reader, text, name, direct=False))
-        todo.extend(loaded_by(reader, text, name, packages=packages))
+    for added in (False, True):
+        todo = todo if not added else later
+        while todo and len(done) < MAX_WALKED:
+            name = todo.pop()
+            if name in done:
+                continue
+            done.add(name)
+            reader.runs.add(name)
+            text = reader.text(name, added=added)
+            if text is None:
+                continue
+            new = added or name in reader.nul
+            scan(seen, text, name, "script", added=new)
+            if not new:
+                reader.scanned.add(name)
+            if "node_modules" not in Path(name).parts:  # a package's text names files of its own
+                todo.extend(_named(reader, text, name))
+            found = list(loaded_by(reader, text, name, packages=packages))
+            if is_shell(name, text):  # elsewhere a listed name is no file that is run
+                found += run_by(reader, text, name, direct=False)
+            later.extend(found)
+    todo = later
     for name in todo:
         if name not in done:
             reader.not_read(name, why.TOO_MANY)

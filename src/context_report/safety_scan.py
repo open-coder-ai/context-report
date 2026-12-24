@@ -54,12 +54,11 @@ _LANGUAGES = {
 _TURNED = re.compile(r"(?i)\b(?:never|not|don't|don\u2019t)\b[^.;:,!?]{0,80}$")
 _CLOSED = re.compile(r"^\s*(?:/\*(?:[^*]|\*(?!/)){0,2000}\*/\s*){1,20}")
 
-_SEPARATOR = re.compile(r"\|\||&&|;|\||\s&\s")
-_AFTER_WORDS = re.compile(r"\s(?:#|//)(?:\s|[A-Za-z])")
-#: A header's value is no address the command goes to.
-_HEADER = re.compile(r"(?:\s-H|\s--header)[ =]?(?:\"[^\"]{0,300}\"|'[^']{0,300}')")
 _SHELL_SHEBANG = re.compile(r"#![^\n]{0,200}?\b(?:ba|z|da|k)?sh\b")
-_OUTSIDE = re.compile(r"\bhttps?://(?!localhost\b|127\.0\.0\.1|0\.0\.0\.0|\[::1\])")
+#: The earlier rules, kept for the signals under `as_before`: any of these begins a comment in any
+#: program, and any "not" shortly before a match counts.
+_ANY_COMMENT = re.compile(r"\s*(?:#(?!!)|//|/?\*|<!--|REM\b)")
+_ANY_NOT = re.compile(r"(?i)\b(?:never|not|don't|avoid|instead of|rather than)\b")
 
 _FLAG = re.compile(
     "\U0001f3f4\U000e0067\U000e0062"
@@ -156,45 +155,6 @@ def hidden_at(line: str, *, first: bool) -> int:
     return -1
 
 
-def _command(line: str, found: re.Match[str]) -> tuple[str, int]:
-    """The one command of the line that holds the match, and where the match begins in it."""
-    at = found.start() + len(found[0]) - len(found[0].lstrip(";&|( \t"))
-    start, end = 0, len(line)
-    for mark in _SEPARATOR.finditer(line):
-        if mark.end() <= at:
-            start = mark.end()
-        elif mark.start() >= found.end():
-            end = mark.start()
-            break
-    if note := _AFTER_WORDS.search(line, found.end(), end):
-        end = note.start()
-    return line[start:end], at - start
-
-
-def _holds(command: str, opened: int, at: int) -> bool:
-    """Whether the call opened at `opened` is still open where `at` is."""
-    depth, held = 1, opened <= at
-    for char in command[opened : max(opened, at)]:
-        depth += (char == "(") - (char == ")")
-        held = held and depth > 0
-    return held
-
-
-def _silenced(signal: dict[str, Any], line: str, found: re.Match[str]) -> bool:
-    """Whether the silencing word belongs to this very command, not only to the same line."""
-    command, at = _command(line, found)
-    for word in signal["skip"].finditer(command):
-        if word[0].endswith("("):  # a call that only asks: it has to hold what matched
-            silences = _holds(command, word.end(), at)
-        elif word[0].lstrip().startswith(("test", "[")):
-            silences = word.start() <= at
-        else:  # the address of this computer, and no other
-            silences = not _OUTSIDE.search(_HEADER.sub(" ", command))
-        if silences:
-            return True
-    return False
-
-
 def _warned_against(line: str, found: re.Match[str]) -> bool:
     """Whether the line says not to do what matched."""
     before = line[max(0, found.start() - 120) : found.start()]
@@ -202,22 +162,24 @@ def _warned_against(line: str, found: re.Match[str]) -> bool:
     return bool(turned or _NEGATED.search(before))
 
 
+def _as_before(signal: dict[str, Any]) -> bool:
+    return signal["id"] in rules()["as_before"]["ids"]
+
+
 def matches(signal: dict[str, Any], line: str, kind: str) -> bool:
     """Whether one signal matches one line of a source of this kind."""
-    if not signal["re"].search(line):
+    found = signal["re"].search(line)
+    if not found or (signal["skip"] and signal["skip"].search(line)):
         return False
-    if kind == "text":
-        if signal["argument"] and not signal["argument"].search(line):
-            return False  # a runner only named, as in a list of names, is no command
-        if signal["skip"] and signal["skip"].search(line):
-            return False
-        negatable = signal.get("negatable")
-        return any(
-            not (negatable and _warned_against(line, m)) for m in signal["re"].finditer(line)
-        )
-    if signal["skip"]:
-        return any(not _silenced(signal, line, m) for m in signal["re"].finditer(line))
-    return True
+    if kind != "text":
+        return True
+    if signal["argument"] and not signal["argument"].search(line):
+        return False  # a runner only named, as in a list of names, is no command
+    if not signal.get("negatable"):
+        return True
+    if _as_before(signal):
+        return not _ANY_NOT.search(line[max(0, found.start() - 80) : found.start()])
+    return not all(_warned_against(line, m) for m in signal["re"].finditer(line))
 
 
 def pieces(line: str) -> Iterator[str]:
@@ -231,12 +193,6 @@ def is_shell(file: str, text: str) -> bool:
     if suffix:
         return suffix in rules()["shell_programs"]
     return not text.startswith("#!") or bool(_SHELL_SHEBANG.match(text))
-
-
-def _does(signal: dict[str, Any], line: str) -> bool:
-    """Whether a line of code holds a call that could do what a command's words say."""
-    calls = signal.get("in_code", ())
-    return not calls or any(re.search(rules()[call], line) for call in calls)
 
 
 def comment_of(file: str, text: str) -> re.Pattern[str] | None:
@@ -316,10 +272,10 @@ def _wide(signal: dict[str, Any], line: str, file: str, kind: str, fence: str | 
     return signal["id"] != "download-run" or _runs(line, file, kind, fence)
 
 
-def _goes_on(line: str, file: str, kind: str, comment: re.Pattern[str] | None) -> str | None:
+def _goes_on(line: str, file: str, kind: str) -> str | None:
     """The line without what says the command goes on in the next one, or None if it ends here."""
     line = line.rstrip()
-    if comment and comment.match(line):  # a comment does not take the next line with it
+    if kind == "script" and _ANY_COMMENT.match(line):  # a comment takes no line with it
         return None
     if line.endswith("\\"):
         return line[:-1]
@@ -328,15 +284,13 @@ def _goes_on(line: str, file: str, kind: str, comment: re.Pattern[str] | None) -
     return line[:-1] if file.lower().endswith(".ps1") and line.endswith(" `") else None
 
 
-def _whole_lines(
-    text: str, file: str, kind: str, comment: re.Pattern[str] | None
-) -> Iterator[tuple[int, str]]:
+def _whole_lines(text: str, file: str, kind: str) -> Iterator[tuple[int, str]]:
     """(number of the first line, the command) with continued lines joined."""
     held: list[str] = []
     start = 0
     for number, line in enumerate(text.split("\n"), 1):
         start = start if held else number
-        rest = _goes_on(line, file, kind, comment)
+        rest = _goes_on(line, file, kind)
         if rest is not None and len(held) < _MAX_JOINED:
             held.append(rest)
             continue
@@ -354,8 +308,19 @@ def _hidden(seen: Seen, text: str, file: str, at: int) -> None:
             seen.note("hidden-text", what, file, at or number)
 
 
-def scan(seen: Seen, text: str, file: str, kind: str, at: int = 0) -> None:
-    """Every signal of this kind over every line. `at` is the line a command stands on."""
+def _listed(ident: str, shown: str, *, added: bool) -> bool:
+    """Whether a match is listed: a signal under `as_before` adds no line in a newly read source."""
+    before = rules()["as_before"]
+    if not added or ident not in before["ids"]:
+        return True
+    return found_fact(ident, shown, "", 0)["says"].startswith(before["also"])
+
+
+def scan(  # noqa: PLR0913 -- where the text is from, each said once
+    seen: Seen, text: str, file: str, kind: str, at: int = 0, *, added: bool = False
+) -> None:
+    """Every signal of this kind over every line. `at` is the line a command stands on; `added`
+    says that the source is one that was not read before."""
     data = rules()
     lower = text.lower()
     here = [s for s in data["signals"] if kind in s["in"] and any(w in lower for w in s["words"])]
@@ -363,27 +328,27 @@ def scan(seen: Seen, text: str, file: str, kind: str, at: int = 0) -> None:
     saved: list[str] = []
     fence: str | None = None  # the language of the Markdown code block this line is in
     comments = comment_of(file, text) if kind == "script" else None
-    code = kind == "script" and not is_shell(file, text)
     _hidden(seen, text, file, at)
-    for number, whole in _whole_lines(text, file, kind, comments):
+    for number, whole in _whole_lines(text, file, kind):
         line_no = at or number
         fence = fence_after(whole, fence) if kind == "text" else None
-        if comments and comments.pattern.find("/") >= 0:
-            whole = _CLOSED.sub("", whole)  # noqa: PLW2901 -- code may follow a closed comment
-        comment = comments and comments.match(whole)
+        before = kind == "script" and _ANY_COMMENT.match(whole)
+        comment = comments and comments.match(_CLOSED.sub("", whole))
         for line in pieces(whole):
             shown = line.strip()[:_SHOWN]
             for signal in here:
                 ident = signal["id"]
-                if comment and ident != "download-run":
+                old = _as_before(signal)
+                if (before if old else comment) and ident != "download-run":
                     continue
-                if matches(signal, line, kind) and (not code or _does(signal, line)):
+                if matches(signal, line, kind) and _listed(ident, shown, added=added):
                     wide = _wide(signal, line, file, kind, fence)
-                    seen.fact(ident, shown, file, line_no, whole=line)
+                    longer = "" if old else line
+                    seen.fact(ident, shown, file, line_no, whole=longer)
                     if wide and "needs" not in signal:
-                        seen.note(ident, shown, file, line_no, whole=line)
+                        seen.note(ident, shown, file, line_no, whole=longer)
                     found.setdefault(ident, (line_no, shown, wide))
-            if not comment:
+            if not before and not added:
                 _saved_then_run(seen, line, saved, (file, kind, line_no))
     keys = found.get("keys-read")
     if keys and keys[2] and "net-out" in found:

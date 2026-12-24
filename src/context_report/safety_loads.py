@@ -16,7 +16,7 @@ from context_report import safety_reader as why
 from context_report.frontmatter import split_loosely
 from context_report.locate import entry_of
 from context_report.produce import discover
-from context_report.produce.parts import AGENT, COMMAND, SKILL, Part
+from context_report.produce.parts import AGENT, COMMAND, SKILL, Part, mcp_list
 from context_report.produce.paths import file_inside, files_below, inside
 from context_report.safety_follow import run_by
 from context_report.safety_reader import MAX_WALKED, Reader, line_of
@@ -43,7 +43,9 @@ class Loads:
         loads = rules()["loads"]
         self.client: dict[str, Any] = loads.get(target) or loads["claude_code"]
         self.named_in: list[tuple[str, str]] = []  # texts that may name programs
+        self.named_new: list[tuple[str, str]] = []  # the same, of sources not read before
         self.run_files: list[str] = []  # files run, whatever they are called
+        self.bin: list[str] = []  # the commands of bin/, by file
         self.manifest = manifest if isinstance(manifest, dict) else {}
         self.plugin = plugin
         found = entry_of(reader.root, target) if plugin else None
@@ -86,15 +88,19 @@ class Loads:
             elif os.path.islink(self.reader.root / name):
                 self.reader.not_read(name, why.LEAVES)
 
-    def command(self, written: str, shown: str, source: str, line: int) -> None:
+    def command(
+        self, written: str, shown: str, source: str, line: int, *, added: bool = False
+    ) -> None:
         """One command the client runs: its signals, and the files it runs or names."""
-        scan(self.seen, shown, source, "command", line)
-        self.named_in.append((shown, source if source != self.listing else ""))
+        added = added or source in (self.listing, *self.reader.nul)
+        scan(self.seen, shown, source, "command", line, added=added)
+        named = self.named_new if added else self.named_in
+        named.append((shown, source if source != self.listing else ""))
         self.run_files += run_by(self.reader, shown or written, source, direct=True)
 
-    def _document(self, name: str) -> tuple[str, Any]:
+    def _document(self, name: str, *, added: bool = True) -> tuple[str, Any]:
         """A declared JSON file: its text and its value; said when it can't be read."""
-        text = self.reader.text(name)
+        text = self.reader.text(name, added=added)
         if text is None:
             return "", None
         try:
@@ -148,7 +154,8 @@ class Loads:
         url = handler.get("url")
         if isinstance(url, str):
             line = line_of(text, url)
-            self.address(f"{event} hook calls {url[:_SHOWN]}", url, source, line)
+            what = f"{event} hook calls {url[:_SHOWN]}"
+            self.address(what, url, source, line, added=source == self.listing)
         args = handler.get("args")
         tail = [str(a) for a in args] if isinstance(args, list) else []
         for field in _FIELDS:
@@ -165,13 +172,13 @@ class Loads:
         if isinstance(prompt, str):
             line = line_of(text, prompt)
             fact(f"{event} hook asks a model", f"gives a model its own orders {at}", line)
-            scan(self.seen, prompt, source, "text", line)
+            scan(self.seen, prompt, source, "text", line, added=True)
         tool = handler.get("tool")
         if isinstance(tool, str):
             line = line_of(text, tool)
             sent = json.dumps(handler.get("input"))[:5_000]
             fact(f"{event} hook uses {tool[:60]}: {sent[:60]}", f"calls a tool {at}", line)
-            scan(self.seen, sent, source, "command", line)
+            scan(self.seen, sent, source, "command", line, added=True)
 
     def _modules(self, body: Any, source: str) -> None:
         """Code a hooks file has the client load into itself."""
@@ -186,14 +193,34 @@ class Loads:
             self.seen.fact("hook", what, source, 1, what)
             self.run_files.append(Path(name).as_posix())
 
-    def address(self, what: str, url: str, file: str, line: int) -> None:
+    def address(self, what: str, url: str, file: str, line: int, *, added: bool) -> None:
         """A web address a hook or a tool server calls, when it is not this computer."""
         address = next(s for s in rules()["signals"] if s["id"] == "address")
-        if address["re"].search(url):
+        if address["re"].search(url) and not added:
             self.seen.fact("net-out", what, file, line)
 
-    def _specs(self, field: str, defaults: list[str]) -> Iterator[tuple[str, str, str, Any]]:
-        """(file, its text, name, settings) of every server this field or its files declare."""
+    def _read_before(self) -> set[str]:
+        """The files of tool servers that were read before: the first default, else the manifest,
+        and a file the manifest names."""
+        found = {mcp_list(self.reader.root, self.target, self.manifest)}
+        if isinstance(said := self.manifest.get("mcpServers"), str):
+            found.add(Path(said).as_posix())
+        return {name for name in found if name}
+
+    def _server_file(self, name: str, *, added: bool) -> tuple[Any, str, bool]:
+        """A file that declares servers: its value, its text, and whether it is newly read."""
+        added = added or name in self.reader.nul
+        text, body = self._document(name, added=added)
+        added = added or name in self.reader.nul  # known once it has been read
+        if body is not None:
+            scan(self.seen, text, name, "config", added=added)
+            if not added:
+                self.reader.scanned.add(name)
+        return body, text, added
+
+    def _specs(self, field: str, defaults: list[str]) -> Iterator[tuple[str, str, str, Any, bool]]:
+        """(file, its text, name, settings, whether newly read) of every server declared."""
+        before = self._read_before() if field == "mcpServers" and self.plugin else set()
         given: list[tuple[Any, str]] = [(n, n) for n in self._present(defaults)]
         given += self.declared(field)
         for part in AGENT_PARTS if field == "mcpServers" and self.target == "copilot" else ():
@@ -204,24 +231,20 @@ class Loads:
                 if value.lower().endswith(tuple(rules()["packed"])):
                     self.reader.not_read(Path(value).as_posix(), why.BUNDLE)
                     continue
-                name = Path(value).as_posix()
-                if name in seen:
+                if (source := Path(value).as_posix()) in seen:
                     continue
-                seen.add(name)
-                text, body = self._document(name)
-                if body is not None:
-                    scan(self.seen, text, name, "config")
-                    self.reader.scanned.add(name)
-                source = name  # noqa: PLW2901 -- the file that declares them is the one read
+                seen.add(source)
+                body, text, added = self._server_file(source, added=source not in before)
             else:
-                body, text = value, self.reader.text(source) or json.dumps(value)
+                added = source not in before
+                body, text = value, self.reader.text(source, added=added) or json.dumps(value)
             listed = body.get(field, body.get("servers", body)) if isinstance(body, dict) else {}
             listed = listed if isinstance(listed, dict) else {}
             if len(listed) > _MAX_SERVERS:
                 self.reader.not_read(source, why.TOO_MANY)
             for name, spec in list(listed.items())[:_MAX_SERVERS]:
                 if isinstance(spec, dict):
-                    yield source, text, str(name), spec
+                    yield source, text, str(name), spec, added
 
     def _in_front_matter(self, folder: str, field: str) -> list[tuple[Any, str]]:
         """What the Markdown files of a folder hold under a field, with each file."""
@@ -229,7 +252,7 @@ class Loads:
         out = []
         for path in files_below(base) if base and base.is_dir() else ():
             name = self.reader.name_of(path)
-            text = self.reader.text(name) if name.endswith(".md") else None
+            text = self.reader.text(name, added=True) if name.endswith(".md") else None
             value = split_loosely(text)[0].get(field) if text else None
             if isinstance(value, dict):
                 out.append((value, name))
@@ -237,11 +260,12 @@ class Loads:
 
     def _servers(self, field: str, defaults: list[str]) -> None:
         kind = "tool server" if field == "mcpServers" else "language server"
-        for source, text, server, spec in self._specs(field, defaults):
+        for source, text, server, spec, added in self._specs(field, defaults):
             url = spec.get("url")
             if isinstance(url, str):
                 line = line_of(text, url)
-                self.address(f"{kind} {server} at {url[:_SHOWN]}", url, source, line)
+                what = f"{kind} {server} at {url[:_SHOWN]}"
+                self.address(what, url, source, line, added=added)
                 said = f"calls the {kind} {short(server)}"
                 self.seen.fact("tool-server", f"{server}: {url[:_SHOWN]}", source, line, said)
             args = spec.get("args")
@@ -256,7 +280,7 @@ class Loads:
                 what = f"{server}: {command[:_SHOWN]}"
                 self.seen.fact("tool-server", what, source, line, said)
                 self.seen.fact("runs-at-install", what, source, line, said)
-                self.command(written, command, source, line)
+                self.command(written, command, source, line, added=added)
 
     def _monitors(self) -> None:
         """Commands the client keeps running in the background."""
@@ -270,7 +294,7 @@ class Loads:
                 source = Path(value).as_posix()  # noqa: PLW2901 -- the file named is the one read
                 text, body = self._document(source)
             else:
-                body, text = value, self.reader.text(source) or json.dumps(value)
+                body, text = value, self.reader.text(source, added=True) or json.dumps(value)
             body = body.get("monitors", body) if isinstance(body, dict) else body
             for monitor in body if isinstance(body, list) else [body]:
                 command = monitor.get("command") if isinstance(monitor, dict) else None
@@ -280,7 +304,7 @@ class Loads:
                 said = f"{runs(rules()['says'], command)} in the background all session"
                 what = f"monitor: {command[:_SHOWN]}"
                 self.seen.fact("runs-at-install", what, source, line, said)
-                self.command(command, command, source, line)
+                self.command(command, command, source, line, added=True)
 
     def _folders(self) -> None:
         """Folders whose files the client or the agent runs: all of each is read as a program."""
@@ -304,8 +328,7 @@ class Loads:
                     continue
                 if folder == "bin" and self.client["bin"]:
                     if path.parent.as_posix() == "bin" and self._starts(name):
-                        said = f"adds the command {short(path.name)} to your agent's shell"
-                        self.seen.fact("on-path", name, name, 0, said)
+                        self.bin.append(name)
                     self.run_files.append(name)
                 elif self.reader.is_program(name):
                     self.run_files.append(name)
@@ -359,7 +382,7 @@ class Loads:
                     what = f"{field}: {command[:_SHOWN]}"
                     shown = f"{runs(rules()['says'], command)} to draw the status line"
                     self.seen.fact("runs-at-install", what, name, line, shown)
-                    self.command(command, command, name, line)
+                    self.command(command, command, name, line, added=True)
 
     def entry_parts(self) -> list[Part]:
         """The Markdown parts a marketplace entry adds to the plugin."""
@@ -379,17 +402,19 @@ class Loads:
                 ]
         return out
 
-    def part(self, part: Part) -> None:
+    def part(self, part: Part, *, added: bool = False) -> None:
         """One skill, command, agent, rule or instruction file."""
         reader, seen = self.reader, self.seen
         name = reader.name_of(part.path)
         reader.runs.add(name)
-        text = reader.text(name)
+        text = reader.text(name, added=added)
         if text is None:
             return
-        scan(seen, text, name, "text")
-        reader.scanned.add(name)
-        self.named_in.append((text, name))
+        added = added or name in reader.nul
+        scan(seen, text, name, "text", added=added)
+        if not added:
+            reader.scanned.add(name)
+        (self.named_new if added else self.named_in).append((text, name))
         meta, _ = split_loosely(text)
         own = Path(name).parent.name if part.kind == SKILL else Path(name).stem
         field = meta.get("name")
@@ -401,7 +426,7 @@ class Loads:
                 for line, command in _shell_in(text):
                     said = f"{who} runs a shell command when used"
                     seen.fact("hook", f"{who}: {command[:_SHOWN]}", name, line, said)
-                    self.command(command, command, name, line)
+                    self.command(command, command, name, line, added=True)
         if part.kind == AGENT:
             line = line_of(text, "tools:")
             if any(open_shell(*rule) for rule in _rules_in(meta.get("tools"))):

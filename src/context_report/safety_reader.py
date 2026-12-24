@@ -40,6 +40,8 @@ class Reader:
         self.runs: set[str] = set()  # names the client or the agent can run or is told to read
         #: what can run and is not read, by reason: the names
         self.unread: dict[str, set[str]] = {}
+        self.main: set[str] = set()  # read from the sources that were read before
+        self.nul: set[str] = set()  # holding NUL bytes, which left a file out before
         self.programs: dict[str, bool] = {}  # asked once: resolving a name is slow on Windows
         self.walked: set[str] = set()  # names found by walking the folder, which follows no link
         self._at: dict[str, tuple[Path | None, int]] = {}
@@ -65,10 +67,12 @@ class Reader:
                 self._at[name] = (None, 0)
         return self._at[name]
 
-    def text(self, name: str) -> str | None:
+    def text(self, name: str, *, added: bool = False) -> str | None:
         """The text of a file. A NUL byte does not hide one: a shell runs what stands around it."""
         if name not in self._text:
             self._text[name] = self._read(name)
+        if self._text[name] is not None and not added and name not in self.nul:
+            self.main.add(name)
         return self._text[name]
 
     def _read(self, name: str) -> str | None:
@@ -83,6 +87,8 @@ class Reader:
         except OSError:
             self.skipped[name] = NOT_TEXT
             return None
+        if b"\0" in raw[:4096]:
+            self.nul.add(name)
         if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
             text = raw.decode("utf-16", errors="replace")
         elif b"\0" not in raw:

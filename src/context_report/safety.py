@@ -23,6 +23,7 @@ from context_report.safety_words import short
 
 __all__ = ["hidden_at", "look", "matches", "open_shell", "rules", "told"]
 
+_SAYS_IT_RUNS = ("hook", "runs-at-install", "tool-server", "not-read")
 _SHOWN_FILES = 3  #: the most files that are named in one line
 NOT_FETCHED = "what a program fetches or is sent while it runs, and what a tool server does"
 
@@ -33,7 +34,8 @@ def _every_other(seen: Seen, reader: Reader, names: list[str]) -> list[str]:
     Whoever writes a plugin chooses its words, so a file need not be named to be run. Programs come
     first and small ones before large, so that other files cannot use up what may be read.
     """
-    named = set(reader.read_names)
+    read = set(reader.read_names)
+    named = set(reader.main)
     programs = {n for n in names if reader.is_program(n)}
     order = sorted(
         (n for n in names if n not in reader.scanned),
@@ -44,10 +46,11 @@ def _every_other(seen: Seen, reader: Reader, names: list[str]) -> list[str]:
         if text is None:
             continue
         apart = Seen()  # not all it holds is listed
-        scan(apart, text, name, "script" if name in programs else "text")
+        kind = "script" if name in programs else "text"
+        scan(apart, text, name, kind, added=name in reader.nul)
         for key, found in apart.wide.items():
             seen.wide.setdefault(key, found if name in named else {**found, "unnamed": True})
-    return sorted(programs - named - reader.skipped.keys())
+    return sorted(programs - read - reader.skipped.keys())
 
 
 def _files(count: int, noun: str) -> str:
@@ -91,8 +94,11 @@ def look(
         loads.read()
     if path.is_dir():
         loads.settings()
-    for part in dict.fromkeys([*parts, *loads.entry_parts()]):
+    for part in dict.fromkeys(parts):
         loads.part(part)
+    for part in dict.fromkeys(loads.entry_parts()):
+        if part not in parts:
+            loads.part(part, added=True)
     names, packages = reader.all_names() if path.is_dir() else ([], 0)
     reader.walked.update(names)
     skills = {os.path.dirname(reader.name_of(p.path)) for p in parts if p.kind == SKILL}
@@ -101,7 +107,7 @@ def look(
         for n in names
         if any(s and n.startswith(s + "/") for s in skills) or (kind == "skill" and "/" in n)
     ]
-    read_programs(seen, reader, named_in, loads.run_files, packages)
+    read_programs(seen, reader, named_in, loads.named_new, loads.run_files, packages)
     unnamed = _every_other(seen, reader, names)
     for name, reason in reader.skipped.items():
         if name in reader.runs:
@@ -121,12 +127,25 @@ def look(
     ]
     listed = {(f["id"], f["file"]) for f in facts}
     facts += [f for key, f in seen.wide.items() if key not in listed]
+    facts += _only_bin(facts, loads.bin)
     return {
         "facts": sorted(_hidden_as_one(facts), key=lambda f: (f["id"], f["file"], f["line"])),
         "more": sum(seen.more.values()),
         "moreByKind": dict(sorted(seen.more.items())),
         "notLookedAt": _left_out(reader, unnamed, len(names)),
     }
+
+
+def _only_bin(facts: list[dict[str, Any]], commands: list[str]) -> list[dict[str, Any]]:
+    """Where no other line says that something runs, the commands of bin/ are what does."""
+    if not commands or any(f["id"] in _SAYS_IT_RUNS for f in facts):
+        return []
+    first = commands[0]
+    if len(commands) == 1:
+        said = f"runs {short(Path(first).name)} when your agent calls it"
+    else:
+        said = f"runs {len(commands):,} commands of bin/ when your agent calls them"
+    return [{"id": "hook", "what": first, "file": first, "line": 0, "says": said}]
 
 
 def _hidden_as_one(facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
