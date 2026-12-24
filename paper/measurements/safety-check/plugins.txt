@@ -1,3 +1,10 @@
+# Read at today's head (2026-12-24), not the survey's commit on each line below: repository, commit read.
+# anthropics/claude-plugins-official c9308d8f85c0dd11919e9c9620743e5246980241
+# openai/plugins e9ae26d8afef9899c8e7cf6b3d50b1755d337cf3
+# cursor/plugins 200f83121db39557df1aaed3bd11738d6b4f2eff
+# github/copilot-plugins b0216dbc8f6f7ac1cfce85e925dfa5d5e423876a
+# wshobson/agents 22b67eee97c95dff12f18905aaa5b76b4b8881b2
+# OthmanAdi/planning-with-files 82adfce16fc17cafae3b4c1d6999208fe8645a7c
 anthropics/claude-plugins-official c9308d8f85c0dd11919e9c9620743e5246980241 external_plugins/asana
 anthropics/claude-plugins-official c9308d8f85c0dd11919e9c9620743e5246980241 external_plugins/context7
 anthropics/claude-plugins-official c9308d8f85c0dd11919e9c9620743e5246980241 external_plugins/discord

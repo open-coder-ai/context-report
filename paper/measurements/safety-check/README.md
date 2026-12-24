@@ -9,6 +9,10 @@ each at the commit recorded there. Those lists were made before the section exis
 picked or left out for what the section finds. [`plugins.txt`](plugins.txt) has them all, one per line:
 repository, commit, folder.
 
+**Read at today's head, not at the survey's commit** (2026-12-24): a fetch of the old commits was not
+possible where this was measured. The commits read are at the top of `plugins.txt`. A plugin of the
+list that is no longer there is counted as gone; new ones are not added.
+
 **How they are read.** Cloned read only, as data. Nothing of theirs is run. A plugin that cannot be
 fetched stays in the list and is counted as not looked at.
 
