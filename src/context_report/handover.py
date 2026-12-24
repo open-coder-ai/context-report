@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import secrets
 import sys
 import tempfile
 from pathlib import Path
@@ -74,8 +75,19 @@ def run_handover(args: argparse.Namespace) -> int:
         said.append(f"Fixed since: the findings in {_named(earlier)}")
     own = Path(args.instructions).read_text(encoding="utf-8") if args.instructions else ""
     folder = Path(tempfile.mkdtemp(prefix="context-report-")).resolve()
-    save = f'Save your answer: {printable(args.tool)} answer "{folder}"'
-    body = _FIRST + "\n" + "\n".join([*said, save]) + "\n"
+    # A line of the answer equal to this word would end it, and the shell would run what follows.
+    # The answer copies a stranger's text, so the word is one that text cannot know.
+    end = f"END_{secrets.token_hex(8)}"
+    save = [
+        "Save your answer:",
+        "",
+        "```bash",
+        f"""{printable(args.tool)} answer "{folder}" <<'{end}'""",
+        "YOUR JSON",
+        end,
+        "```",
+    ]
+    body = _FIRST + "\n" + "\n".join([*said, *save]) + "\n"
     if own:
         body += "\n" + own
     write_text(folder / ORDER, body, ours=starts_with(_FIRST))

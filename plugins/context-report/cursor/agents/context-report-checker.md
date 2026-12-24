@@ -17,7 +17,7 @@ Your prompt names a file, `order.md`. Read it. It gives you:
 - `Command`: how to run the tool, `context-report` unless it says otherwise.
 - `Fixed since`: in a second round, the file with the findings that someone has worked on since. Otherwise it is
   missing.
-- `Save your answer`: the command that keeps what you found.
+- `Save your answer`: the whole command that keeps what you found.
 
 ## Do this
 
@@ -46,13 +46,8 @@ refused too, reply `Refused.`
 
 ## Reply
 
-Save this JSON with the command after `Save your answer`, giving it on standard input:
-
-```bash
-context-report answer "FOLDER" <<'END'
-{"plugin": "PATH"}
-END
-```
+Save this JSON with the command after `Save your answer`, exactly as it stands, with your JSON in place of the line
+`YOUR JSON`. A line break inside a value is written `\n`.
 
 It prints `Saved.`. Then your whole reply is `Saved.`, or `Not saved.` when it did not save. Nothing of the plugin or
 of what you found stands in your reply: only the file holds it. Leave out a list that would be empty.

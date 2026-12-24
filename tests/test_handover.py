@@ -134,12 +134,35 @@ def test_the_order_says_what_to_do_and_can_bring_the_instructions(
     _, order = sent(capsys, plugin, "--agents", "cursor", "--agents", "copilot")
     text = held(order)
     assert "Agents: cursor, copilot\nStart its hooks: no\nCommand: context-report\n" in text
-    assert f'Save your answer: context-report answer "{order.parent}"\n' in text
+    assert f'context-report answer "{order.parent}" <<' in text
     assert "## Do this" not in text
 
     _, order = sent(capsys, plugin, "--instructions", FORMS[0], "--command", "py -m tool")
     assert held(FORMS[0]) in held(order)
-    assert f'Save your answer: py -m tool answer "{order.parent}"\n' in held(order)
+    assert f'py -m tool answer "{order.parent}" <<' in held(order)
+
+
+def end_word(order: Path) -> str:
+    """The word that ends the answer in an order's save command, checked to close it."""
+    found = re.search(r"<<'(END_[0-9a-f]{16})'\nYOUR JSON\n(.+)\n```", held(order))
+    assert found and found[1] == found[2]
+    return found[1]
+
+
+def test_each_order_ends_the_answer_with_a_word_of_its_own(
+    plugin: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A plugin's text copied into the answer must not be able to end it and run as a command."""
+    call, order = sent(capsys, plugin)
+    again, second = sent(capsys, plugin)
+    word = end_word(order)
+    assert word != end_word(second)
+    assert word not in call + again
+    holding = [p for p in order.parent.parent.rglob("*") if p.is_file() and word in held(p)]
+    assert holding == [order]
+    for form in FORMS:
+        assert "<<'END" not in held(form)
+        assert "the command after `Save your answer`, exactly as it stands" in held(form)
 
 
 @pytest.mark.parametrize(
