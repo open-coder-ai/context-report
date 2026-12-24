@@ -3,6 +3,15 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
+## [Unreleased]
+
+### Changed
+
+- `check-plugin` and its checker hand each other files, so that a filter on messages between agents is not tripped by
+  a plugin's folder or a finding: the new `handover` command writes what the checker is to do and prints two lines,
+  `answer` saves what it found, and the checker replies `Saved.`. After a refusal by a hook or a permission rule the
+  skill stops and says so.
+
 ## [0.7.0] - 2026-12-24
 
 ### Added

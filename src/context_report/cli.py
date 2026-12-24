@@ -12,6 +12,7 @@ from typing import Any
 from context_report import __version__, terminal
 from context_report.check import add_check_parser, run_check
 from context_report.efficacy.cli import add_efficacy_parser, run_efficacy
+from context_report.handover import add_handover_parsers, run_answer, run_handover
 from context_report.produce.run import add_produce_parser, parse_env, run_produce
 from context_report.recompute import Recomputation, recompute
 from context_report.run.cli import add_run_parser, run_run
@@ -72,6 +73,7 @@ def _build_parser() -> argparse.ArgumentParser:
     add_compare_parser(subparsers)
     add_judge_parser(subparsers)
     add_ingest_eval_parser(subparsers)
+    add_handover_parsers(subparsers)
     return parser
 
 
@@ -205,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
         "judge": run_judge,
         "compare": run_compare,
         "verify": _run_verify,
+        "handover": run_handover,
+        "answer": run_answer,
     }
     try:
         return dispatch[args.command](args)
