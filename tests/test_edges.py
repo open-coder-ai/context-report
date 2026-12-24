@@ -118,6 +118,16 @@ def test_a_link_that_stays_in_the_current_folder_is_a_folder_like_any(
     assert (tmp_path / "real/x").read_text() == "new"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such permissions")
+def test_a_written_file_has_the_permissions_a_plain_write_gives(tmp_path: Path) -> None:
+    (tmp_path / "plain").write_text("x")
+    write_text(tmp_path / "out", "x", ours=lambda _: True)
+    assert (tmp_path / "out").stat().st_mode == (tmp_path / "plain").stat().st_mode
+    (tmp_path / "out").chmod(0o600)
+    write_text(tmp_path / "out", "y", ours=lambda _: True)
+    assert (tmp_path / "out").stat().st_mode & 0o777 == 0o600
+
+
 def test_output_is_never_a_device_or_a_folder(tmp_path: Path) -> None:
     with pytest.raises(NotWrittenError, match="not a regular file"):
         write_text(tmp_path, "new", ours=lambda _: True)

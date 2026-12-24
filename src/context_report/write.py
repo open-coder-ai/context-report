@@ -77,10 +77,9 @@ def write_text(path: str | Path, text: str, *, ours: Ours) -> None:
         raise NotWrittenError(why)
     path.parent.mkdir(parents=True, exist_ok=True)
     beside = path.parent / f".context-report-{secrets.token_hex(8)}.tmp"
-    # 0o666 less the umask, as a plain write gives a new file.
-    handle = os.open(beside, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
     try:
-        with os.fdopen(handle, "w", encoding="utf-8") as f:
+        # "x": only a new file, with the permissions any plain write gives one.
+        with beside.open("x", encoding="utf-8") as f:
             f.write(text)
         if path.is_file():
             os.chmod(beside, stat.S_IMODE(os.stat(path).st_mode))
