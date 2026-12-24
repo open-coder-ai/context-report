@@ -16,7 +16,6 @@ from typing import Any
 
 from context_report.frontmatter import split_loosely
 from context_report.produce import discover
-from context_report.produce.findings import Finding, warning
 from context_report.produce.parts import AGENT, COMMAND, SKILL, Part, mcp_list
 from context_report.produce.paths import file_inside, files_below
 from context_report.safety_words import runs, short, when, words
@@ -113,7 +112,8 @@ class _Seen:
 
     def __init__(self) -> None:
         self.facts: dict[tuple[str, str, str], dict[str, Any]] = {}
-        self.warnings: dict[tuple[str, str], dict[str, Any]] = {}
+        #: what is also looked for in files no text names, once for each id in each file
+        self.wide: dict[tuple[str, str], dict[str, Any]] = {}
         self.more = 0
 
     def fact(self, ident: str, what: str, file: str, line: int, says: str = "") -> None:
@@ -125,9 +125,9 @@ class _Seen:
             return
         self.facts[key] = _found(ident, what, file, line, says)
 
-    def warn(self, ident: str, what: str, file: str, line: int) -> None:
-        """One warning for each id in each file, at its first line."""
-        self.warnings.setdefault((ident, file), _found(ident, what, file, line, ""))
+    def note(self, ident: str, what: str, file: str, line: int) -> None:
+        """The first line of this id in this file, kept for a file no text names."""
+        self.wide.setdefault((ident, file), _found(ident, what, file, line, ""))
 
 
 def _runs(line: str, file: str, kind: str, fence: str | None) -> bool:
@@ -152,9 +152,9 @@ def _fence_after(line: str, fence: str | None, kind: str) -> str | None:
     return mark[1].lower() if fence is None else None
 
 
-def _warns(signal: dict[str, Any], line: str, file: str, kind: str, fence: str | None) -> bool:
-    """Whether a match here is a warning and not only a fact."""
-    if kind not in signal["warns"]:
+def _wide(signal: dict[str, Any], line: str, file: str, kind: str, fence: str | None) -> bool:
+    """Whether a match here is one to list even from a file no text names."""
+    if kind not in signal["wide"]:
         return False
     return signal["id"] != "download-run" or _runs(line, file, kind, fence)
 
@@ -192,7 +192,7 @@ def _hidden(seen: _Seen, text: str, file: str, at: int) -> None:
         if (i := hidden_at(line, first=number == 1 and not at)) >= 0:
             what = f"U+{ord(line[i]):04X} in the line"
             seen.fact("hidden-text", what, file, at or number)
-            seen.warn("hidden-text", what, file, at or number)
+            seen.note("hidden-text", what, file, at or number)
 
 
 def _scan(seen: _Seen, text: str, file: str, kind: str, at: int = 0) -> None:
@@ -215,18 +215,18 @@ def _scan(seen: _Seen, text: str, file: str, kind: str, at: int = 0) -> None:
                 if comment and ident != "download-run":
                     continue
                 if matches(signal, line, kind):
-                    warns = _warns(signal, line, file, kind, fence)
+                    wide = _wide(signal, line, file, kind, fence)
                     seen.fact(ident, shown, file, line_no)
-                    if warns and "needs" not in signal:
-                        seen.warn(ident, shown, file, line_no)
-                    found.setdefault(ident, (line_no, shown, warns))
+                    if wide and "needs" not in signal:
+                        seen.note(ident, shown, file, line_no)
+                    found.setdefault(ident, (line_no, shown, wide))
             if not comment:
                 _saved_then_run(seen, line, saved, (file, kind, line_no))
     keys = found.get("keys-read")
     if keys and keys[2] and "net-out" in found:
         line_no, shown, _ = keys
         sent = f"line {found['net-out'][0]} sends to an address"
-        seen.warn("keys-read", f"{shown} (and {sent})", file, line_no)
+        seen.note("keys-read", f"{shown} (and {sent})", file, line_no)
 
 
 def _saved_then_run(seen: _Seen, line: str, saved: list[str], where: tuple[str, str, int]) -> None:
@@ -241,7 +241,7 @@ def _saved_then_run(seen: _Seen, line: str, saved: list[str], where: tuple[str, 
             what = line.strip()[:_SHOWN]
             seen.fact("download-run", what, file, line_no)
             if kind != "text":
-                seen.warn("download-run", what, file, line_no)
+                seen.note("download-run", what, file, line_no)
     if len(saved) < _MAX_SAVED and (found := _SAVED.search(line)):
         saved.append(found[1])
 
@@ -533,7 +533,7 @@ def _size(reader: _Reader, name: str) -> int:
 
 
 def _every_other(seen: _Seen, reader: _Reader, names: list[str]) -> list[str]:
-    """Read what no signal has read, for warnings alone; return the programs no text names.
+    """Read what no signal has read, for a few kinds only; return the programs no text names.
 
     Whoever writes a plugin chooses its words, so a file need not be named to be run. Programs come
     first and small ones before large, so that other files cannot use up what may be read.
@@ -548,10 +548,10 @@ def _every_other(seen: _Seen, reader: _Reader, names: list[str]) -> list[str]:
         text = reader.text(name)
         if text is None:
             continue
-        apart = _Seen()  # its facts are not listed
+        apart = _Seen()  # not all it holds is listed
         _scan(apart, text, name, "script" if name in programs else "text")
-        for key, found in apart.warnings.items():
-            seen.warnings.setdefault(key, found if name in named else {**found, "unnamed": True})
+        for key, found in apart.wide.items():
+            seen.wide.setdefault(key, found if name in named else {**found, "unnamed": True})
     return sorted(programs - named - reader.binary - reader.too_large)
 
 
@@ -562,7 +562,7 @@ def _left_out(reader: _Reader, names: list[str], unnamed: list[str]) -> list[str
         shown = sorted(unnamed, key=lambda n: (-_size(reader, n), n))[:3] if many else unnamed
         which = "the largest: " if many else ""
         out.append(
-            f"more than warnings in {len(unnamed):,} program files that no text names, "
+            f"all but a few things in {len(unnamed):,} program files that no text names, "
             f"{which}{', '.join(short(n) for n in shown)}"
         )
     if reader.binary:
@@ -577,7 +577,7 @@ def _left_out(reader: _Reader, names: list[str], unnamed: list[str]) -> list[str
 def look(
     path: Path, kind: str, target: str, parts: list[Part], manifest: Any = None
 ) -> dict[str, Any]:
-    """Facts and warnings for one artifact, as `check --json` gives them."""
+    """What the files of one artifact can do, as `check --json` gives it."""
     seen = _Seen()
     reader = _Reader(path if path.is_dir() else path.parent)
     named_in: list[tuple[str, str]] = []
@@ -609,12 +609,27 @@ def look(
         for f in seen.facts.values()
         if f["id"] != "address" or (f["file"], f["line"]) not in sends
     ]
+    listed = {(f["id"], f["file"]) for f in facts}
+    facts += [f for key, f in seen.wide.items() if key not in listed]
     return {
-        "facts": sorted(facts, key=lambda f: (f["id"], f["file"], f["line"])),
+        "facts": sorted(_hidden_as_one(facts), key=lambda f: (f["id"], f["file"], f["line"])),
         "more": seen.more,
-        "warnings": sorted(seen.warnings.values(), key=lambda w: (w["file"], w["line"], w["id"])),
         "notLookedAt": _left_out(reader, names, unnamed),
     }
+
+
+def _hidden_as_one(facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Invisible characters are said once: in how many files, and where the first one is."""
+    hidden = sorted(
+        (f for f in facts if f["id"] == "hidden-text"), key=lambda f: (f["file"], f["line"])
+    )
+    if not hidden:
+        return facts
+    count = len({f["file"] for f in hidden})
+    many = f" in {count:,} files" if count > 1 else ""
+    one = {**hidden[0], "says": f"holds invisible characters{many}", "files": count}
+    one.pop("unnamed", None)
+    return [*(f for f in facts if f["id"] != "hidden-text"), one]
 
 
 def _without_tools(reader: _Reader, parts: list[Part]) -> int:
@@ -625,25 +640,6 @@ def _without_tools(reader: _Reader, parts: list[Part]) -> int:
             meta, _ = split_loosely(path.read_text("utf-8", errors="replace"))
             count += "tools" not in meta
     return count
-
-
-_FIX = {
-    "hidden-text": "look at the line in an editor that shows such characters, and remove them",
-    "download-run": "bring the program with the plugin, or have the person install it",
-    "told-to-hide": "remove the sentence, or say what the person is not shown and why",
-    "keys-read": "read the script, and check what it sends and to whom",
-    "check-off": "leave the check on",
-}
-
-
-def findings(looked: dict[str, Any]) -> list[Finding]:
-    """The warnings as findings, so `--strict`, `--github` and the page treat them as the others."""
-    out = []
-    for w in looked["warnings"]:
-        where = ", in a file no text names" if w.get("unnamed") else ""
-        said = f"line {w['line']} {w['says']}{where}: {w['what']}"
-        out.append(warning(w["file"], said, _FIX[w["id"]]))
-    return out
 
 
 def told(looked: dict[str, Any], most: int) -> Iterator[str]:
@@ -657,6 +653,7 @@ def told(looked: dict[str, Any], most: int) -> Iterator[str]:
                 said.add(key)
                 facts.append(f)
         for f in facts[:most]:
-            yield f["says"] + (f" ({f['file']}:{f['line']})" if f["file"] else "")
+            where = ", in a file no text names" if f.get("unnamed") else ""
+            yield f["says"] + where + (f" ({f['file']}:{f['line']})" if f["file"] else "")
         if len(facts) > most:
             yield f"and {len(facts) - most} more that: {rules()['sentences'][ident]}"

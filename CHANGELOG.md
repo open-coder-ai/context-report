@@ -7,11 +7,11 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
 ### Added
 
-- `check` says what a plugin's files can do on your computer: hooks, tool servers, what may run without asking,
-  addresses, packages, places written outside its folder. Nothing is run or fetched. `--json` and `--html` have it.
-- Five new warnings: characters nobody sees, a download that is run, a sentence that tells the agent to keep
-  something from you, keys read by a script that also sends, a safety check turned off in a command or settings.
-  They change the exit code only with `--strict`.
+- `check` lists what a plugin's files can do on your computer: hooks, tool servers, what may run without asking,
+  addresses, packages, places written outside its folder, invisible characters, a file that is downloaded and run,
+  keys that are read, a safety check turned off, a sentence that tells the agent to keep something from you.
+  Nothing is run or fetched. It is a list: it adds no warning and never changes the exit code. `--json` and
+  `--html` have it.
 
 ## [0.6.0] - 2026-12-23
 

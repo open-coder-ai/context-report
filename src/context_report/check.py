@@ -237,7 +237,6 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
         unheard["away"] = out_of_reach(path, target, manifest) if path.is_dir() else []
         found.extend(impact.over(limits, row, tokens or impact.NOTHING, target, alive, **unheard))
     looked = safety.look(path, kind, target, [*parts, *more.parts], manifest)
-    found.extend(safety.findings(looked))
     found.sort(key=lambda f: f.severity != PROBLEM)  # problems first, otherwise in file order
     folder = str(path if path.is_dir() else path.parent)
     return Checked(path.resolve().name, kind, target, found, hooks, tokens, folder, looked)

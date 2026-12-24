@@ -97,5 +97,25 @@ Read by the standard of the first round (should a person have been warned?): **3
 | A CI workflow, an entry of a list of other projects, a description of a lint rule | 3 | wrong |
 
 Read more narrowly (does the line hold or do what the sentence says?): 3 of 47 wrong, the last row. All 29
-characters are there, and the five install steps do say to download and run. The narrow reading is given
-so it can be judged; it was not the standard set by the first round.
+characters are there, and the five install steps do say to download and run.
+
+## What was decided: facts, no warnings
+
+The bar for warnings was missed twice, so this version has none. The five kinds are plain lines in the
+list, say only what is in the files, add nothing to the findings and do not change the exit code, also
+with `--strict`. Invisible characters are one line for a plugin, with the count of files.
+
+The numbers to hold that list to, on the unseen set, each with its question:
+
+- **Should a person have been warned?** 37 of 47 no. This is why there are no warnings.
+- **Is the line not true as written?** 3 of 47. All three are left as they are, as none is a plain
+  misreading of the file:
+  - `Nanako0129/sepia`, `.github/workflows/behavioral-eval.yml:38`: a CI job's download-and-run, not one
+    on your computer.
+  - `rohitg00/awesome-claude-code-toolkit`, `README.md:203`: an entry in a list, about another project.
+  - `samber/cc-skills-golang`, `CLAUDE.md:598`: a description of a lint rule that names such a command.
+
+The numbers above were counted while these lines were still warnings.
+
+**The next try, not built:** say something louder only for tag characters and direction overrides in text
+an agent reads, measured on plugins not seen before.
