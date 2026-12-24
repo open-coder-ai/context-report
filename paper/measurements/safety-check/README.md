@@ -76,3 +76,7 @@ The rule, written and committed before the search was run, and before any repair
 
 The code is not changed afterwards. All warnings are read; if more than 60, 60 drawn by
 `random.Random(20261225).sample` from the sorted list.
+
+[`unseen.txt`](unseen.txt) is what the rule gave: repository, commit, folder. Two repositories in the
+order were left out because fetching them was not permitted where this was measured:
+`hesreallyhim/awesome-claude-code` and `alirezarezvani/claude-skills`.
