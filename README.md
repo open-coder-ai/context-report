@@ -21,6 +21,16 @@ You need Python 3.10 or later, on Linux, macOS or Windows. On Windows hooks are 
 pip install context-report
 ```
 
+> **Is it a stranger's code?** Take care before you use this plugin on it. Code you don't know can hold text and files
+> made to trick tools and AI agents, not only people. `check` reads a plugin and is built not to run it, unless you add
+> `--run` (`run: true` in the Action). `produce`, and `verify` with `--run-hooks`, do run its hooks, and `efficacy` and
+> `run` give instructions to a model. An empty list means that nothing of the kinds it looks for was seen; it doesn't
+> say that the plugin is safe.
+>
+> - Know where the code comes from and what it is, before you start.
+> - Open it in a throwaway place, such as a container or a cloud session, not beside your own files and keys.
+> - Keep this plugin up to date.
+
 ```console
 $ context-report check --run ./my-plugin
 my-plugin: plugin for claude_code
