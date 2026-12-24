@@ -14,7 +14,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-from context_report.produce.paths import GIT, files_below, links_leaving, why_not
+from context_report.produce.paths import GIT, files_below, links, links_leaving, why_not
 from context_report.rows import PREDICATE_TYPE, STATEMENT_TYPE, Row
 from context_report.schema_errors import format_errors
 
@@ -68,11 +68,27 @@ def _is_git_data(relative: Path) -> bool:
     return relative.parts[:1] == (GIT,)
 
 
-def digest_path(path: str | Path) -> str:
+def _link_lines(root: Path) -> list[tuple[str, str]]:
+    """(name, line) for each link in the tree: what it is called and what it points at.
+
+    A linked folder is not walked, so without this a link to one more skill would change nothing.
+    """
+    lines = []
+    for link in links(root):
+        name, target = link.as_posix(), os.readlink(root / link).replace(os.sep, "/")
+        if "\n" in target:
+            raise ValueError(f"{name} is a link whose target holds a line break")
+        lines.append((name, f"{name}\0-> {target}\n"))
+    return lines
+
+
+def digest_path(path: str | Path, *, with_links: bool = True) -> str:
     """sha256 of a file; for a directory, sha256 over `relpath\\0sha256(content)\\n` lines.
 
-    The lines are sorted by the bytes of the path, as `LC_ALL=C sort` does, so that anyone with a
-    shell can compute it. File permissions are not covered: archives and Windows do not keep them.
+    Each link inside also gives `relpath\\0-> target\\n`; `with_links` False leaves those out,
+    which is the digest of context-report 0.6.0 and earlier. The lines are sorted by the bytes of
+    the path, as `LC_ALL=C sort` does, so that anyone with a shell can compute it. File
+    permissions are not covered: archives and Windows do not keep them.
     """
     p = Path(path)
     if p.is_file():
@@ -83,9 +99,12 @@ def digest_path(path: str | Path) -> str:
     lines = []
     files = (x for x in files_below(p) if os.path.isfile(x) and not _is_git_data(x.relative_to(p)))
     named = {f.relative_to(p).as_posix(): f for f in files}
-    for name in sorted(named, key=os.fsencode):
-        lines.append(f"{name}\0{hashlib.sha256(named[name].read_bytes()).hexdigest()}\n")
-    return hashlib.sha256(os.fsencode("".join(lines))).hexdigest()
+    for name, file in named.items():
+        lines.append((name, f"{name}\0{hashlib.sha256(file.read_bytes()).hexdigest()}\n"))
+    if with_links:
+        lines.extend(_link_lines(p))
+    lines.sort(key=lambda line: (os.fsencode(line[0]), os.fsencode(line[1])))
+    return hashlib.sha256(os.fsencode("".join(line for _, line in lines))).hexdigest()
 
 
 def now_utc() -> str:

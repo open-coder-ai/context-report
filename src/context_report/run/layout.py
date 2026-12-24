@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from context_report.write import json_that, write_text
+
 RUNS_DIRNAME = "runs"
 INDEX_FILENAME = "runs.json"
 HISTORY_FILENAME = "SUMMARY.md"
@@ -64,10 +66,19 @@ def record_run(out: Path, entry: dict[str, Any]) -> None:
     index = [e for e in load_index(out) if e["runId"] != entry["runId"]]
     index.append(entry)
     index.sort(key=lambda e: e["runId"])
-    (out / INDEX_FILENAME).write_text(
-        json.dumps(index, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
-    (out / HISTORY_FILENAME).write_text(history_markdown(index), encoding="utf-8")
+    text = json.dumps(index, indent=2, sort_keys=True) + "\n"
+    write_text(out / INDEX_FILENAME, text, ours=_is_index)
+    write_text(out / HISTORY_FILENAME, history_markdown(index), ours=is_summary)
+
+
+_is_index = json_that(
+    lambda doc: isinstance(doc, list) and all(isinstance(e, dict) and "runId" in e for e in doc)
+)
+
+
+def is_summary(text: str) -> bool:
+    """A `SUMMARY.md` this tool wrote: one run's table, or the history of them."""
+    return text.startswith(("| subject | model |", "# Runs of this manifest", "no runs recorded"))
 
 
 def _cell(row: dict[str, Any]) -> str:

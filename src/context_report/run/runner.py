@@ -24,6 +24,7 @@ from context_report.run import layout
 from context_report.run.cards import cards_for, check_all, unexercised_rules
 from context_report.run.evalcases import checkers_for
 from context_report.run.manifest import MODE_LEAVE_ONE_OUT, Manifest, ModelRef, Subject
+from context_report.write import json_that, write_text
 
 ANTHROPIC = "anthropic"
 CLAUDE_CLI = "claude-cli"
@@ -281,9 +282,14 @@ def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+#: The run's own two JSON files: its manifest, and one statement per subject and model.
+_is_run_file = json_that(
+    lambda doc: isinstance(doc, dict) and ("contextReportRun" in doc or "predicateType" in doc)
+)
+
+
 def _write_json(path: Path, doc: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    write_text(path, json.dumps(doc, indent=2, sort_keys=True) + "\n", ours=_is_run_file)
 
 
 def _tokens_cell(tokens_per_arm: dict[str, dict[str, int]] | None) -> str:
@@ -420,7 +426,7 @@ def run(
             _write_json(stmt_path, stmt)
             summary_rows.append(summary)
 
-    (out / SUMMARY_FILENAME).write_text(_summary_markdown(summary_rows), encoding="utf-8")
+    write_text(out / SUMMARY_FILENAME, _summary_markdown(summary_rows), ours=layout.is_summary)
     if out != layout_root:  # a flat pre-history layout resumed in place has no index to keep
         layout.record_run(
             layout_root,

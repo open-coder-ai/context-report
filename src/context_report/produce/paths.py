@@ -96,7 +96,12 @@ def too_large(path: Path) -> bool:
     return path.stat().st_size > MAX_BYTES
 
 
+def links(root: Path) -> list[Path]:
+    """Every link in the tree, `.git` apart, by its name in `root`."""
+    names = (n for whole, n in _below(root) if os.path.islink(whole))
+    return [n for n in names if n.parts[:1] != (GIT,)]
+
+
 def links_leaving(root: Path) -> list[str]:
     """Every link in the tree, `.git` apart, that leads to somewhere nothing may be read."""
-    names = (n for whole, n in _below(root) if os.path.islink(whole))
-    return sorted(n.as_posix() for n in names if n.parts[:1] != (GIT,) and inside(root, n) is None)
+    return sorted(n.as_posix() for n in links(root) if inside(root, n) is None)

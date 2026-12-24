@@ -172,6 +172,8 @@ def _human_report(
         lines.extend(f"  - {e}" for e in verification.schema_errors)
     if verification.subject_digest_matches is False:
         lines.append("subject digest MISMATCH: this report does not describe the given artifact")
+        if verification.note:
+            lines.append(verification.note)
     # Deliberately "well-formed and bound", never "good" or "passed" -- see Verification.ok.
     lines.append(f"well-formed and bound: {verification.ok}")
     if recomputation:
