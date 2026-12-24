@@ -30,6 +30,7 @@ _TOOL_RULE = re.compile(r"([A-Za-z_*][\w.*:-]{0,100})(?:\(([^)]{0,500})\))?")
 _IN_TEXT = re.compile(r"(?:^|\s)!`([^`\n]{1,2000})`")
 _FIELDS = ("command", "bash", "exec", "powershell", "commandWindows")
 AGENT_PARTS = ("agents", "com.github.copilot/agents")
+_WINDOWS_RUNS = (".exe", ".cmd", ".bat", ".ps1", ".com")
 
 
 class Loads:
@@ -334,10 +335,13 @@ class Loads:
                     self.run_files.append(name)
 
     def _starts(self, name: str) -> bool:
-        """Whether the system starts this file by its name: marked to run, or saying with what."""
+        """Whether the system starts this file by its name: marked to run, where files are marked;
+        on Windows, which has no such mark, by its suffix or its first line."""
         path = self.reader.root / name
         try:
-            if os.stat(path).st_mode & 0o111:
+            if os.name != "nt":
+                return bool(os.stat(path).st_mode & 0o111)
+            if path.suffix.lower() in _WINDOWS_RUNS:
                 return True
             with path.open("rb") as f:
                 return f.read(2) == b"#!"
