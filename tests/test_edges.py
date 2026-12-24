@@ -171,6 +171,12 @@ def test_a_manifest_field_of_the_wrong_type_is_said(
         assert any(f"`{field}`" in f.message for f in found)
 
 
+@pytest.mark.parametrize("field", ["skills", "commands"])
+def test_a_wrong_type_does_not_end_the_command(tmp_path: Path, capsys, field: str) -> None:
+    assert main(["check", str(_plugin(tmp_path, **{field: True})), "--json"]) == 1
+    assert f"`{field}` names true" in capsys.readouterr().out
+
+
 def test_tools_given_as_a_map_is_said(tmp_path: Path) -> None:
     said = [f.message for f in check(_agent(tmp_path, "tools: {Read: true}")).findings]
     assert any("is a map" in m for m in said)
