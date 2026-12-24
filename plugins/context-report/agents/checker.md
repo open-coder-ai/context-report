@@ -20,7 +20,8 @@ Your prompt gives you:
 
 ## Do this
 
-1. Run `context-report check --json PLUGIN`, with `--target AGENT` for each agent named. Add `--run` only when
+1. From a folder outside `Plugin`, where your shell lets you move (Windows' `cmd` runs a program of the current
+   folder first), run `context-report check --json PLUGIN`, with `--target AGENT` for each agent named. Add `--run` only when
    `Start its hooks` is `yes`. Then its hooks run with the person's permissions, which is what they agreed to. Run it once.
    If the exit code is 2, reply with `error` and stop.
 2. Read each script that a hook starts, when it is in the plugin. Note in one sentence what it does: what it reads,

@@ -43,6 +43,7 @@ from context_report.produce.reachability import (
 from context_report.produce.run import parse_env
 from context_report.produce.workdir import hook_environ, scoped_environ, workdir
 from context_report.terminal import emit, printable
+from context_report.write import link_in
 
 _FOLDER = {
     "root": "the plugin's folder",
@@ -273,6 +274,8 @@ _MOST_SHOWN = 4
 def _can_do(looked: dict[str, Any]) -> list[str]:
     lines = ["", "  What it can do on your computer (read from its files; nothing was run)"]
     lines.extend(f"    {printable(line)}" for line in safety.told(looked, _MOST_SHOWN))
+    if left_out := page.facts_left_out(looked):
+        lines.append(f"    {printable(left_out)}")
     if not looked["facts"]:
         lines.append("    nothing of the kinds looked for was seen")
     lines.extend(
@@ -404,6 +407,40 @@ def _has_parts(root: Path) -> bool:
     return has_skill or file_inside(root, "hooks/hooks.json") is not None
 
 
+@dataclasses.dataclass(frozen=True)
+class Link:
+    """The path to be checked is a link, or goes through one, and what was read is elsewhere."""
+
+    path: str
+    to: str
+    #: Whether what is read lies outside this folder, given by a GitHub runner.
+    leaves_workspace: bool = False
+
+    @property
+    def said(self) -> str:
+        return f"{self.path} is a link to {self.to}: that is what was checked"
+
+
+def _relative(path: str | Path) -> str:
+    """As short as the person typed it, and no home folder on a page that is shared."""
+    try:
+        return Path(os.path.relpath(path)).as_posix()
+    except ValueError:  # another drive on Windows
+        return str(path)
+
+
+def _linked(path: str, *, workspace: str | None) -> Link | None:
+    if link_in(path, leaving=False) is None:
+        return None
+    real = Path(os.path.realpath(path))
+    away = bool(workspace) and not real.is_relative_to(os.path.realpath(workspace))
+    return Link(Path(path).as_posix(), _relative(real), away)
+
+
+def _refuse(linked: Link) -> None:
+    raise ValueError(f"{linked.path} is a link to {linked.to}, outside the workspace: not checked")
+
+
 def _document(checked: list[Checked], listing: list[Finding], *, passed: bool) -> dict[str, Any]:
     """`--json`: `passed` is what the exit code says; each `ok` means no problem in that one."""
     return {
@@ -437,6 +474,11 @@ def _text(checked: list[Checked], listing: list[Finding], *, ran: bool) -> str:
 
 def run_check(args: argparse.Namespace) -> int:
     try:
+        # In the Action, what is checked has to be in the workspace the job checked out.
+        workspace = os.environ.get("GITHUB_WORKSPACE") if args.github else None
+        linked = _linked(args.path, workspace=workspace)
+        if linked and linked.leaves_workspace:
+            _refuse(linked)
         checked, listing = _check_all(args)
     except (OSError, ValueError) as exc:
         if args.github:  # only this: a line of its own could hold a command for the runner
@@ -447,16 +489,24 @@ def run_check(args: argparse.Namespace) -> int:
     failed = bool(listing) or any(not c.ok or (args.strict and c.findings) for c in checked)
     if args.html:
         try:
-            page.write(Path(args.html), checked, listing, ran=args.run)
+            said = linked.said if linked else ""
+            page.write(Path(args.html), checked, listing, ran=args.run, linked=said)
         except OSError as exc:
             print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
             return 2
     if args.as_json:
-        print(terminal.as_json(_document(checked, listing, passed=not failed)))  # noqa: T201
-    elif args.github:
+        doc = _document(checked, listing, passed=not failed)
+        if linked:
+            doc["link"] = {"path": linked.path, "to": linked.to}
+        print(terminal.as_json(doc))  # noqa: T201
+        return 1 if failed else 0
+    text = _text(checked, listing, ran=args.run)
+    if linked:
+        text = terminal.lines([linked.said, ""]) + "\n" + text
+    if args.github:
         placed = [annotate.Placed(Path(args.path), f) for f in listing]
         placed.extend(annotate.Placed(Path(c.folder), f) for c in checked for f in c.findings)
-        annotate.show(_text(checked, listing, ran=args.run), placed, os.environ)
+        annotate.show(text, placed, os.environ)
     else:
-        emit(_text(checked, listing, ran=args.run))
+        emit(text)
     return 1 if failed else 0

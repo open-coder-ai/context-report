@@ -13,6 +13,21 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   Nothing is run or fetched. It is a list: it adds no warning and never changes the exit code. `--json` and
   `--html` have it.
 
+### Changed
+
+- Every file the program writes (`--html`, `--out`, a run's folder, the cache) is written beside its name and renamed,
+  never through a link and never over a file context-report did not write.
+- The digest of a folder covers the links inside it, by name and target. A report made by 0.6.0 or earlier for a
+  plugin with links no longer verifies, and `verify` says why: make it again.
+- `check` says when the path is a link and where it leads; in the GitHub Action a link out of the workspace fails.
+- Facts found and not listed are counted on the terminal and the page.
+- The skills run every command from a folder of its own.
+
+### Fixed
+
+- Front matter that stands for very much through YAML aliases is reported, whichever field holds it.
+- A manifest's `"skills": true` is reported instead of ending the check, and so is a wrong `mcpServers`.
+
 ## [0.6.0] - 2026-12-23
 
 0.5.1 was prepared and never published; what it had is in here.

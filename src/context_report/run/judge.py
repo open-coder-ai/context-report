@@ -21,6 +21,7 @@ from context_report.run.manifest import load as load_manifest
 from context_report.run.runner import OPENAI_COMPATIBLE, PROVIDERS
 from context_report.statement import now_utc
 from context_report.statement import validate as validate_statement
+from context_report.write import is_statement, write_text
 
 ANTHROPIC = "anthropic"
 AskerFactory = Callable[[str], Asker]
@@ -131,9 +132,8 @@ def _judge_one(
         raise ValueError(f"judged statement failed its own schema: {'; '.join(errors)}")
 
     judged_path = ref.path.with_name(f"{ref.slug}.judged.json")
-    judged_path.write_text(
-        json.dumps(judged_stmt, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    text = json.dumps(judged_stmt, indent=2, sort_keys=True) + "\n"
+    write_text(judged_path, text, ours=is_statement)
     return JudgeOutcome(ref.subject_id, model, judged=True, message="judged", row=row.to_dict())
 
 

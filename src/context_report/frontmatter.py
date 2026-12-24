@@ -16,6 +16,9 @@ _SIMPLE_FIELD = re.compile(r"^([A-Za-z_][\w-]*):(.*)$", re.MULTILINE)
 _MAX_LENGTH = 20_000
 #: Deeper brackets than any real block has; a fixed limit, so every Python version agrees.
 _MAX_DEPTH = 100
+#: More than any block holds, unless it repeats itself through YAML's aliases, which can stand for
+#: billions: each value counts one, and each letter of a text one.
+_MOST_HELD = 100_000
 #: What PyYAML lets through on hostile input: a bad date or number, an unknown tag's constructor,
 #: nesting deeper than the interpreter's stack.
 _YAML_FAILURES = (
@@ -35,6 +38,14 @@ class FrontmatterError(ValueError):
 
 #: More digits than any number in a real block; Python can't even write one of thousands.
 _MOST_DIGITS = 100
+
+
+class TooMuchError(FrontmatterError):
+    """The block's aliases make it too much to read. `kept` are the fields that are not."""
+
+    def __init__(self, kept: dict[str, Any]) -> None:
+        super().__init__("malformed frontmatter: its aliases make it too much to read")
+        self.kept = kept
 
 
 class _Loader(yaml.SafeLoader):
@@ -77,10 +88,41 @@ def _depth(block: str) -> int:
     return deepest
 
 
+def _measure(value: Any, seen: dict[int, tuple[int, int]]) -> tuple[int, int]:
+    """(size, height) of a value with every alias written out. Each part is measured once, and one
+    that holds itself, or too much, is as large as anything can be."""
+    if isinstance(value, (str, bytes)):
+        return 1 + len(value), 0
+    if not isinstance(value, (dict, list, tuple, set)):
+        return 1, 0
+    if id(value) in seen:
+        return seen[id(value)]
+    seen[id(value)] = too_much = (_MOST_HELD + 1, _MAX_DEPTH + 1)
+    inner = [*value.keys(), *value.values()] if isinstance(value, dict) else value
+    size, height = 1, 0
+    for part in inner:
+        more, below = _measure(part, seen)
+        size, height = size + more, max(height, below + 1)
+        if size > _MOST_HELD or height > _MAX_DEPTH:
+            return too_much
+    seen[id(value)] = size, height
+    return size, height
+
+
+def _within(meta: dict[str, Any]) -> dict[str, Any]:
+    """The fields that, with every alias written out, fit in what one block may hold together."""
+    kept, room, seen = {}, _MOST_HELD, {}
+    for name, value in meta.items():
+        size, _ = _measure(value, seen)
+        if size <= room:
+            kept[name], room = value, room - size
+    return kept
+
+
 @lru_cache(maxsize=1024)
-def _mapping(block: str) -> dict[str, Any]:
-    """The block's fields. Remembered, as several parts of a check read the same file: not to be
-    changed by who gets it."""
+def _mapping(block: str) -> tuple[dict[str, Any], bool]:
+    """The block's fields that are not too much, and whether that is all of them. Remembered, as
+    several parts of a check read the same file: not to be changed by who gets it."""
     try:
         meta = yaml.load(block, Loader=_Loader)  # noqa: S506 (SafeLoader subclass)
     except _YAML_FAILURES as exc:
@@ -93,7 +135,8 @@ def _mapping(block: str) -> dict[str, Any]:
         meta = {}
     if not isinstance(meta, dict):
         raise FrontmatterError("frontmatter must be a YAML mapping")
-    return meta
+    kept = _within(meta)
+    return kept, len(kept) == len(meta)
 
 
 def split(text: str) -> tuple[dict[str, Any], str]:
@@ -106,7 +149,9 @@ def split(text: str) -> tuple[dict[str, Any], str]:
         raise FrontmatterError("malformed frontmatter: longer than 20,000 characters")
     if _depth(block) > _MAX_DEPTH:
         raise FrontmatterError("malformed frontmatter: brackets too deep to read")
-    meta = _mapping(block)
+    meta, whole = _mapping(block)
+    if not whole:
+        raise TooMuchError(meta)
     return meta, match.group(2) or ""
 
 
@@ -158,6 +203,9 @@ def split_loosely(text: str) -> tuple[dict[str, Any], str]:
     """
     try:
         return split(text)
+    except TooMuchError as exc:
+        match = _FRONTMATTER.match(text)
+        return exc.kept, (match and match.group(2)) or ""
     except FrontmatterError:
         match = _FRONTMATTER.match(text)
         if not match or not match.group(1):

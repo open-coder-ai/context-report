@@ -45,6 +45,7 @@ from context_report.statement import (
     validate,
 )
 from context_report.terminal import printable
+from context_report.write import NotWrittenError, is_statement, refusal, write_text
 
 DEFAULT_PRODUCER_ID = "https://github.com/open-coder-ai/context-report#local"
 EXECUTABLE_KINDS = frozenset({"plugin", "hook", "mcp-server"})
@@ -508,6 +509,8 @@ def run_produce(args: argparse.Namespace) -> int:
         if not subject.exists():
             raise FileNotFoundError(args.subject)
         _check_out_location(args.out, subject)
+        if args.out and (why := refusal(args.out, is_statement)):  # before any hook is run
+            raise NotWrittenError(why)
         stmt = produce_statement(
             subject=subject,
             subject_kind=args.subject_kind,
@@ -523,8 +526,7 @@ def run_produce(args: argparse.Namespace) -> int:
         return 2
     text = terminal.as_json(stmt) + "\n"
     if args.out:
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(text, encoding="utf-8")
+        write_text(args.out, text, ours=is_statement)
     else:
         sys.stdout.write(text)
     return 0

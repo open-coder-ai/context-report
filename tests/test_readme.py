@@ -78,6 +78,33 @@ def test_the_action_to_paste_is_a_released_version_named_by_its_commit() -> None
     assert f"## [{version}]" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
+#: What the note on a stranger's code must still say, however it is worded.
+_NOTE = (
+    "Is it a stranger's code?",
+    "where the code comes from",
+    "throwaway place",
+    "up to date",
+)
+
+
+def _note_lacks(readme: str) -> list[str]:
+    """What is missing from the quoted block that follows the install command."""
+    after = readme.partition("pip install context-report\n```\n")[2].lstrip("\n")
+    lines = after.splitlines()
+    quoted = lines[: next((i for i, ln in enumerate(lines) if not ln.startswith(">")), None)]
+    said = " ".join(ln.lstrip("> ") for ln in quoted)
+    return [point for point in _NOTE if point not in said]
+
+
+def test_the_note_on_a_strangers_code_follows_the_install_command() -> None:
+    assert _note_lacks(README) == []
+
+
+@pytest.mark.parametrize("point", _NOTE)
+def test_the_note_is_missed_when_a_point_goes(point: str) -> None:
+    assert _note_lacks(README.replace(point, "")) == [point]
+
+
 def test_the_security_policy_names_the_version_that_is_supported() -> None:
     minor = ".".join(__version__.split(".")[:2])
     policy = (ROOT / "SECURITY.md").read_text(encoding="utf-8")

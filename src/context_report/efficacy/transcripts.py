@@ -11,6 +11,7 @@ from typing import Any
 
 from context_report.efficacy.core import RuleCard, Runner
 from context_report.statement import digest_path, now_utc
+from context_report.write import json_that, write_text
 
 ARM_WITH = "with"
 ARM_WITHOUT = "without"
@@ -48,6 +49,11 @@ def _safe(part: str) -> str:
     return _SAFE.sub("_", part)
 
 
+_is_transcript = json_that(
+    lambda doc: isinstance(doc, dict) and {"task_id", "rule_id", "arm"} <= doc.keys()
+)
+
+
 class Bundle:
     """A directory of transcripts for one (subject, model); its digest goes in `byproducts`."""
 
@@ -59,9 +65,9 @@ class Bundle:
         return self.root / name
 
     def write(self, t: Transcript) -> Path:
-        self.root.mkdir(parents=True, exist_ok=True)
         path = self.path_for(t)
-        path.write_text(json.dumps(asdict(t), indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        text = json.dumps(asdict(t), indent=2, sort_keys=True) + "\n"
+        write_text(path, text, ours=_is_transcript)
         return path
 
     def read_all(self) -> list[Transcript]:

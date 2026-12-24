@@ -11,7 +11,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from context_report.frontmatter import FrontmatterError, split
+from context_report.frontmatter import FrontmatterError, TooMuchError, split
 from context_report.produce import matcher, static
 from context_report.produce.discover import (
     Bundle,
@@ -346,7 +346,12 @@ def _mcp_findings(root: Path, bundle: Bundle, target: str) -> list[Finding]:
     names = [n for n in info.get("mcp_files", []) if file_inside(root, n)][:1]
     manifest = bundle.manifest if isinstance(bundle.manifest, dict) else {}
     out: list[Finding] = []
-    for item in _as_list(manifest.get("mcpServers", []), whole=dict):
+    declared = manifest.get("mcpServers", [])
+    if not isinstance(declared, (str, dict, list)):
+        text = f"`mcpServers` holds {json.dumps(declared)[:200]}, which is not a path or an object"
+        fix = "name a server file, or write the servers there"
+        out.append(problem(bundle.manifest_path or "", text, fix))
+    for item in _as_list(declared, whole=dict):
         if isinstance(item, dict):
             out.extend(_server_findings(bundle.manifest_path or "", item))
         elif isinstance(item, str) and item.endswith(".json") and "://" not in item:
@@ -502,6 +507,9 @@ def _description_findings(
     part: Part, name: str, meta: dict[str, Any], target: str, listing_max: int | None
 ) -> list[Finding]:
     """What is missing from, or too long in, the text the model chooses this part by."""
+    if part.kind == AGENT and target == "claude_code" and isinstance(meta.get("tools"), dict):
+        fix = "list the tools: `tools: Read, Grep`"
+        return [warning(name, "`tools` is a map, which is not a list of tools", fix)]
     missing = [f for f in ("name", "description") if not field_text(meta, f)]
     if part.kind == AGENT and target == "claude_code" and missing:
         fields = " and ".join(f"`{f}`" for f in missing)
@@ -526,6 +534,28 @@ def _description_findings(
     return []
 
 
+def _unread(
+    part: Part, name: str, exc: FrontmatterError, target: str, listing_max: int | None
+) -> list[Finding]:
+    """What to say of a `---` block that was not read, or not whole."""
+    meta, _ = read_fields(part.path.read_text("utf-8"), target)
+    over = []
+    if isinstance(exc, TooMuchError):
+        fix = "write each value once, without `*` aliases"
+        over = [warning(name, "a field of its `---` block holds too much to read", fix)]
+    if field_text(meta, "description"):  # this client reads it all the same
+        return over + _description_findings(part, name, meta, target, listing_max)
+    return over or [
+        warning(
+            name,
+            "has no `---` block of valid YAML at the top, so its name and description may not "
+            "be read",
+            "start the file with one; quote text that contains `: `",
+            str(exc).splitlines()[0],
+        )
+    ]
+
+
 def _part_findings(part: Part, name: str, target: str, listing_max: int | None) -> list[Finding]:
     """What a skill, command or agent file's frontmatter gets wrong."""
     try:
@@ -539,18 +569,7 @@ def _part_findings(part: Part, name: str, target: str, listing_max: int | None) 
     try:
         meta, _ = split(text)
     except FrontmatterError as exc:
-        meta, _ = read_fields(text, target)
-        if field_text(meta, "description"):  # this client reads it all the same
-            return _description_findings(part, name, meta, target, listing_max)
-        return [
-            warning(
-                name,
-                "has no `---` block of valid YAML at the top, so its name and description may not "
-                "be read",
-                "start the file with one; quote text that contains `: `",
-                str(exc).splitlines()[0],
-            )
-        ]
+        return _unread(part, name, exc, target, listing_max)
     return _description_findings(part, name, meta, target, listing_max)
 
 
