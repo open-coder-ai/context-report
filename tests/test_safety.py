@@ -141,9 +141,11 @@ def test_a_list_of_runner_names_in_a_text_adds_no_package(
 def test_files_no_text_names_are_said_in_one_line(tmp_path: Path) -> None:
     files = {f"tools/t{n:02}.sh": "echo\n" * n for n in range(1, 13)}
     plugin = _write(tmp_path / "p", {**files, "skills/s/SKILL.md": "Hello.\n"})
-    [line] = [n for n in check(plugin, kind="plugin").safety["notLookedAt"] if "no text" in n]
-    assert "12 program files" in line
-    assert line.endswith("the largest: tools/t12.sh, tools/t11.sh, tools/t10.sh")
+    [line] = [n for n in check(plugin, kind="plugin").safety["notLookedAt"] if "mentions" in n]
+    assert line == (
+        "only partly looked at: 12 program files the plugin never mentions "
+        "(tools/t12.sh, tools/t11.sh, tools/t10.sh, ...)"
+    )
 
 
 def test_hidden_characters_hit_and_honest_ones_pass() -> None:

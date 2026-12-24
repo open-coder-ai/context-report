@@ -275,7 +275,10 @@ def _can_do(looked: dict[str, Any]) -> list[str]:
     lines.extend(f"    {printable(line)}" for line in safety.told(looked, _MOST_SHOWN))
     if not looked["facts"]:
         lines.append("    nothing of the kinds looked for was seen")
-    lines.extend(f"    not looked at: {n}" for n in looked["notLookedAt"])
+    lines.extend(
+        f"    {printable(n) if n.startswith('only partly') else f'not looked at: {printable(n)}'}"
+        for n in looked["notLookedAt"]
+    )
     lines.append("")
     return lines
 

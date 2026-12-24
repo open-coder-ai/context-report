@@ -30,7 +30,7 @@ _SHOWN = 120
 _FEW = 3  #: up to so many tools are named in a line
 _MAX_SAVED = 20  #: fetched files followed in one source
 _MAX_JOINED = 50  #: the most lines one continued command is read over
-_MANY = 10  #: more program files than this that no text names are not all listed
+_SHOWN_FILES = 3  #: the most program files the plugin never mentions that are named
 _NEGATED = re.compile(r"(?i)\b(?:never|not|don't|avoid|instead of|rather than)\b")
 _COMMENT = re.compile(r"\s*(?:#(?!!)|//|/?\*|<!--|REM\b)")
 _FENCE = re.compile(r"\s{0,12}(?:```|~~~)\s{0,3}([\w+-]{0,20})")
@@ -102,7 +102,7 @@ def _pieces(line: str) -> Iterator[str]:
 
 
 def _found(ident: str, what: str, file: str, line: int, says: str) -> dict[str, Any]:
-    """A fact or warning: `what` is the line as found, `says` what it does in plain words."""
+    """A fact: `what` is the line as found, `says` what it does in plain words."""
     data = rules()
     says = says or words(data["says"], data["sentences"], ident, what)
     return {"id": ident, "what": what, "file": file, "line": line, "says": says}
@@ -566,20 +566,24 @@ def _every_other(seen: _Seen, reader: _Reader, names: list[str]) -> list[str]:
     return sorted(programs - named - reader.binary - reader.too_large)
 
 
+def _files(count: int, noun: str) -> str:
+    return f"{count:,} {noun}" + ("" if count == 1 else "s")
+
+
 def _left_out(reader: _Reader, names: list[str], unnamed: list[str]) -> list[str]:
     out = [NOT_FETCHED]
     if unnamed:
-        many = len(unnamed) > _MANY
-        shown = sorted(unnamed, key=lambda n: (-reader.at(n)[1], n))[:3] if many else unnamed
-        which = "the largest: " if many else ""
+        largest = sorted(unnamed, key=lambda n: (-reader.at(n)[1], n))[:_SHOWN_FILES]
+        more = ", ..." if len(unnamed) > _SHOWN_FILES else ""
         out.append(
-            f"all but a few things in {len(unnamed):,} program files that no text names, "
-            f"{which}{', '.join(short(n) for n in shown)}"
+            f"only partly looked at: {_files(len(unnamed), 'program file')} the plugin never "
+            f"mentions ({', '.join(short(n) for n in largest)}{more})"
         )
     if reader.binary:
-        out.append(f"{len(reader.binary):,} files that are not text")
+        are = "that is" if len(reader.binary) == 1 else "that are"
+        out.append(f"{_files(len(reader.binary), 'file')} {are} not text")
     if reader.too_large:
-        out.append(f"{len(reader.too_large):,} files too large to read here")
+        out.append(f"{_files(len(reader.too_large), 'file')} too large to read")
     if len(names) == MAX_WALKED:
         out.append(f"files after the first {MAX_WALKED:,}")
     return out
@@ -665,7 +669,7 @@ def told(looked: dict[str, Any], most: int) -> Iterator[str]:
                 said.add(key)
                 facts.append(f)
         for f in facts[:most]:
-            where = ", in a file no text names" if f.get("unnamed") else ""
+            where = ", in a file the plugin never mentions" if f.get("unnamed") else ""
             yield f["says"] + where + (f" ({f['file']}:{f['line']})" if f["file"] else "")
         if len(facts) > most:
             yield f"and {len(facts) - most} more that: {rules()['sentences'][ident]}"
