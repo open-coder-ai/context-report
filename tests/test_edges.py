@@ -136,7 +136,7 @@ def test_the_command_loads_nothing_from_the_folder_it_is_started_in(
 
     run("check", "--json", str(plugin))
     folder = run("handover", str(plugin)).splitlines()[1].split('"')[1]
-    assert run("answer", folder, given='{"plugin": "p"}') == "Saved.\n"
+    assert run("answer", folder) == "Saved.\n"
     assert not mark.exists()
 
 

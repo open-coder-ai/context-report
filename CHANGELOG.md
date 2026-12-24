@@ -7,9 +7,12 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
 ### Added
 
-- `handover` writes what a checker is to do into a file and prints two lines; `order` prints it, `answer` saves what the
-  checker found beside it, and `result` prints that. The `check-plugin` skill and its checker use them, so that no file
-  tool has to open the temporary folder. A second check names the folder of the first.
+- `handover` writes what a checker is to do into a file and prints two lines; `order` prints it, `check --into` saves
+  what the tool found beside it, `answer` saves the checker's remarks, and `result` prints both. The `check-plugin`
+  skill and its checker use them, so that no file tool has to open the temporary folder. A second check names the folder
+  of the first.
+- The findings are saved by the check itself: if the checker's remarks can't be saved, you still get them, and the skill
+  says that the remarks are missing. The remarks are plain marked lines, which the agent's permission check reads.
 
 ### Changed
 

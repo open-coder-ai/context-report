@@ -31,14 +31,19 @@ temporary folder. The files hide nothing from a filter that looks at what agents
 | :--- | :--- |
 | `handover PLUGIN` | Writes `order.md` into a new folder of the system's temporary folder and prints the two lines to start a checker with. Options: `--agents`, `--start-hooks` (only after the person agreed), `--command`, `--fixed-since FOLDER` (an earlier check's folder, or a file), `--instructions FILE`. |
 | `order FOLDER` | Prints the order. |
-| `answer FOLDER` | Reads one JSON object with a `plugin` field on standard input and saves it as `answer.json` in `FOLDER`, beside the order. It prints `Saved.`, or an error that repeats nothing of the input. |
-| `result FOLDER` | Prints the saved answer. |
+| `check PLUGIN --into FOLDER` | The checker's check: also saves what was found in `FOLDER`, when its order is for that plugin. |
+| `answer FOLDER` | Reads the checker's remarks on standard input and saves them. Each starts with the order's mark, then `does`, `fix`, `planted`, `earlier`, `error` or `note`, and `:`; other lines go on with the remark before. It prints `Saved.`, or an error that repeats nothing of the input. |
+| `result FOLDER` | Prints what the check saved, and the remarks when they are there, after a line for each that says so. For a `planted` remark that names `FILE:LINE` it adds that line of the plugin. |
 
-`order`, `answer` and `result` take only a folder that `handover` made: directly in the temporary folder, reached
-through no link, the current user's, and holding an order. They open no other file.
+The findings do not depend on the remarks. The remarks are plain lines because the agent's permission check reads a
+command that holds text: Claude Code 2.1.358 in its default mode refused one with a quote after `{`, with a backslash
+before a space or a line break, with an unusual space, or of about 11,000 characters.
 
-The order holds the command that saves the answer. That command ends with a word made fresh for each order, so that
-text copied from a plugin cannot end it early.
+`order`, `answer`, `result` and `--into` take only a folder that `handover` made: directly in the temporary folder,
+reached through no link, the current user's, and holding an order. They open no other file.
+
+The order holds the command that saves the remarks. That command ends with a word made fresh for each order, and each
+remark starts with another, so that text copied from a plugin cannot end it early or add a remark.
 
 ## check
 
