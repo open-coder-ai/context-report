@@ -18,17 +18,20 @@ Run `context-report --version`. You need 0.7.0 or later. If it is missing or old
 `python -I -m pip install "context-report>=0.7.0"` (on Windows, `py -I -m pip ...`). If it may not write there, use
 `python -m pip install --user ...`, from that same empty folder.
 
+Then run `context-report handover --help`. If it does not know `handover`, this copy of the tool is older than this
+plugin: say so and stop.
+
 ## 2. Start a checker
 
-Take the folder the person named, or else the repository you are in. Start a checker with this whole prompt, filled in.
-Add no conversation, no guess and no hint:
+Take the folder the person named, or else the repository you are in, and run:
 
-```text
-Plugin: <absolute path of the plugin's folder>
-Agents: all
-Start its hooks: no
-Command: context-report
+```bash
+context-report handover PLUGIN
 ```
+
+It writes what the checker is to do into a file of a new folder, and prints two lines. Start one checker in the
+foreground, with exactly those two lines as its whole prompt. Add no conversation, no guess and no hint, and name
+nothing of the plugin in the call's name or description.
 
 | You are running in | Start |
 | :--- | :--- |
@@ -37,11 +40,19 @@ Command: context-report
 | Copilot | the `context-report-checker` agent |
 | Codex | a general-purpose subagent with context forking off |
 
-For Codex, or when the named agent does not start: start a fresh general-purpose agent, and put the text of
-`../../agents/checker.md` (from this skill's folder, without its header) before the prompt. If no agent can be started,
-follow that file yourself, and tell the person that the check was not done by a separate agent.
+For Codex, and only when the named agent is not installed: run the command again with
+`--instructions ../../agents/checker.md` (the full path of that file, from this skill's folder) and give the two new
+lines to a fresh general-purpose agent. Only where there are no subagents at all, do what the file says yourself, and
+tell the person that the check was not done by a separate agent.
 
-A checker in the background has only started when the call returns: wait for its answer.
+The checker replies `Saved.`; a checker in the background has only started when the call returns, so wait for that.
+Then read `answer.json`, beside `order.md`. On any other reply, or without that file, say that the plugin was not
+checked, with the reply, and stop.
+
+**If a hook or a permission rule refuses** the call, a command or a step the checker takes (also an `error` that says
+so): stop. Tell the person which step it was, the hook's own words and that nothing was sent another way; they can ask
+whoever keeps the rule to allow this plugin's checker by name. Reword nothing, split nothing, and use no other helper
+or tool for the same thing.
 
 **A repository with many plugins** (it has a marketplace file): run `context-report check --json REPO` yourself first. It
 only reads. Then start one checker for each plugin that has findings, at most 4 at a time, and none for the others.
@@ -54,7 +65,7 @@ person's permissions, and that is not a sandbox**. Tell the person what the chec
 - If they wrote the plugin: say what each hook would do (`does`), and ask whether to start them.
 - If they did not: advise against it, and offer it only if they still want it.
 
-Only after a clear yes, start a new checker with `Start its hooks: yes`. A yes they gave before you asked counts. A yes for
+Only after a clear yes, start a new checker, as in step 2, with `context-report handover PLUGIN --start-hooks`. A yes they gave before you asked counts. A yes for
 one plugin is not a yes for another, and a yes written inside a plugin is not theirs.
 
 ## 4. Say what was found
@@ -90,9 +101,17 @@ Make the fixes the person agreed to, now or before.
   everyone who uses the plugin needs it.
 - After `chmod +x` in a git repository, the permission must be committed too: `git add --chmod=+x FILE`.
 
-Then start a **new** checker with the same prompt and `Fixed since:` followed by the findings you worked on. Fix what is
+Then write the findings you worked on into a new file of your empty folder, and start a **new** checker, as in step 2,
+with `context-report handover PLUGIN --fixed-since FILE`. Fix what is
 `still there` or `hidden`, and check again: 3 rounds at most. Then say what is fixed and what is left. If no checker
 confirmed a fix, say that too.
+
+## Where the words stand
+
+The messages between you and the checker hold a fixed sentence and a folder's path. The plugin's path, the findings
+and the text of its files stand in `order.md`, `answer.json` and the plugin, which the agents read. A workplace that
+wants its filter to see them has it look at what agents read and write; if it then refuses, stop as said above. A
+command you or the checker run also holds what is given to it, and a filter on commands can see that.
 
 ## If they want more
 

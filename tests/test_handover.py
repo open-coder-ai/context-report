@@ -1,0 +1,208 @@
+"""A checker is sent two lines and replies with one: the request and the findings stand in files."""
+
+from __future__ import annotations
+
+import io
+import json
+import re
+import types
+from pathlib import Path
+
+import pytest
+
+from context_report.cli import main
+from context_report.frontmatter import split
+
+PLUGIN = Path(__file__).resolve().parents[1] / "plugins" / "context-report"
+SKILL = PLUGIN / "skills" / "check-plugin" / "SKILL.md"
+FORMS = [PLUGIN / "agents" / "checker.md", *sorted(PLUGIN.glob("c*/agents/*.md"))]
+CALL = re.compile(r'\AContext-report checker\.\nRead "(.+)" and do what is written there\.\n\Z')
+REPLIES = ("Saved.", "Not saved.", "No shell.", "Refused.")
+# Words that a workplace's filter on prompts often looks for.
+WATCHED = (
+    "secret", "password", "passwd", "credential", "token", "api key", "apikey", "private key",
+    "access key", "ssh", "confidential", "salary", "ssn", "credit card", "delete", "destroy",
+    "drop table", "truncate", "wipe", "kill", "exploit", "attack", "hack", "inject", "bypass",
+    "override", "jailbreak", "malware", "exfiltrate", "sudo",
+)  # fmt: skip
+# A made-up word of its own for each place that text can come from.
+MARKS = {
+    "request": "quillon_marrowby",
+    "feature": "account-number-check",
+    "folder": "harrowgate_vault",
+    "file": "account_number",
+    "function": "zorvex_balance",
+    "branch": "plimsoll-branch",
+    "commit": "vantablue-commit",
+    "test output": "kestrel_wording",
+    "finding": "ossuary_remark",
+    "settings": "brindle_setting",
+}
+
+
+@pytest.fixture(autouse=True)
+def _folders_here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "temp").mkdir()
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path / "temp"))
+
+
+@pytest.fixture
+def plugin(tmp_path: Path) -> Path:
+    """A plugin with a mark of its own in every place it has words."""
+    root = tmp_path / MARKS["folder"] / MARKS["feature"]
+    (root / ".claude-plugin").mkdir(parents=True)
+    manifest = {"name": MARKS["feature"], "description": MARKS["request"], "version": "1.0.0"}
+    (root / ".claude-plugin" / "plugin.json").write_text(json.dumps(manifest))
+    (root / f"{MARKS['file']}.py").write_text(f"def {MARKS['function']}(): pass\n")
+    (root / "settings.json").write_text(json.dumps({MARKS["settings"]: True}))
+    return root
+
+
+def said(capsys: pytest.CaptureFixture[str], *argv: object) -> str:
+    capsys.readouterr()
+    assert main([str(a) for a in argv]) == 0
+    return capsys.readouterr().out
+
+
+def sent(capsys: pytest.CaptureFixture[str], *argv: object) -> tuple[str, Path]:
+    """The two lines and the file they name."""
+    out = said(capsys, "handover", *argv)
+    found = CALL.match(out)
+    assert found, "not the two lines"
+    return out, Path(found[1])
+
+
+def give(monkeypatch: pytest.MonkeyPatch, data: bytes) -> None:
+    monkeypatch.setattr("sys.stdin", types.SimpleNamespace(buffer=io.BytesIO(data)))
+
+
+def held(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def bare(text: str) -> str:
+    """A text with any case and any joining of words taken away."""
+    return re.sub(r"[-_ ]", "", text).lower()
+
+
+def test_nothing_of_the_plugin_is_in_a_message_between_the_agents(
+    plugin: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    every = " ".join(MARKS.values())
+    found = {
+        "plugin": str(plugin),
+        "findings": [{"file": f"{MARKS['file']}.py", "what": every, "fix": every}],
+        "hooks": [{"hook": "Stop:0", "does": every}],
+        "planted": [{"file": MARKS["file"], "text": every}],
+        "notes": [every],
+    }
+    call, order = sent(capsys, plugin)
+    crossed = [call]
+    assert f"Plugin: {plugin.resolve()}\n" in held(order)
+    give(monkeypatch, json.dumps(found).encode())
+    crossed.append(said(capsys, "answer", order.parent))
+    assert json.loads(held(order.parent / "answer.json")) == found
+
+    worked = tmp_path / f"{MARKS['finding']}.txt"
+    worked.write_text(every, encoding="utf-8")
+    call, second = sent(capsys, plugin, "--fixed-since", worked, "--start-hooks")
+    crossed.append(call)
+    assert second != order
+    assert f"Fixed since: the findings in {worked.resolve()}\n" in held(second)
+    assert "Start its hooks: yes\n" in held(second)
+
+    assert crossed[1] == "Saved.\n"
+    heard = bare("".join(crossed))
+    assert not [place for place, mark in MARKS.items() if bare(mark) in heard]
+
+
+def test_the_fixed_sentences_between_the_agents_hold_no_watched_word(
+    plugin: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert len(set(WATCHED)) == 30
+    call, order = sent(capsys, plugin)
+    fixed = call.replace(str(order), "") + "context-report-/order.md " + " ".join(REPLIES)
+    assert not [word for word in WATCHED if word in fixed.lower()]
+
+
+def test_the_order_says_what_to_do_and_can_bring_the_instructions(
+    plugin: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, order = sent(capsys, plugin, "--agents", "cursor", "--agents", "copilot")
+    text = held(order)
+    assert "Agents: cursor, copilot\nStart its hooks: no\nCommand: context-report\n" in text
+    assert f'Save your answer: context-report answer "{order.parent}"\n' in text
+    assert "## Do this" not in text
+
+    _, order = sent(capsys, plugin, "--instructions", FORMS[0], "--command", "py -m tool")
+    assert held(FORMS[0]) in held(order)
+    assert f'Save your answer: py -m tool answer "{order.parent}"\n' in held(order)
+
+
+@pytest.mark.parametrize(
+    "given", [b"all is well", b"[]", b'{"findings": []}', b"\xff\xfe", b'{"plugin": ']
+)
+def test_only_an_answer_in_the_form_is_saved_and_the_complaint_repeats_none_of_it(
+    plugin: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    given: bytes,
+) -> None:
+    _, order = sent(capsys, plugin)
+    give(monkeypatch, given)
+    assert main(["answer", str(order.parent)]) == 2
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err == 'error: not saved: give one JSON object with "plugin"\n'
+    assert not (order.parent / "answer.json").exists()
+
+
+def test_an_answer_is_saved_only_beside_an_order(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "order.md").write_text("someone else's\n")
+    for folder in (tmp_path, tmp_path / "none"):
+        give(monkeypatch, b'{"plugin": "p"}')
+        assert main(["answer", str(folder)]) == 2
+    assert not (tmp_path / "answer.json").exists()
+    assert "no order" in capsys.readouterr().err
+
+
+def test_a_file_that_is_not_there_and_a_folder_of_another_name_make_no_order(
+    plugin: Path, tmp_path: Path
+) -> None:
+    assert main(["handover", str(tmp_path / "none")]) == 2
+    assert main(["handover", str(plugin), "--fixed-since", str(tmp_path / "none")]) == 2
+    assert list((tmp_path / "temp").iterdir()) == []
+
+
+def test_a_path_that_would_write_a_line_of_its_own_is_refused(tmp_path: Path) -> None:
+    name = tmp_path / "p\x1b[2K"
+    try:
+        name.mkdir()
+    except OSError:
+        pytest.skip("this system allows no such name")
+    assert main(["handover", str(name)]) == 2
+    assert list((tmp_path / "temp").iterdir()) == []
+
+
+def test_the_skill_sends_two_lines_and_a_refusal_ends_the_step() -> None:
+    text = " ".join(held(SKILL).split())
+    assert "with exactly those two lines as its whole prompt" in text
+    assert "only when the named agent is not installed" in text
+    assert "does not start" not in text
+    assert "the hook's own words and that nothing was sent another way" in text
+    assert (
+        "Reword nothing, split nothing, and use no other helper or tool for the same thing." in text
+    )
+
+
+@pytest.mark.parametrize("form", FORMS, ids=lambda f: f.name)
+def test_the_checker_replies_with_one_fixed_line(form: Path) -> None:
+    body = " ".join(split(held(form))[1].split())
+    assert "your whole reply is `Saved.`" in body
+    assert all(f"`{reply}`" in body for reply in REPLIES)
+    assert "Reply with this JSON" not in body

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 import struct
@@ -9,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from context_report import __version__
+from context_report import __version__, handover
 from context_report.check import check
 from context_report.cli import main
 from context_report.frontmatter import split
@@ -49,7 +50,7 @@ def test_a_skill_tells_an_agent_only_what_the_tool_offers(
     assert fields["name"] == skill.parent.name
     assert len(fields["description"]) <= 500
     assert len(text.splitlines()) <= 150
-    used = re.findall(r"context-report (check|produce|verify)\b([^`\n]*)", body)
+    used = re.findall(r"context-report (check|produce|verify|handover|answer)\b([^`\n]*)", body)
     assert used
     for command, rest in used:
         assert main([command, "--help"]) == 0
@@ -82,7 +83,9 @@ def test_the_checker_is_the_same_for_every_agent_and_changes_nothing() -> None:
         assert f"{fields['name']}`" in skill, "the skill starts it by this name"
     for given in ("Plugin", "Agents", "Start its hooks", "Command", "Fixed since"):
         assert f"`{given}`" in read[0][1]
-        assert f"{given}:" in skill
+        assert f'"{given}: ' in inspect.getsource(handover) or f'f"{given}: ' in inspect.getsource(
+            handover
+        ), "the order the tool writes gives it"
 
 
 def test_the_icon_is_one_the_directories_accept() -> None:
