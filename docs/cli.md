@@ -39,6 +39,7 @@ An entry in `checked`:
 | `findings` | A list of `{severity, path, message, fix, detail, over_limit}`. `severity` is `problem` or `warning`; `path` is relative to `folder`; `detail` is a parser's own words, or empty; `over_limit` is true for a problem that is only more than a limit you set. |
 | `hooks` | For each hook, named `EVENT:NUMBER` from 0, its `status` and a `detail`. |
 | `tokens` | About how many tokens it adds to the context, and when; the next table explains it. `null` when it holds no text for the model. |
+| `safety` | What the files can do on the computer, listed, never a finding: `facts`, each `{id, says, what, file, line}` (`says` in plain words, `what` the line as found), `more` (facts left out after 500) and `notLookedAt`. |
 
 The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three largest are named:
 

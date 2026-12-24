@@ -3,6 +3,16 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
+## [Unreleased]
+
+### Added
+
+- `check` lists what a plugin's files can do on your computer: hooks, tool servers, what may run without asking,
+  addresses, packages, places written outside its folder, invisible characters, a file that is downloaded and run,
+  keys that are read, a safety check turned off, a sentence that tells the agent to keep something from you.
+  Nothing is run or fetched. It is a list: it adds no warning and never changes the exit code. `--json` and
+  `--html` have it.
+
 ## [0.6.0] - 2026-12-23
 
 0.5.1 was prepared and never published; what it had is in here.

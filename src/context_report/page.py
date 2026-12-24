@@ -12,7 +12,7 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from context_report import __version__, impact
+from context_report import __version__, impact, safety
 from context_report.produce.conformance import OLD_RULES_DAYS, rules_age, ruleset
 from context_report.produce.findings import PROBLEM, Checked, Finding
 from context_report.terminal import printable
@@ -105,6 +105,18 @@ def _context(tokens: dict[str, Any], target: str) -> str:
     return f'<div class="pair">{shown}</div><ul>{lines}</ul>'
 
 
+def _can_do(looked: dict[str, Any]) -> str:
+    out = ["<h4>What it can do on your computer</h4>"]
+    out.append("<p>Read from its files; nothing was run.</p>")
+    items = "".join(f"<li>{_text(line)}</li>" for line in safety.told(looked, 40))
+    out.append(f"<ul>{items}</ul>" if items else "")
+    if not looked["facts"]:
+        out.append("<p>Nothing of the kinds looked for was seen.</p>")
+    unseen = "".join(f"<li>{_text(n)}</li>" for n in looked["notLookedAt"])
+    out.append(f"<p>Not looked at:</p><ul>{unseen}</ul>")
+    return "".join(out)
+
+
 def _checked(c: Checked, ident: str) -> str:
     """One artifact for one agent: what needs attention, each hook, and the context it takes."""
     body = [f'<p class="who">{html.escape(c.kind)} for {html.escape(_agent(c.target))}</p>']
@@ -116,6 +128,8 @@ def _checked(c: Checked, ident: str) -> str:
         body.append("<h4>What it adds to the context</h4>" + _context(c.tokens, c.target))
     if c.hooks:
         body.append("<h4>Hooks</h4>" + _rows([_hook(i, h) for i, h in c.hooks.items()]))
+    if c.safety:
+        body.append(_can_do(c.safety))
     name = html.escape(printable(c.name))
     return f'<section class="sec" id="{ident}"><h3>{name}</h3>{"".join(body)}</section>'
 

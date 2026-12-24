@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from context_report import annotate, impact, page, terminal
+from context_report import annotate, impact, page, safety, terminal
 from context_report.locate import (
     DEFAULT_TARGET,
     kind_of,
@@ -236,9 +236,10 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
         unheard["mcp"] = mcp_list(path, target, manifest) or ""
         unheard["away"] = out_of_reach(path, target, manifest) if path.is_dir() else []
         found.extend(impact.over(limits, row, tokens or impact.NOTHING, target, alive, **unheard))
+    looked = safety.look(path, kind, target, [*parts, *more.parts], manifest)
     found.sort(key=lambda f: f.severity != PROBLEM)  # problems first, otherwise in file order
     folder = str(path if path.is_dir() else path.parent)
-    return Checked(path.resolve().name, kind, target, found, hooks, tokens, folder)
+    return Checked(path.resolve().name, kind, target, found, hooks, tokens, folder, looked)
 
 
 def _count(n: int, noun: str) -> str:
@@ -265,6 +266,23 @@ def _hooks_line(hooks: dict[str, dict[str, str]], *, ran: bool, startable: bool)
     return f"  Hooks    {len(hooks)} found: " + ", ".join(parts)
 
 
+#: The most lines of one kind the terminal shows; `--json` has them all.
+_MOST_SHOWN = 4
+
+
+def _can_do(looked: dict[str, Any]) -> list[str]:
+    lines = ["", "  What it can do on your computer (read from its files; nothing was run)"]
+    lines.extend(f"    {printable(line)}" for line in safety.told(looked, _MOST_SHOWN))
+    if not looked["facts"]:
+        lines.append("    nothing of the kinds looked for was seen")
+    lines.extend(
+        f"    {printable(n) if n.startswith('only partly') else f'not looked at: {printable(n)}'}"
+        for n in looked["notLookedAt"]
+    )
+    lines.append("")
+    return lines
+
+
 def _render(c: Checked, *, ran: bool) -> str:
     lines = [f"{printable(c.name)}: {c.kind} for {c.target}", ""]
     for f in c.findings:
@@ -285,6 +303,8 @@ def _render(c: Checked, *, ran: bool) -> str:
             for hook_id, h in c.hooks.items()
             if h["status"] == static.UNKNOWN
         )
+    if c.safety:
+        lines.extend(_can_do(c.safety))
     problems = sum(f.severity == PROBLEM for f in c.findings)
     warnings = len(c.findings) - problems
     lines.append(f"  Result   {_count(problems, 'problem')}, {_count(warnings, 'warning')}")
