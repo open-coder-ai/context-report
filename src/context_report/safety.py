@@ -210,6 +210,7 @@ class _Reader:
         self.read_names: set[str] = set()
         self.too_large: set[str] = set()
         self.binary: set[str] = set()
+        self.programs: dict[str, bool] = {}  # asked once: resolving a name is slow on Windows
 
     def text(self, name: str) -> str | None:
         path = file_inside(self.root, name)
@@ -424,14 +425,21 @@ def _named_programs(reader: _Reader, text: str, source: str) -> Iterator[str]:
             continue
         for base in (folder, ""):
             name = os.path.normpath(os.path.join(base, word))
-            if file_inside(reader.root, name) is not None and _is_program(reader, name):
+            if name not in reader.programs:
+                there = file_inside(reader.root, name) is not None
+                reader.programs[name] = there and _is_program(reader, name)
+            if reader.programs[name]:
                 yield Path(name).as_posix()
                 break
 
 
 def _programs(seen: _Seen, reader: _Reader, named_in: list[tuple[str, str]]) -> None:
     """Read every program that is named, and those they name."""
-    todo = [name for text, source in named_in for name in _named_programs(reader, text, source)]
+    todo = [
+        name
+        for text, source in dict.fromkeys(named_in)
+        for name in _named_programs(reader, text, source)
+    ]
     done: set[str] = set()
     while todo and len(done) < MAX_WALKED:
         name = todo.pop()
