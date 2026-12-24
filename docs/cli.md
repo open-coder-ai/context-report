@@ -7,6 +7,7 @@
 | `verify` | Checks a report and, with `--subject`, works out its rows again | only with `--run-hooks` | no |
 | `efficacy`, `run`, `judge` | Measure whether instructions change what a model does | `run`: yes | yes |
 | `compare`, `ingest-eval` | Read results that are already there | no | no |
+| `handover`, `order`, `answer`, `result` | Pass the `check-plugin` skill's request and its checker's answer through files | no | no |
 
 Where a command runs the plugin's code, it does so in a copy of the plugin and with your permissions. That is
 not a sandbox. `context-report COMMAND --help` lists every option.
@@ -18,6 +19,31 @@ not a sandbox. `context-report COMMAND --help` lists every option.
 | 0 | `check`: no problem found. `verify`: every check that was asked for holds. Others: done. |
 | 1 | `check`: a problem was found, a limit set with `--max-skill` or `--max-session` was passed, or there was a warning with `--strict`. `verify`: the report is not well-formed, is about something else, or has a row that is not true. |
 | 2 | It could not do what was asked: a file is missing, an option is wrong, no model was named. |
+
+## handover, order, answer and result
+
+The `check-plugin` skill and its checker run these; you don't need them to check a plugin. A message between two
+agents then holds a fixed sentence and a folder's path, and the request and the answer stand in files. The agents reach
+them through these commands, so that allowing `context-report` is enough: a file tool would ask before it reads the
+temporary folder. The files hide nothing from a filter that looks at what agents read and write.
+
+| Command | What it does |
+| :--- | :--- |
+| `handover PLUGIN` | Writes `order.md` into a new folder of the system's temporary folder and prints the two lines to start a checker with. Options: `--agents`, `--start-hooks` (only after the person agreed), `--command`, `--fixed-since FOLDER` (an earlier check's folder, or a file), `--instructions FILE`. |
+| `order FOLDER` | Prints the order. |
+| `check PLUGIN --into FOLDER` | The checker's check: also saves what was found in `FOLDER`, when its order is for that plugin. |
+| `answer FOLDER` | Reads the checker's remarks on standard input and saves them. Each starts with the order's mark, then `does`, `fix`, `planted`, `earlier`, `error` or `note`, and `:`; other lines go on with the remark before. It prints `Saved.`, or an error that repeats nothing of the input. |
+| `result FOLDER` | Prints what the check saved, and the remarks when they are there, after a line for each that says so. For a `planted` remark that names `FILE:LINE` it adds that line of the plugin. |
+
+The findings do not depend on the remarks. The remarks are plain lines because the agent's permission check reads a
+command that holds text: Claude Code 2.1.358 in its default mode refused one with a quote after `{`, with a backslash
+before a space or a line break, with an unusual space, or of about 11,000 characters.
+
+`order`, `answer`, `result` and `--into` take only a folder that `handover` made: directly in the temporary folder,
+reached through no link, the current user's, and holding an order. They open no other file.
+
+The order holds the command that saves the remarks. That command ends with a word made fresh for each order, and each
+remark starts with another, so that text copied from a plugin cannot end it early or add a remark.
 
 ## check
 

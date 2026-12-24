@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from context_report import annotate, impact, page, safety, terminal
+from context_report.handover import save_findings
 from context_report.locate import (
     DEFAULT_TARGET,
     kind_of,
@@ -359,6 +360,12 @@ def add_check_parser(subparsers: Any) -> None:
     p.add_argument(
         "--html", metavar="FILE", help="also write the result as a page to read or share"
     )
+    p.add_argument(
+        "--into",
+        metavar="FOLDER",
+        help="for the check-plugin skill's checker: also save what was found in a folder that "
+        "`handover` made for this plugin",
+    )
     form = p.add_mutually_exclusive_group()
     form.add_argument("--json", action="store_true", dest="as_json", help="print it as JSON")
     form.add_argument(
@@ -472,6 +479,25 @@ def _text(checked: list[Checked], listing: list[Finding], *, ran: bool) -> str:
     return "\n".join(parts).rstrip("\n")
 
 
+def _wrote(
+    args: argparse.Namespace,
+    checked: list[Checked],
+    listing: list[Finding],
+    linked: str,
+    doc: dict[str, Any],
+) -> bool:
+    """Write what `--html` and `--into` ask for; say why when one can't be written."""
+    try:
+        if args.html:
+            page.write(Path(args.html), checked, listing, ran=args.run, linked=linked)
+        if args.into:
+            save_findings(args.into, args.path, doc)
+    except OSError as exc:
+        print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
+        return False
+    return True
+
+
 def run_check(args: argparse.Namespace) -> int:
     try:
         # In the Action, what is checked has to be in the workspace the job checked out.
@@ -487,17 +513,12 @@ def run_check(args: argparse.Namespace) -> int:
             print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
         return 2
     failed = bool(listing) or any(not c.ok or (args.strict and c.findings) for c in checked)
-    if args.html:
-        try:
-            said = linked.said if linked else ""
-            page.write(Path(args.html), checked, listing, ran=args.run, linked=said)
-        except OSError as exc:
-            print(f"error: {printable(str(exc))}", file=sys.stderr)  # noqa: T201
-            return 2
+    doc = _document(checked, listing, passed=not failed)
+    if linked:
+        doc["link"] = {"path": linked.path, "to": linked.to}
+    if not _wrote(args, checked, listing, linked.said if linked else "", doc):
+        return 2
     if args.as_json:
-        doc = _document(checked, listing, passed=not failed)
-        if linked:
-            doc["link"] = {"path": linked.path, "to": linked.to}
         print(terminal.as_json(doc))  # noqa: T201
         return 1 if failed else 0
     text = _text(checked, listing, ran=args.run)

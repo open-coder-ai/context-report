@@ -169,3 +169,19 @@ def test_with_no_rules_the_row_says_so(tmp_path: Path, kind: str, target: str, s
     row = conformance_row(tmp_path, kind, target)
     assert row.result == NOT_AVAILABLE
     assert says in row.reasoning
+
+
+@pytest.mark.parametrize("part", ["skills/s/SKILL.md", "commands/c.md"])
+def test_a_missing_description_is_told_as_each_agent_treats_it(tmp_path: Path, part: str) -> None:
+    """Claude Code still lists such a part, by the first line of its text."""
+    _plugin(tmp_path)
+    (tmp_path / part).parent.mkdir(parents=True)
+    (tmp_path / part).write_text("---\nname: s\n---\nDoes the thing.\n")
+    (said,) = [message for _, message in _messages(tmp_path) if "description" in message]
+    assert said == (
+        "has no `description`: Claude Code shows the first line of its text instead, which may not "
+        "say when to use it"
+    )
+    if part.startswith("skills"):
+        (other,) = [m for _, m in _messages(tmp_path, "codex_cli") if "description" in m]
+        assert other == "has no `description`, which is how the model decides to use it"

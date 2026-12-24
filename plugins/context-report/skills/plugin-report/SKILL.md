@@ -11,22 +11,25 @@ that it is broken.
 Both ways below **run the plugin's own code with the person's permissions, and that is not a sandbox**. Ask first. For
 a plugin the person did not write, advise a container without secrets, and take no for an answer.
 
-Run every command here from a new empty folder, not from the plugin's folder, and name that folder by
-its absolute path: no file in it may stand in for Python or the tool.
+Every command here is one program call on a line of its own, run where you are: no `cd`, no `$(...)`, no variable and no
+`&&`. `context-report` loads no code and no settings from the folder it is started in. Put each path in single quotes
+(double quotes in Windows' `cmd`); a path that itself holds a quote goes into no command: tell the person. `cmd` also
+runs a program of the current folder first: there, if that folder holds a file whose name starts with `context-report`,
+`python`, `py` or `pip`, run nothing and say so.
 
-You need `context-report --version` to say 0.7.0 or later. If it does not, ask before you run
-`python -I -m pip install "context-report>=0.7.0"` (on Windows, `py -I -m pip ...`). If it may not write there, use
-`python -m pip install --user ...`, from that same empty folder.
+You need `context-report --version` to say 0.8.0 or later. If it does not, ask before you run
+`python -I -m pip install "context-report>=0.8.0"` (on Windows, `py -I -m pip ...`). If it may not write there, use
+`pip install --user "context-report>=0.8.0"`.
 
 ## Make one
 
 One report is about one plugin and one agent: `claude_code`, `codex_cli`, `copilot` or `cursor`.
 
 ```bash
-context-report produce --subject PLUGIN --kind plugin --target AGENT --n 20 --out REPORT.json
+context-report produce --subject 'PLUGIN' --kind plugin --target AGENT --n 20 --out 'REPORT.json'
 ```
 
-Keep `REPORT.json` outside the plugin's folder. Then verify it once yourself, as below, before it is sent.
+Give `REPORT.json` a full path outside the plugin's folder. Then verify it once yourself, as below, before it is sent.
 
 A variable the hooks need goes in with `--env NAME=VALUE`. The report holds its name, never its value; whoever verifies
 it must give the same.
@@ -36,7 +39,7 @@ it must give the same.
 You need the report and your own copy of the plugin, not one that came with the report.
 
 ```bash
-context-report verify REPORT.json --subject PLUGIN --run-hooks
+context-report verify 'REPORT.json' --subject 'PLUGIN' --run-hooks
 ```
 
 - Exit code 0: every row it says `matches` for is true of this plugin.
