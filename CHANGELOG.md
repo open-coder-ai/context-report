@@ -3,15 +3,21 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-24
 
 ### Added
 
-- `check` lists what a plugin's files can do on your computer: hooks, tool servers, what may run without asking,
-  addresses, packages, places written outside its folder, invisible characters, a file that is downloaded and run,
-  keys that are read, a safety check turned off, a sentence that tells the agent to keep something from you.
-  Nothing is run or fetched. It is a list: it adds no warning and never changes the exit code. `--json` and
-  `--html` have it.
+- `check` lists what a plugin's files can do on your computer: hooks, tool and language servers, background monitors,
+  commands put on the agent's shell path, install scripts, what may run without asking, addresses, packages, places
+  written outside its folder, invisible characters, a file that is downloaded and run, keys that are read, a safety
+  check turned off, a sentence that tells the agent to keep something from you. Nothing is run or fetched. It is a
+  list: it adds no warning and never changes the exit code. `--json` and `--html` have it.
+- What can run and was not read is named, with its reason. "Nothing of the kinds looked for was seen" is said only
+  when there is no such line.
+- A marketplace entry's own hooks, servers and parts are read, and so are the programs a command names and what they
+  load from the plugin.
+- Where a plugin has more facts than are listed, their number is said by kind.
+- `check` says when the path is a link and where it leads. In the GitHub Action a link out of the workspace fails.
 
 ### Changed
 
@@ -19,14 +25,12 @@ Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
   never through a link and never over a file context-report did not write.
 - The digest of a folder covers the links inside it, by name and target. A report made by 0.6.0 or earlier for a
   plugin with links no longer verifies, and `verify` says why: make it again.
-- `check` says when the path is a link and where it leads; in the GitHub Action a link out of the workspace fails.
-- Facts found and not listed are counted on the terminal and the page.
-- The skills run every command from a folder of its own.
+- The skills run their commands from a new empty folder.
 
 ### Fixed
 
 - Front matter that stands for very much through YAML aliases is reported, whichever field holds it.
-- A manifest's `"skills": true` is reported instead of ending the check, and so is a wrong `mcpServers`.
+- A manifest's `"skills": true` is reported and the check goes on, and so is a `mcpServers` of the wrong type.
 
 ## [0.6.0] - 2026-12-23
 
@@ -353,6 +357,7 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
+[0.7.0]: https://github.com/open-coder-ai/context-report/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/open-coder-ai/context-report/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/open-coder-ai/context-report/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/open-coder-ai/context-report/compare/v0.3.0...v0.4.0

@@ -14,8 +14,8 @@ a plugin the person did not write, advise a container without secrets, and take 
 Run every command here from a new empty folder, not from the plugin's folder, and name that folder by
 its absolute path: no file in it may stand in for Python or the tool.
 
-You need `context-report --version` to say 0.6.0 or later. If it does not, ask before you run
-`python -I -m pip install "context-report>=0.6.0"` (on Windows, `py -I -m pip ...`). If it may not write there, use
+You need `context-report --version` to say 0.7.0 or later. If it does not, ask before you run
+`python -I -m pip install "context-report>=0.7.0"` (on Windows, `py -I -m pip ...`). If it may not write there, use
 `python -m pip install --user ...`, from that same empty folder.
 
 ## Make one

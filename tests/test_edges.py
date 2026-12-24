@@ -273,9 +273,9 @@ def test_a_path_with_no_link_says_nothing_of_links(capsys) -> None:
 
 
 def test_facts_left_out_are_counted() -> None:
-    assert facts_left_out({"more": 0}) == facts_left_out({"more": {}}) == ""
+    assert facts_left_out({"more": 0, "moreByKind": {}}) == ""
     assert facts_left_out({"more": 1}) == "1 more fact found and not listed here"
-    said = facts_left_out({"more": {"unheard-of": 1200, "other": 0}})
+    said = facts_left_out({"more": 1200, "moreByKind": {"unheard-of": 1200}})
     assert said == "1,200 more facts found and not listed here (1,200 that: unheard-of)"
 
 

@@ -62,7 +62,8 @@ Tokens for claude_code are estimates: words and marks times 1.5, measured with o
 ```
 
 Under **What it can do on your computer**, `check` lists what it read in the plugin's files, such as the commands it runs
-and the addresses it calls; it runs nothing for this and does not see everything.
+and the addresses it calls; it runs nothing for this and does not see everything. What can run and was not read is
+named, with its reason ([what is read and what is not](docs/cli.md#check)).
 
 **`--run` runs the plugin's own code, with your permissions.** It works in a copy, so the plugin stays as it
 was, but a copy is not a sandbox: use `--run` only on code you trust. Without it, `check` only reads files.

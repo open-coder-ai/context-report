@@ -108,12 +108,11 @@ def _context(tokens: dict[str, Any], target: str) -> str:
 
 def facts_left_out(looked: dict[str, Any]) -> str:
     """One line for the facts found and not listed: how many, and of which kinds. "" when none."""
-    more = looked.get("more") or 0
-    sentences = safety.rules()["sentences"]
-    kinds = more if isinstance(more, dict) else {}
-    total = sum(kinds.values()) if isinstance(more, dict) else more
+    total = looked.get("more", 0)
     if not total:
         return ""
+    sentences = safety.rules()["sentences"]
+    kinds = looked.get("moreByKind", {})
     each = "; ".join(f"{n:,} that: {sentences.get(k, k)}" for k, n in kinds.items() if n)
     said = f"{_count(total, 'more fact')} found and not listed here"
     return f"{said} ({each})" if each else said
