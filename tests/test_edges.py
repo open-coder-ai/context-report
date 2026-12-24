@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -46,16 +47,96 @@ def _agent(root: Path, block: str) -> Path:
 
 # --- the skills run nothing that the folder looked at could stand in for
 
+CHECKERS = [
+    ROOT / "plugins" / "context-report" / form
+    for form in (
+        "agents/checker.md",
+        "copilot/agents/context-report-checker.agent.md",
+        "cursor/agents/context-report-checker.md",
+    )
+]
+
 
 @pytest.mark.parametrize("skill", SKILLS, ids=lambda p: p.parent.name)
 def test_a_skill_installs_apart_from_the_folder_looked_at(skill: Path) -> None:
     text = skill.read_text(encoding="utf-8")
-    assert "from a new empty folder" in text
-    commands = re.findall(r"`((?:python3?|py) [^`]*pip install[^`]*)`", text)
+    commands = re.findall(r"`((?:python3?|py|pip3?) [^`]*install [^`]*)`", text)
     assert commands
     for command in commands:
-        # isolated, or the fallback that is told to be run from the empty folder
-        assert " -I -m " in command or "--user" in command, command
+        # isolated, or `pip` itself: an installed command does not import from the folder
+        assert " -I -m " in command or command.startswith("pip install --user "), command
+    plain = " ".join(text.split())
+    assert "holds a file whose name starts with `context-report`, `python`, `py` or `pip`" in plain
+
+
+def _commands(text: str) -> list[str]:
+    """What a text tells an agent to run: the lines of its `bash` blocks and quoted commands."""
+    blocks = re.findall(r"```bash\n(.*?)```", text, re.DOTALL)
+    quoted = re.findall(r"`((?:context-report|python3?|py|pip3?|git) [^`\n]*)`", text)
+    return [line for block in blocks for line in block.splitlines()] + quoted
+
+
+@pytest.mark.parametrize("text", [*SKILLS, *CHECKERS], ids=lambda p: p.parts[-2] + "/" + p.name)
+def test_every_command_is_one_program_call(text: Path) -> None:
+    """A permission check can't read a chain or a substitution, and asks before it starts."""
+    found = _commands(text.read_text(encoding="utf-8"))
+    assert found
+    for command in found:
+        assert not re.search(r"\$|&&|\|\||;|\||^\s*cd ", command), command
+
+
+def test_a_findings_text_goes_into_a_file_by_the_file_tool_only() -> None:
+    (skill,) = [s for s in SKILLS if s.parent.name == "check-plugin"]
+    plain = " ".join(skill.read_text(encoding="utf-8").split())
+    said = "goes into a file only with your file tool, never through a shell command."
+    assert said in plain
+
+
+def _hostile_folder(folder: Path) -> Path:
+    """A folder with code and settings that would leave a mark if anything loaded them."""
+    mark = folder / "ran"
+    trap = f"open({str(mark)!r}, 'w').close()\n"
+    # not `context_report`: a PYTHONPATH that names the folder lets it replace the tool itself,
+    # before any code of the tool runs
+    names = ("yaml", "jsonschema", "json", "argparse", "pathlib", "tempfile")
+    _put(folder, {f"{name}.py": trap for name in names})
+    settings = ("pyproject.toml", "setup.cfg", ".env", "context-report.json", "pip.conf")
+    _put(folder, {name: "[context-report\nnot settings" for name in settings})
+    return mark
+
+
+@pytest.mark.parametrize("pythonpath", [None, os.pathsep + os.devnull, "."])
+def test_the_command_loads_nothing_from_the_folder_it_is_started_in(
+    tmp_path: Path, pythonpath: str | None
+) -> None:
+    tool = shutil.which("context-report", path=str(Path(sys.executable).parent))
+    assert tool, "the package is installed with its command"
+    here, temp = tmp_path / "here", tmp_path / "temp"
+    temp.mkdir()
+    plugin = _plugin(tmp_path / "looked-at")
+    mark = _hostile_folder(here)
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    env |= {"TMPDIR": str(temp), "TEMP": str(temp), "TMP": str(temp)}
+    if pythonpath is not None:
+        env["PYTHONPATH"] = pythonpath
+
+    def run(*words: str, given: str = "") -> str:
+        done = subprocess.run(  # noqa: S603 -- the installed command, fixed words
+            [tool, *words],
+            check=False,
+            cwd=here,
+            env=env,
+            input=given,
+            capture_output=True,
+            text=True,
+        )
+        assert done.returncode in (0, 1), done.stderr
+        return done.stdout
+
+    run("check", "--json", str(plugin))
+    order = run("handover", str(plugin)).splitlines()[1].split('"')[1]
+    assert run("answer", str(Path(order).parent), given='{"plugin": "p"}') == "Saved.\n"
+    assert not mark.exists()
 
 
 def test_the_isolated_install_line_reads_no_module_of_the_folder(tmp_path: Path) -> None:

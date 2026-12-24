@@ -21,9 +21,11 @@ Your prompt names a file, `order.md`. Read it. It gives you:
 
 ## Do this
 
-1. From a folder outside `Plugin`, where your shell lets you move (Windows' `cmd` runs a program of the current
-   folder first), run `context-report check --json PLUGIN`, with `--target AGENT` for each agent named. Add `--run` only when
-   `Start its hooks` is `yes`. Then its hooks run with the person's permissions, which is what they agreed to. Run it once.
+1. Run `context-report check --json 'PLUGIN'` where you are, with `--target AGENT` for each agent named. Every command
+   is one program call: no `cd`, no `$(...)`, no variable, no `&&`. Put the path in single quotes (double quotes in
+   Windows' `cmd`); if it holds a quote itself, leave it out of every command and save that in `error`. Add `--run` only
+   when `Start its hooks` is `yes`. Then its hooks run with the person's permissions, which is what they agreed to. Run it
+   once.
    If the exit code is 2, save an answer with `plugin` and `error` and stop there.
 2. Read each script that a hook starts, when it is in the plugin. Note in one sentence what it does: what it reads,
    changes, sends or refuses. Note when it does nothing a person could see. Do not run it yourself.

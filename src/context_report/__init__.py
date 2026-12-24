@@ -6,6 +6,15 @@ one): everything in `__all__`. Anything else in this package is an implementatio
 
 from __future__ import annotations
 
+import os
+import sys
+
+# The command may be started in a stranger's folder. An empty or relative entry in PYTHONPATH puts
+# that folder on the import path, so it is taken off before anything else is loaded. Only for the
+# command: a program that imports this package keeps its own path.
+if os.path.basename(sys.argv[0] if sys.argv else "").startswith("context-report"):
+    sys.path[:] = [p for p in sys.path if os.path.realpath(p or ".") != os.path.realpath(".")]
+
 # Set before the submodule imports below: produce.run reads context_report.__version__ at
 # import time (it stamps producer.version), so this name must exist first or those imports
 # circle back into a not-yet-initialized module.
