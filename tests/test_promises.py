@@ -81,3 +81,22 @@ def test_the_page_loads_nothing_and_tells_the_browser_to_load_nothing(tmp_path: 
         '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
         "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" in page
     )
+
+
+def _held(top: Path) -> dict[str, bytes]:
+    """Every file under top with its bytes, and every folder."""
+    return {
+        p.relative_to(top).as_posix(): p.read_bytes() if p.is_file() else b""
+        for p in top.rglob("*")
+    }
+
+
+def test_check_without_run_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """README: "Without it, `check` only reads files"."""
+    plugin = _plugin(tmp_path / "p")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    before = _held(tmp_path)
+    assert main(["check", str(plugin)]) == 0
+    assert main(["check", str(plugin), "--json"]) == 0
+    assert _held(tmp_path) == before
