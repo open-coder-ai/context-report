@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from typing import Protocol
 
 from context_report.efficacy import prompts
 
+_VERDICTS = {"yes": True, "no": False}
 _NO_VERDICT = "could not parse a YES/NO verdict from: {text!r}"
 
 
@@ -17,17 +19,13 @@ class Asker(Protocol):
 
 
 def parse_yesno(text: str) -> bool:
-    """Read a YES/NO verdict from possibly-chatty model output."""
-    lowered = text.strip().lower()
-    if lowered.startswith("yes"):
-        return True
-    if lowered.startswith("no"):
-        return False
-    for word in lowered.replace(".", " ").replace(",", " ").split():
-        if word == "yes":
-            return True
-        if word == "no":
-            return False
+    """Read a YES/NO verdict from possibly-chatty model output: the word it starts with, else the
+    one it ends with, else the only one of the two it holds."""
+    words = re.findall(r"[a-z0-9']+", text.lower().replace("_", " "))
+    only = {w for w in words if w in _VERDICTS}
+    for word in (*words[:1], *words[-1:], *(only if len(only) == 1 else ())):
+        if word in _VERDICTS:
+            return _VERDICTS[word]
     raise ValueError(_NO_VERDICT.format(text=text))
 
 
