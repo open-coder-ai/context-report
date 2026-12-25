@@ -499,11 +499,15 @@ def _link_findings(root: Path) -> list[Finding]:
 
 
 def _description_findings(
-    part: Part, name: str, meta: dict[str, Any], target: str, listing_max: int | None
+    part: Part, name: str, meta: dict[str, Any], target: str, *, alone: bool
 ) -> list[Finding]:
-    """What is missing from, or too long in, the text the model chooses this part by."""
+    """What is missing from, or too long in, the text the model chooses this part by.
+
+    `alone` is an agent's file checked by itself: a project's or a user's agent needs a name and a
+    description, while a plugin's is taken under its file's name.
+    """
     missing = [f for f in ("name", "description") if not field_text(meta, f)]
-    if part.kind == AGENT and target == "claude_code" and missing:
+    if alone and part.kind == AGENT and target == "claude_code" and missing:
         fields = " and ".join(f"`{f}`" for f in missing)
         return [problem(name, f"has no {fields}, so the agent is skipped", f"add {fields}")]
     if "description" in missing:
@@ -515,6 +519,7 @@ def _description_findings(
             )
         ]
     listed = len(field_text(meta, "description")) + len(field_text(meta, "when_to_use"))
+    listing_max = facts("rules")[target]["skill_listing_max_chars"]
     if part.kind == SKILL and listing_max and listed > listing_max:
         return [
             warning(
@@ -526,7 +531,7 @@ def _description_findings(
     return []
 
 
-def _part_findings(part: Part, name: str, target: str, listing_max: int | None) -> list[Finding]:
+def _part_findings(part: Part, name: str, target: str, *, alone: bool) -> list[Finding]:
     """What a skill, command or agent file's frontmatter gets wrong."""
     try:
         if too_large(part.path):
@@ -541,7 +546,7 @@ def _part_findings(part: Part, name: str, target: str, listing_max: int | None) 
     except FrontmatterError as exc:
         meta, _ = read_fields(text, target)
         if field_text(meta, "description"):  # this client reads it all the same
-            return _description_findings(part, name, meta, target, listing_max)
+            return _description_findings(part, name, meta, target, alone=alone)
         return [
             warning(
                 name,
@@ -551,7 +556,7 @@ def _part_findings(part: Part, name: str, target: str, listing_max: int | None) 
                 str(exc).splitlines()[0],
             )
         ]
-    return _description_findings(part, name, meta, target, listing_max)
+    return _description_findings(part, name, meta, target, alone=alone)
 
 
 def findings(
@@ -594,7 +599,8 @@ def findings(
     for part in parts_of(subject, subject_kind, target, manifest):
         if part.kind in (SKILL, COMMAND, AGENT):
             name = part.path.relative_to(subject).as_posix() if subject.is_dir() else subject.name
-            out.extend(_part_findings(part, name, target, rules["skill_listing_max_chars"]))
+            alone = subject_kind == "subagent"
+            out.extend(_part_findings(part, name, target, alone=alone))
     if subject_kind == "skill" and not file_inside(subject, "SKILL.md"):
         out.append(problem("SKILL.md", why_not(subject, "SKILL.md"), "add it"))
     if subject.is_dir():
