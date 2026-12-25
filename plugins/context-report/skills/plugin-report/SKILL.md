@@ -17,9 +17,9 @@ Every command here is one program call on a line of its own, run where you are: 
 runs a program of the current folder first: there, if that folder holds a file whose name starts with `context-report`,
 `python`, `py` or `pip`, run nothing and say so.
 
-You need `context-report --version` to say 0.8.0 or later. If it does not, ask before you run
-`python -I -m pip install "context-report>=0.8.0"` (on Windows, `py -I -m pip ...`). If it may not write there, use
-`pip install --user "context-report>=0.8.0"`.
+You need `context-report --version` to say 0.8.1 or later. If it does not, ask before you run
+`python -I -m pip install "context-report>=0.8.1"` (on Windows, `py -I -m pip ...`). If it may not write there, use
+`pip install --user "context-report>=0.8.1"`.
 
 ## Make one
 

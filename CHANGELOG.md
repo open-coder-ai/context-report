@@ -3,6 +3,29 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
+## [0.8.1] - 2026-12-25
+
+### Changed
+
+- A plugin's agent without a `name` or `description` is no longer a problem for Claude Code, which takes it; a missing
+  `description` is a warning. An agent file checked by itself still needs both.
+- Front matter is read as Claude Code reads it: a block it cannot parse is a problem and none of its fields are counted,
+  and a `description` that is a list or a map is a problem.
+- `result` says how many checks and answers came. Of two checks of one plugin for one agent the worse counts, and every
+  answer's remarks are shown.
+- A Cursor rule with `alwaysApply: false`, or a described file in an `agents` folder, checked by itself is no longer
+  called always loaded.
+- Hooks written in a marketplace entry are checked, and entries that make several plugins out of one folder are
+  reported one by one.
+- The checker that needs no model judges a rule about tabs only when the rule asks for tabs.
+- A YES or NO in bold or after other words is read as written; an answer with neither ends in one line.
+- An agent that only rules tools out is not said to get every tool. A forced output style, a link to a sibling plugin's
+  files and what monitors print are named as not counted. A `.*` matcher is worded as every tool call.
+- No warning about a `.*` matcher on an event that ignores matchers, a folder beside the manifest that the manifest
+  names, or another agent's Gemini CLI hooks file.
+- The README gives the install lines for a terminal and for Claude Code's message box.
+- A report made by 0.8.0 or earlier on a plugin with one of the shapes above may no longer verify: make it again.
+
 ## [0.8.0] - 2026-12-24
 
 ### Added
@@ -384,6 +407,7 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
+[0.8.1]: https://github.com/open-coder-ai/context-report/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/open-coder-ai/context-report/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/open-coder-ai/context-report/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/open-coder-ai/context-report/compare/v0.5.0...v0.6.0

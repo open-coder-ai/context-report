@@ -17,9 +17,9 @@ folder it is started in. Put each path in single quotes (double quotes in Window
 quote goes into no command: tell the person. `cmd` also runs a program of the current folder first: there, if that folder
 holds a file whose name starts with `context-report`, `python`, `py` or `pip`, run nothing and say so.
 
-Run `context-report --version`. You need 0.8.0 or later. If it is missing or older, ask before you install it with
-`python -I -m pip install "context-report>=0.8.0"` (on Windows, `py -I -m pip ...`). If it may not write there, use
-`pip install --user "context-report>=0.8.0"`.
+Run `context-report --version`. You need 0.8.1 or later. If it is missing or older, ask before you install it with
+`python -I -m pip install "context-report>=0.8.1"` (on Windows, `py -I -m pip ...`). If it may not write there, use
+`pip install --user "context-report>=0.8.1"`.
 
 ## 2. Start a checker
 
