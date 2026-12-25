@@ -100,3 +100,33 @@ def test_check_without_run_writes_nothing(tmp_path: Path, monkeypatch: pytest.Mo
     assert main(["check", str(plugin)]) == 0
     assert main(["check", str(plugin), "--json"]) == 0
     assert _held(tmp_path) == before
+
+
+PACKAGE = Path(__file__).resolve().parents[1] / "plugins" / "context-report"
+
+
+def _said(path: str) -> str:
+    """A text of the package with its lines joined, so that a sentence is found however it wraps."""
+    return " ".join((PACKAGE / path).read_text(encoding="utf-8").split())
+
+
+def test_the_skill_asks_before_it_installs_or_starts_a_hook() -> None:
+    """README: "Your session tells you what was found, asks before any hook is started"."""
+    skill = _said("skills/check-plugin/SKILL.md")
+    assert "Ask before its hooks are started" in skill
+    assert "Only after a clear yes, start a new checker" in skill
+    assert "If it is missing or older, ask before you install it" in skill
+    assert "ask before you run" in _said("skills/plugin-report/SKILL.md")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "agents/checker.md",
+        "copilot/agents/context-report-checker.agent.md",
+        "cursor/agents/context-report-checker.md",
+    ],
+)
+def test_the_checker_is_told_to_change_nothing(path: str) -> None:
+    """README: the checker "changes nothing"."""
+    assert "You never change a file, install anything, or fix what you find." in _said(path)
