@@ -177,13 +177,17 @@ def run_efficacy(args: argparse.Namespace) -> int:
         )
         for rule in rules
     ]
-    result = measure_suite(
-        cards,
-        AskerRunner(runner_asker),
-        FastPathJudge(AskerJudge(judge_asker)),
-        trials=args.trials,
-        cache=CacheSpec(store=FileStore(args.cache), model=args.model or args.backend),
-    )
+    try:
+        result = measure_suite(
+            cards,
+            AskerRunner(runner_asker),
+            FastPathJudge(AskerJudge(judge_asker)),
+            trials=args.trials,
+            cache=CacheSpec(store=FileStore(args.cache), model=args.model or args.backend),
+        )
+    except ValueError as exc:  # such as an answer that says neither yes nor no
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if args.json:
         print(json.dumps([_as_dict(r) for r in result.reports], indent=2))
         return 0

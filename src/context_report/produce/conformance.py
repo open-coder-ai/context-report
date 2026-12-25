@@ -11,7 +11,13 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from context_report.frontmatter import FrontmatterError, TooMuchError, split
+from context_report.frontmatter import (
+    FrontmatterError,
+    TooMuchError,
+    UnreadableError,
+    claude_split,
+    split,
+)
 from context_report.produce import matcher, static
 from context_report.produce.discover import (
     Bundle,
@@ -21,6 +27,7 @@ from context_report.produce.discover import (
     handlers_in,
     hooks_in,
     load_json,
+    manifests_in,
     no_dot_slash,
     read_bundle,
     unread_hooks,
@@ -76,6 +83,28 @@ def rules_age(today: date | None = None) -> int:
     return ((today or datetime.now(timezone.utc).date()) - read_on).days
 
 
+def _names_it(declared: Any, folder: Path) -> bool:
+    """Whether the manifest sends the agent into this folder, which it then reads."""
+    paths = declared if isinstance(declared, list) else [declared]
+    where = folder.as_posix()
+    return any(
+        isinstance(p, str) and f"{posixpath.normpath(p)}/".startswith(f"{where}/") for p in paths
+    )
+
+
+def _for_gemini(root: Path, doc: HooksDoc) -> bool:
+    """Whether this is Gemini CLI's own hooks file: beside its manifest, and every command in it
+    starts from the variable only Gemini sets. Its event names are right for that agent."""
+    commands = [
+        handler.get("command") for _, entry in event_entries(doc) for handler in handlers_in(entry)
+    ]
+    return (
+        file_inside(root, "gemini-extension.json")
+        and bool(commands)
+        and all(isinstance(c, str) and "${extensionPath}" in c for c in commands)
+    )
+
+
 def _manifest_findings(root: Path, bundle: Bundle, target: str, *, listed: bool) -> list[Finding]:
     path = bundle.manifest_path
     if path is None:
@@ -109,7 +138,8 @@ def _manifest_findings(root: Path, bundle: Bundle, target: str, *, listed: bool)
                 f"move it to {d}/ at the top of the plugin",
             )
             for d in _PLUGIN_FOLDERS
-            if (own := inside(root, folder / d)) is not None
+            if not _names_it(bundle.manifest.get(d), folder / d)
+            and (own := inside(root, folder / d)) is not None
             and own.is_dir()
             and holds_something(own)
         )
@@ -237,7 +267,10 @@ def _entries_finding(source: str, event: str, entries: Any) -> Finding | None:
     return None
 
 
-def _doc_findings(doc: HooksDoc, rules: dict[str, Any], target: str) -> list[Finding]:
+def _doc_findings(
+    doc: HooksDoc, rules: dict[str, Any], target: str, *, names: bool = True
+) -> list[Finding]:
+    """What is wrong with one hooks document. `names` says whether to judge its event names."""
     if not isinstance(doc.body, dict):
         return [problem(doc.source, "is not a JSON object", 'write it as {"hooks": {...}}')]
     wrapped = "hooks" in doc.body
@@ -258,7 +291,8 @@ def _doc_findings(doc: HooksDoc, rules: dict[str, Any], target: str) -> list[Fin
     for event, entries in events.items():
         if not wrapped and not isinstance(entries, list):
             continue  # a stamp such as Cursor's `version`, not an event
-        out.append(_event_finding(doc.source, event, rules, target))
+        if names:
+            out.append(_event_finding(doc.source, event, rules, target))
         out.append(_entries_finding(doc.source, event, entries))
     counts: dict[str, int] = {}
     for event, entry in event_entries(doc):
@@ -504,14 +538,21 @@ def _link_findings(root: Path) -> list[Finding]:
 
 
 def _description_findings(
-    part: Part, name: str, meta: dict[str, Any], target: str, listing_max: int | None
+    part: Part, name: str, meta: dict[str, Any], target: str, *, alone: bool
 ) -> list[Finding]:
-    """What is missing from, or too long in, the text the model chooses this part by."""
+    """What is missing from, or too long in, the text the model chooses this part by.
+
+    `alone` is an agent's file checked by itself: a project's or a user's agent needs a name and a
+    description, while a plugin's is taken under its file's name.
+    """
+    if target == "claude_code" and isinstance(meta.get("description"), (list, dict)):
+        text = "`description` is not text, so Claude Code drops it"
+        return [problem(name, text, "write it as one line of text")]
     if part.kind == AGENT and target == "claude_code" and isinstance(meta.get("tools"), dict):
         fix = "list the tools: `tools: Read, Grep`"
         return [warning(name, "`tools` is a map, which is not a list of tools", fix)]
     missing = [f for f in ("name", "description") if not field_text(meta, f)]
-    if part.kind == AGENT and target == "claude_code" and missing:
+    if alone and part.kind == AGENT and target == "claude_code" and missing:
         fields = " and ".join(f"`{f}`" for f in missing)
         return [problem(name, f"has no {fields}, so the agent is skipped", f"add {fields}")]
     if "description" in missing:
@@ -525,6 +566,7 @@ def _description_findings(
         fix = "add a `description` that says when to use it"
         return [warning(name, f"has no `description`{said}", fix)]
     listed = len(field_text(meta, "description")) + len(field_text(meta, "when_to_use"))
+    listing_max = facts("rules")[target]["skill_listing_max_chars"]
     if part.kind == SKILL and listing_max and listed > listing_max:
         return [
             warning(
@@ -537,16 +579,16 @@ def _description_findings(
 
 
 def _unread(
-    part: Part, name: str, exc: FrontmatterError, target: str, listing_max: int | None
+    part: Part, name: str, exc: FrontmatterError, target: str, *, alone: bool
 ) -> list[Finding]:
     """What to say of a `---` block that was not read, or not whole."""
-    meta, _ = read_fields(part.path.read_text("utf-8"), target)
+    meta, _ = read_fields(part.path.read_text("utf-8", errors="replace"), target)
     over = []
     if isinstance(exc, TooMuchError):
         fix = "write each value once, without `*` aliases"
         over = [warning(name, "a field of its `---` block holds too much to read", fix)]
     if field_text(meta, "description"):  # this client reads it all the same
-        return over + _description_findings(part, name, meta, target, listing_max)
+        return over + _description_findings(part, name, meta, target, alone=alone)
     return over or [
         warning(
             name,
@@ -558,21 +600,46 @@ def _unread(
     ]
 
 
-def _part_findings(part: Part, name: str, target: str, listing_max: int | None) -> list[Finding]:
+def _part_findings(part: Part, name: str, target: str, *, alone: bool) -> list[Finding]:
     """What a skill, command or agent file's frontmatter gets wrong."""
+    claude = target == "claude_code"
     try:
         if too_large(part.path):
             return [problem(name, TOO_LARGE, "shorten it")]
-        text = part.path.read_text("utf-8")
+        # Claude Code reads a file that is not UTF-8 all the same.
+        text = part.path.read_text("utf-8", errors="replace" if claude else "strict")
     except (OSError, UnicodeDecodeError):
         return [problem(name, "is missing or is not UTF-8 text", "add it as a UTF-8 file")]
     if part.kind == COMMAND and not text.startswith("---"):
         return []  # a command may be plain text
     try:
-        meta, _ = split(text)
+        meta, _ = (claude_split if claude else split)(text)
+    except UnreadableError as exc:
+        return [
+            problem(
+                name,
+                "the `---` block at the top can't be parsed, so Claude Code drops every field in "
+                "it, the name and description too",
+                "make it valid YAML: quote a value that holds `: `, quotes or brackets",
+                str(exc).splitlines()[0],
+            )
+        ]
     except FrontmatterError as exc:
-        return _unread(part, name, exc, target, listing_max)
-    return _description_findings(part, name, meta, target, listing_max)
+        return _unread(part, name, exc, target, alone=alone)
+    return _description_findings(part, name, meta, target, alone=alone)
+
+
+def entry_findings(root: Path, doc: HooksDoc, target: str) -> list[Finding]:
+    """What is wrong with hooks written outside the plugin, in its marketplace entry."""
+    rules = facts("rules").get(target)
+    if rules is None:
+        return []
+    hooks = hooks_in(Bundle(None, None, (doc,), ()))
+    return [
+        *_doc_findings(doc, rules, target),
+        *_matcher_findings((doc,), rules, target),
+        *_hook_findings(root, hooks, target),
+    ]
 
 
 def findings(
@@ -596,7 +663,8 @@ def findings(
         out.extend(_declared_part_findings(subject, bundle, target))
         out.extend(_mcp_findings(subject, bundle, target))
         for doc in bundle.docs:
-            out.extend(_doc_findings(doc, rules, target))
+            own = not _for_gemini(subject, doc)
+            out.extend(_doc_findings(doc, rules, target, names=own))
             out.extend(_module_findings(subject, doc, rules))
         out.extend(unread_hooks(name) for name in bundle.unread_parts)
         out.extend(_matcher_findings(bundle.docs, rules, target))
@@ -615,7 +683,9 @@ def findings(
     for part in parts_of(subject, subject_kind, target, manifest):
         if part.kind in (SKILL, COMMAND, AGENT):
             name = part.path.relative_to(subject).as_posix() if subject.is_dir() else subject.name
-            out.extend(_part_findings(part, name, target, rules["skill_listing_max_chars"]))
+            # An agent's file in a plugin's own folder is that plugin's.
+            alone = subject_kind == "subagent" and not manifests_in(subject.resolve().parents[1])
+            out.extend(_part_findings(part, name, target, alone=alone))
     if subject_kind == "skill" and not file_inside(subject, "SKILL.md"):
         out.append(problem("SKILL.md", why_not(subject, "SKILL.md"), "add it"))
     if subject.is_dir():

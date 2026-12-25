@@ -166,9 +166,9 @@ def test_frontmatter_no_parser_accepts_is_one_warning_on_that_file(
     plugin = _plugin(tmp_path / "p", _hook(f"{ROOT}/gone.sh"))
     (plugin / "skills" / "s").mkdir(parents=True)
     (plugin / "skills" / "s" / "SKILL.md").write_text(f"---\n{block}\n---\nbody\n")
-    found = _messages(plugin)
+    found = _messages(plugin, target="codex_cli")
     assert "skills/s/SKILL.md: has no `---` block of valid YAML" in found
-    assert "gone.sh does not exist" in found, "the rest is still checked"
+    assert "gone.sh does not exist" in _messages(plugin), "the rest is still checked"
 
 
 def test_frontmatter_may_be_empty_or_start_with_a_byte_order_mark() -> None:

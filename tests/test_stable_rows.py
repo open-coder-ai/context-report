@@ -92,7 +92,8 @@ def test_a_broken_plugin_gives_these_exact_rows_on_every_python(tmp_path: Path) 
     rows = _rows(_produce(plugin))
     unloadable = "is not valid JSON, so nothing in it is loaded"
     unread = (
-        "has no `---` block of valid YAML at the top, so its name and description may not be read"
+        "the `---` block at the top can't be parsed, so Claude Code drops every field in it, "
+        "the name and description too"
     )
     assert rows["conformance"]["reasoning"] == (
         f"hooks/hooks.json: {unloadable}; skills/s/SKILL.md: {unread}"
@@ -105,10 +106,10 @@ def test_a_broken_plugin_gives_these_exact_rows_on_every_python(tmp_path: Path) 
             "fix": "correct the JSON",
         },
         {
-            "severity": "warning",
+            "severity": "problem",
             "path": "skills/s/SKILL.md",
             "message": unread,
-            "fix": "start the file with one; quote text that contains `: `",
+            "fix": "make it valid YAML: quote a value that holds `: `, quotes or brackets",
         },
     ]
     for attribute in ("reachability", "fault.malformedOutput", "cost.latency_ms"):

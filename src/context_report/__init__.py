@@ -18,7 +18,7 @@ if os.path.basename(sys.argv[0] if sys.argv else "").startswith("context-report"
 # Set before the submodule imports below: produce.run reads context_report.__version__ at
 # import time (it stamps producer.version), so this name must exist first or those imports
 # circle back into a not-yet-initialized module.
-__version__ = "0.8.0"
+__version__ = "0.8.1"
 
 from context_report.check import check
 from context_report.produce.run import produce_statement

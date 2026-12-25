@@ -12,6 +12,8 @@ from typing import Any
 
 from context_report.frontmatter import (
     FrontmatterError,
+    TooMuchError,
+    claude_split,
     may_have_field,
     split,
     split_loosely,
@@ -335,7 +337,8 @@ def parts_of(subject: Path, subject_kind: str, target: str, manifest: Any = None
     if subject_kind == "subagent":
         return [Part(AGENT, subject)]
     if subject_kind == "instruction-file":
-        return [Part(TEXT, subject)]
+        # A rule file says in its own front matter whether it is in every session.
+        return [Part(RULE if subject.suffix.lower() == ".mdc" else TEXT, subject)]
     if subject_kind == "mcp-server":
         return [Part(TEXT, p) for p in _files(subject, "*.json")]
     if subject_kind == "hook":
@@ -443,7 +446,44 @@ def uncounted(subject: Path, subject_kind: str, target: str, manifest: Any = Non
         and own.is_dir()
         and holds_something(own)
     )
+    if target == "claude_code":
+        given = manifest.get("monitors") if isinstance(manifest, dict) else None
+        if given or file_inside(Path(subject), "monitors/monitors.json"):
+            out.append("what the plugin's monitors print, which reaches the session")
+        out.extend(
+            f"{name}, which this plugin forces on, so it is in every session"
+            for name in _forced_styles(Path(subject))
+        )
+        if away := _within_the_marketplace(
+            Path(subject), out_of_reach(Path(subject), target, manifest)
+        ):
+            out.append(f"what {named(away)} leads to, outside the plugin; Claude Code may read it")
     return out
+
+
+def _within_the_marketplace(plugin: Path, away: list[str]) -> list[str]:
+    """Of the links out of the plugin, those that stay in the marketplace that holds it, as one to
+    a sibling plugin's skill does: an installed plugin gets what they lead to."""
+    own = plugin.resolve()
+    listing = ".claude-plugin/marketplace.json"
+    root = next((d for d in [own, *own.parents][:5] if os.path.isfile(d / listing)), None)
+    if root is None:
+        return []
+    return [n for n in away if inside(root, os.path.relpath((own / n).resolve(), root))]
+
+
+def _forced_styles(root: Path) -> list[str]:
+    """The output styles of the default folder that say `force-for-plugin: true`."""
+    folder = inside(root, "output-styles")
+    if folder is None or not folder.is_dir():
+        return []
+    return [
+        f"output-styles/{p.name}"
+        for p in sorted(folder.glob("*.md"))
+        if file_inside(root, f"output-styles/{p.name}")
+        and field_text(read_fields(_text_of(p), "claude_code")[0], "force-for-plugin").lower()
+        in _YES
+    ]
 
 
 def field_text(meta: dict[str, Any], name: str) -> str:
@@ -455,13 +495,14 @@ def field_text(meta: dict[str, Any], name: str) -> str:
 def read_fields(text: str, target: str) -> tuple[dict[str, Any], str]:
     """A part's frontmatter as this client reads it, or no fields when it reads none.
 
-    Claude Code takes the plain `key: value` lines of a block that is not valid YAML; whether the
-    others do is not documented.
+    Claude Code drops every field of a block it can't read; see `claude_split`.
     """
-    if target == "claude_code":
-        return split_loosely(text)
     try:
+        if target == "claude_code":
+            return claude_split(text)
         return split(text)
+    except TooMuchError as exc:
+        return exc.kept, split_loosely(text)[1]
     except FrontmatterError:
         return {}, text
 

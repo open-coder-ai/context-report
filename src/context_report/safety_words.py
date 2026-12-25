@@ -51,7 +51,7 @@ def when(phrases: dict[str, Any], event: str, matcher: Any) -> str:
     if not known:
         return f"on {short(event)}"
     every, some = known
-    return every if matcher in (None, "", "*") else some
+    return every if matcher in (None, "", "*", ".*", "^.*$") else some
 
 
 def words(phrases: dict[str, Any], sentences: dict[str, str], ident: str, line: str) -> str:

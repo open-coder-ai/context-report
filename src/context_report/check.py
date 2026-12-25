@@ -16,17 +16,27 @@ from context_report import annotate, impact, page, safety, terminal
 from context_report.handover import save_findings
 from context_report.locate import (
     DEFAULT_TARGET,
+    entries_of,
+    entry_of,
     kind_of,
     manifest_targets,
     marketplace_of,
     targets_of,
 )
 from context_report.produce import added, discover, payloads, static
-from context_report.produce.conformance import OLD_RULES_DAYS, never_runs, rules_age, ruleset
+from context_report.produce.conformance import (
+    OLD_RULES_DAYS,
+    entry_findings,
+    never_runs,
+    rules_age,
+    ruleset,
+)
 from context_report.produce.conformance import findings as structure_findings
 from context_report.produce.cost import context_tokens_row
 from context_report.produce.findings import PROBLEM, Checked, Finding, problem, warning
 from context_report.produce.parts import (
+    SKILL,
+    Part,
     beside,
     mcp_list,
     out_of_reach,
@@ -188,6 +198,44 @@ def _check_hooks(
 ALONE = "whether it starts can only be told where it is installed: check the plugin it belongs to"
 
 
+_ENTRY_PARTS = ("skills", "commands", "agents")
+
+
+def _entry(path: Path, target: str, given: dict[str, Any] | None) -> tuple[dict[str, Any], str]:
+    """The marketplace entry of this plugin, and its listing as a path from the plugin's folder."""
+    found = entry_of(path, target)
+    if not found:
+        return {}, ""
+    listed_as, listing = found
+    own = path.resolve()
+    for root in [own, *own.parents]:
+        if os.path.isfile(root / listing):
+            listing = Path(os.path.relpath(root / listing, own)).as_posix()
+            break
+    return given or listed_as, listing
+
+
+def _after(declared: list[discover.Hook], doc: discover.HooksDoc) -> list[discover.Hook]:
+    """The hooks of a marketplace entry, numbered on from the plugin's own of the same event."""
+    more = discover.hooks_in(discover.Bundle(None, None, (doc,), ()))
+    return [
+        dataclasses.replace(h, index=h.index + sum(d.event == h.event for d in declared))
+        for h in more
+    ]
+
+
+def _only_listed(path: Path, parts: list[Part], listed: Any) -> list[Part]:
+    """The parts without the skills this entry does not list. Its list replaces the folder's own
+    skills where several plugins share the folder."""
+    items = [listed] if isinstance(listed, str) else listed
+    wanted = [inside(path, i) for i in items if isinstance(i, str)] if items else []
+    return [
+        p
+        for p in parts
+        if p.kind != SKILL or any(w and p.path.resolve().is_relative_to(w) for w in wanted)
+    ]
+
+
 def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
     path: str | Path,
     *,
@@ -197,11 +245,13 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
     env: dict[str, str] | None = None,
     listed: bool = False,
     limits: impact.Limits | None = None,
+    entry: dict[str, Any] | None = None,
 ) -> Checked:
     """Check one artifact for one agent. Runs the plugin's own hooks only when `run` is true.
 
     `listed` is a plugin named by a marketplace, whose entry may stand in for a manifest. What is
-    more than `limits` allows is a problem.
+    more than `limits` allows is a problem. `entry` picks the one marketplace entry to check, for
+    a folder that several list as plugins of their own.
     """
     path = Path(path)
     if path.name == "SKILL.md" and kind in (None, "skill"):
@@ -215,11 +265,20 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
         bundle = discover.read_bundle(path, target)
         manifest, declared = bundle.manifest, discover.hooks_in(bundle)
         others = discover.not_commands(bundle, target)
+        listed_as, listing = _entry(path, target, entry)
+        if entry:  # its own name and parts stand where a manifest would
+            manifest = {k: entry[k] for k in ("name", *_ENTRY_PARTS) if k in entry}
+        if isinstance(listed_as.get("hooks"), dict):
+            doc = discover.HooksDoc(listing, {"hooks": listed_as["hooks"]}, inline=True)
+            found.extend(entry_findings(path, doc, target))
+            declared = declared + _after(declared, doc)
         hooks, hook_findings, put = _check_hooks(declared, path, target, run=run, env=env or {})
         found.extend(hook_findings)
     for h in discover.lone_hooks(path, kind, target):
         hooks[h.hook_id] = {"status": static.UNKNOWN, "detail": ALONE}
     parts = parts_of(path, kind, target, manifest)
+    if entry and "skills" in entry:
+        parts = _only_listed(path, parts, entry["skills"])
     more = beside(path, parts)
     row = context_tokens_row(
         [*parts, *more.parts], root=path, target=target, plugin=plugin_name(manifest)
@@ -241,7 +300,8 @@ def check(  # noqa: PLR0913 -- keyword-only; the CLI's own flags
     looked = safety.look(path, kind, target, [*parts, *more.parts], manifest)
     found.sort(key=lambda f: f.severity != PROBLEM)  # problems first, otherwise in file order
     folder = str(path if path.is_dir() else path.parent)
-    return Checked(path.resolve().name, kind, target, found, hooks, tokens, folder, looked)
+    name = plugin_name(entry) or path.resolve().name
+    return Checked(name, kind, target, found, hooks, tokens, folder, looked)
 
 
 def _count(n: int, noun: str) -> str:
@@ -398,13 +458,33 @@ def _check_all(args: argparse.Namespace) -> tuple[list[Checked], list[Finding]]:
             targets = manifest_targets(path) or named or [DEFAULT_TARGET]
         listed = bool(named)
         out.extend(
-            check(path, kind=kind, target=t, run=args.run, env=env, listed=listed, limits=limits)
+            check(
+                path,
+                kind=kind,
+                target=t,
+                run=args.run,
+                env=env,
+                listed=listed,
+                limits=limits,
+                entry=entry,
+            )
             for t in targets
+            for entry in _apart(root, path, kind, t)
         )
     problems = market.problems if market else []
     if not out and not problems:
         raise ValueError(f"{args.path} is a marketplace that keeps no plugin in this repository")
     return out, problems
+
+
+def _apart(root: Path, path: Path, kind: str, target: str) -> list[dict[str, Any] | None]:
+    """The entries to check one by one: those that make plugins of their own out of one folder
+    without a manifest. Otherwise the folder is checked once."""
+    if kind != "plugin" or discover.manifests_in(path):
+        return [None]
+    entries = entries_of(root, path, target)
+    own = any(k in e for e in entries for k in _ENTRY_PARTS)
+    return [*entries] if len(entries) > 1 and own else [None]
 
 
 def _has_parts(root: Path) -> bool:

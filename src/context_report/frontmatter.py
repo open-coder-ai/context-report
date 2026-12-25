@@ -40,6 +40,10 @@ class FrontmatterError(ValueError):
 _MOST_DIGITS = 100
 
 
+class UnreadableError(FrontmatterError):
+    """There is a block, and its client can't read it."""
+
+
 class TooMuchError(FrontmatterError):
     """The block's aliases make it too much to read. `kept` are the fields that are not."""
 
@@ -194,6 +198,70 @@ def may_have_field(text: str, name: str) -> bool:
             start = r"(?:^|[{,])[ \t]*"
         key = rf"(?:\?[ \t]+)?(?:[!&]\S*[ \t]+)*[\"']?{re.escape(name)}[\"']?[ \t]*(?::|$)"
         return bool(re.search(start + key, plain, re.MULTILINE))
+
+
+class _ClaudeLoader(_Loader):
+    """Dates and numbers stay the text written: none is a bad one, as YAML 1.1 would have it."""
+
+
+_AS_WRITTEN = tuple(f"tag:yaml.org,2002:{t}" for t in ("timestamp", "int", "float"))
+_ClaudeLoader.yaml_implicit_resolvers = {
+    ch: [(tag, rx) for tag, rx in rs if tag not in _AS_WRITTEN]
+    for ch, rs in _Loader.yaml_implicit_resolvers.items()
+}
+
+_LINE = re.compile(r"^([A-Za-z_-]+):[ \t]+(.+?)\r?$", re.MULTILINE)
+_NEEDS_QUOTES = re.compile(r"[{}\[\]*&#!|>%@`]|: ")
+#: A tab where YAML 1.1 refuses one and Claude Code takes it: before a line, or after its key.
+_TABS = re.compile(r"^(?:[ \t]*\t|[A-Za-z_-]+:\t[ \t]*)", re.MULTILINE)
+
+
+def _quoted(line: re.Match[str]) -> str:
+    key, value = line[1], line[2]
+    wrapped = len(value) > 1 and value[0] == value[-1] and value[0] in "\"'"
+    if wrapped or not _NEEDS_QUOTES.search(value):
+        return line[0]
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return f'{key}: "{escaped}"'
+
+
+@lru_cache(maxsize=1024)
+def _as_claude(block: str) -> dict[str, Any] | None:
+    """The fields as Claude Code gets them, None when it gets none.
+
+    Seen with `claude plugin validate` 2.1.358 (tests/fixtures/claude-frontmatter.json): a block
+    that is not YAML is read once more, with the values that hold YAML's marks put in quotes. When
+    that fails too, every field is dropped.
+    """
+    spaced = _TABS.sub(lambda m: m[0].replace("\t", "  "), block)
+    for attempt in (spaced, _LINE.sub(_quoted, spaced)):
+        try:
+            meta = yaml.load(attempt, Loader=_ClaudeLoader)  # noqa: S506 (SafeLoader subclass)
+        except _YAML_FAILURES:
+            continue
+        return meta if isinstance(meta, dict) else {}
+    return None
+
+
+def claude_split(text: str) -> tuple[dict[str, Any], str]:
+    """`split` as Claude Code reads it; UnreadableError for a block it drops."""
+    match = _FRONTMATTER.match(text)
+    if not match:
+        raise FrontmatterError("missing '---' frontmatter block")
+    block = match.group(1) or ""
+    if len(block) > _MAX_LENGTH or _depth(block) > _MAX_DEPTH:
+        return split(text)  # raises, and says which of the two
+    meta = _as_claude(block)
+    if meta is None:
+        try:
+            split(text)
+        except FrontmatterError as exc:
+            raise UnreadableError(str(exc)) from exc
+        raise UnreadableError("malformed frontmatter")
+    kept = _within(meta)
+    if len(kept) != len(meta):
+        raise TooMuchError(kept)
+    return meta, match.group(2) or ""
 
 
 def split_loosely(text: str) -> tuple[dict[str, Any], str]:

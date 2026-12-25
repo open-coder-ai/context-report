@@ -113,10 +113,19 @@ wrote the plugin never marks its own work:
 
 | Agent | Install | Then |
 | :--- | :--- | :--- |
-| Claude Code | `/plugin install context-report --marketplace open-coder-ai/context-report` | `/context-report:check-plugin` |
+| Claude Code | In your computer's terminal, in any folder: `claude plugin marketplace add open-coder-ai/context-report`, then `claude plugin install context-report@context-report`. In Claude Code's message box, not the terminal: `/plugin install context-report --marketplace open-coder-ai/context-report` | `/context-report:check-plugin` |
 | Codex | `codex plugin marketplace add open-coder-ai/context-report`, then `codex plugin add context-report@context-report` | Ask it to check your plugin. |
 | Copilot | `copilot plugin marketplace add open-coder-ai/context-report`, then `copilot plugin install context-report@context-report` | `/check-plugin` |
 | Cursor | In Customize, choose **From GitHub Repository** and import `open-coder-ai/context-report`. | `/check-plugin` |
+
+To update the Claude Code plugin, in the terminal, then restart Claude Code:
+
+    claude plugin marketplace update context-report
+    claude plugin update context-report@context-report
+
+To remove it, in the terminal:
+
+    claude plugin uninstall context-report@context-report
 
 The agent uses the `context-report` command, and offers to install it if it is missing. A second skill,
 `plugin-report`, makes and verifies the [reports](#reports-someone-else-can-check) below. The plugin was installed in
@@ -193,6 +202,7 @@ the output says so when these rules are more than 90 days old.
   work, such as the reason why it refuses a call.
 - What comes into the context through the tools a skill makes the agent use: files it reads, output of commands.
 - What a hook says that is no command, such as a web address or a prompt. The output names it as not counted.
+- What files that an instruction file imports add to a session. They are not counted yet, and the output does not say so.
 - Whether a hook it cannot follow works. It is listed as "can't tell", never counted as working.
 - Whether a hook starts on Windows. It notices a script that a command written for Windows names and that is
   missing, not whether a command meant for a Unix shell works there.

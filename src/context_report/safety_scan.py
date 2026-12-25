@@ -132,9 +132,20 @@ def _alone(line: str, i: int, *, rtl: bool, braille: bool) -> bool:
     return code == _FILLER
 
 
+@lru_cache(maxsize=1)
+def _candidates() -> re.Pattern[str]:
+    """Every character that can count as hidden: a line with none of them needs no closer look."""
+    hidden = rules()["hidden"]
+    singles = (_HYPHEN, *_JOINERS, *_MARKS, _BLANK, _FILLER)
+    ranges = [(c, c) for c in singles]
+    ranges += [(r.start, r.stop - 1) for r in (_SELECTORS, _IDEOGRAPH_SELECTORS)]
+    ranges += [tuple(hidden["tags"]), *map(tuple, hidden["always"])]
+    return re.compile("[" + "".join(f"\\U{a:08x}-\\U{b:08x}" for a, b in ranges) + "]")
+
+
 def hidden_at(line: str, *, first: bool) -> int:
     """Where the first character nobody sees stands, or -1."""
-    if line.isascii():
+    if line.isascii() or not _candidates().search(line):
         return -1
     hidden = rules()["hidden"]
     low, high = hidden["tags"]

@@ -498,3 +498,28 @@ def test_the_skill_names_the_largest_part_and_the_sum_only_as_all_together() -> 
     text = " ".join(held(SKILL).split())
     assert "the largest part when used (`largest`)" in text
     assert 'give it only as "all parts together"' in text
+
+
+def test_a_second_check_on_one_order_takes_nothing_away(tmp_path: Path, capsys) -> None:
+    """A checker may check once for each agent its order names, instead of both in one command."""
+    root = tmp_path / "two"
+    for folder in (".claude-plugin", ".cursor-plugin", "hooks"):
+        (root / folder).mkdir(parents=True)
+    (root / ".claude-plugin" / "plugin.json").write_text('{"name": "two"}')
+    cursor = '{"name": "two", "hooks": "./hooks/cursor.json"}'
+    (root / ".cursor-plugin" / "plugin.json").write_text(cursor)
+    wrong = {"hooks": {"PreToolUze": [{"hooks": [{"type": "command", "command": "true"}]}]}}
+    (root / "hooks" / "hooks.json").write_text(json.dumps(wrong))
+    (root / "hooks" / "cursor.json").write_text('{"hooks": {}}')
+    assert main(["handover", str(root), "--agents", "claude_code", "--agents", "cursor"]) == 0
+    folder = CALL.match(capsys.readouterr().out)[2]
+    for target in ("claude_code", "cursor"):
+        main(["check", str(root), "--json", "--into", folder, "--target", target])
+    capsys.readouterr()
+    assert main(["result", folder]) == 0
+    said = capsys.readouterr().out
+    assert "saved, from 2 checks" in said
+    doc = json.loads(said[said.index("\n{") :])["tool"]
+    assert doc["passed"] is False
+    assert {c["target"] for c in doc["checked"]} == {"claude_code", "cursor"}
+    assert "PreToolUze" in said

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from context_report.produce import discover
+from context_report.produce.findings import PROBLEM
 from context_report.produce.paths import MAX_BYTES, inside
 from context_report.terminal import as_json, printable
 from context_report.write import json_that, starts_with, write_text
@@ -179,7 +180,34 @@ def save_findings(given: str, checked: str, doc: dict[str, Any]) -> None:
     named = _PLUGIN_LINE.search(_own_file(folder / ORDER) or "")
     if not named or named[1] != str(Path(checked).resolve()):
         raise OSError("that order is for another plugin")
-    write_text(folder / FINDINGS, as_json(doc) + "\n", ours=_is_findings)
+    earlier = _loaded(folder / FINDINGS, _is_findings)
+    write_text(folder / FINDINGS, as_json(_both(earlier, doc)) + "\n", ours=_is_findings)
+
+
+def _weight(entry: dict[str, Any]) -> tuple[int, int]:
+    """How bad one checked entry is: its problems, then all its findings."""
+    findings = entry.get("findings") or []
+    return sum(f.get("severity") == PROBLEM for f in findings), len(findings)
+
+
+def _both(earlier: dict[str, Any] | None, new: dict[str, Any]) -> dict[str, Any]:
+    """An order's checks together. A later one takes nothing away: of two answers on one plugin
+    for one agent the worse counts, and `checks` says how many came."""
+    if earlier is None:
+        return {**new, "checks": 1}
+    kept = {(e.get("folder"), e.get("target")): e for e in earlier["checked"]}
+    for entry in new["checked"]:
+        key = (entry.get("folder"), entry.get("target"))
+        if key not in kept or _weight(entry) >= _weight(kept[key]):
+            kept[key] = entry
+    listed = [*earlier.get("marketplace", []), *new.get("marketplace", [])]
+    return {
+        **new,
+        "checked": list(kept.values()),
+        "marketplace": [f for i, f in enumerate(listed) if f not in listed[:i]],
+        "passed": bool(earlier.get("passed", True) and new.get("passed", True)),
+        "checks": earlier.get("checks", 1) + 1,
+    }
 
 
 def _remarks(text: str, mark: str) -> list[dict[str, str]] | None:
@@ -217,7 +245,10 @@ def run_answer(args: argparse.Namespace) -> int:
     if found is None:
         said = ", ".join(FIELDS)
         return _refused(f"not saved: start each remark with your mark, then one of {said}, and `:`")
-    doc = {"plugin": named[1], "remarks": found}
+    before = _loaded(folder / ANSWER, _is_answer) or {"remarks": []}
+    together = [*before["remarks"], *(r for r in found if r not in before["remarks"])]
+    answers = before.get("answers", 1 if before["remarks"] else 0) + 1
+    doc = {"plugin": named[1], "remarks": together, "answers": answers}
     write_text(folder / ANSWER, as_json(doc) + "\n", ours=_is_answer)
     print("Saved.")  # noqa: T201
     return 0
@@ -282,9 +313,13 @@ def run_result(args: argparse.Namespace) -> int:
         "tool": _kept(found) if found else None,
         "remarks": [_planted(r, plugin) for r in answer["remarks"]] if answer else None,
     }
+    checks = (found or {}).get("checks", 1)
+    answers = (answer or {}).get("answers", 1)
+    more = f", from {checks} checks: the worst of each counts" if checks > 1 else ""
+    all_of = f", from {answers} answers, all of them" if answers > 1 else ""
     said = [
-        f"The tool's findings: {'saved' if found else 'none saved'}.",
-        f"The checker's remarks: {'saved' if answer else 'none saved'}.",
+        f"The tool's findings: {f'saved{more}' if found else 'none saved'}.",
+        f"The checker's remarks: {f'saved{all_of}' if answer else 'none saved'}.",
     ]
     _print("\n".join(said) + "\n" + as_json(doc) + "\n")
     return 0

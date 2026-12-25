@@ -14,6 +14,8 @@ from context_report.produce.pattern import InvalidPatternError, Pattern, Unknown
 
 #: `*`, `**` and nothing at all pick everything, for every client.
 _ALL = ("", "*", "**")
+#: Patterns that pick every name: where a matcher is ignored, they ask for what happens anyway.
+_EVERYTHING = (".*", "^.*", ".*$", "^.*$")
 _EXACT = re.compile(r"[A-Za-z0-9_\-, |]+")
 _NARROW_EXACT = re.compile(r"[A-Za-z0-9_|]+")
 _GLOBAL_FLAGS = re.compile(r"\(\?[a-z]+\)")
@@ -78,6 +80,8 @@ class Judge:
             return None
         shown = pattern[:_SHOWN]
         if event in self._rules["ignored_events"]:
+            if pattern in _EVERYTHING:
+                return None
             return warning(
                 "",
                 f"{self._target} ignores the matcher `{shown}` for {event}: the hook runs every "
