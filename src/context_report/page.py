@@ -16,6 +16,7 @@ from context_report import __version__, impact, safety
 from context_report.produce.conformance import OLD_RULES_DAYS, rules_age, ruleset
 from context_report.produce.findings import PROBLEM, Checked, Finding
 from context_report.terminal import printable
+from context_report.write import write_text
 
 AGENTS = {
     "claude_code": "Claude Code",
@@ -105,11 +106,25 @@ def _context(tokens: dict[str, Any], target: str) -> str:
     return f'<div class="pair">{shown}</div><ul>{lines}</ul>'
 
 
+def facts_left_out(looked: dict[str, Any]) -> str:
+    """One line for the facts found and not listed: how many, and of which kinds. "" when none."""
+    total = looked.get("more", 0)
+    if not total:
+        return ""
+    sentences = safety.rules()["sentences"]
+    kinds = looked.get("moreByKind", {})
+    each = "; ".join(f"{n:,} that: {sentences.get(k, k)}" for k, n in kinds.items() if n)
+    said = f"{_count(total, 'more fact')} found and not listed here"
+    return f"{said} ({each})" if each else said
+
+
 def _can_do(looked: dict[str, Any]) -> str:
     out = ["<h4>What it can do on your computer</h4>"]
     out.append("<p>Read from its files; nothing was run.</p>")
     items = "".join(f"<li>{_text(line)}</li>" for line in safety.told(looked, 40))
     out.append(f"<ul>{items}</ul>" if items else "")
+    if left_out := facts_left_out(looked):
+        out.append(f"<p>{_text(left_out)}.</p>")
     if not looked["facts"]:
         out.append("<p>Nothing of the kinds looked for was seen.</p>")
     unseen = "".join(f"<li>{_text(n)}</li>" for n in looked["notLookedAt"])
@@ -217,7 +232,7 @@ def _key(used: set[str]) -> str:
     return f'<div class="key"><p class="label">What the marks mean</p>{rows}</div>' if rows else ""
 
 
-def render(checked: list[Checked], listing: list[Finding], *, ran: bool) -> str:
+def render(checked: list[Checked], listing: list[Finding], *, ran: bool, linked: str = "") -> str:
     """The page, for one artifact and one agent or for many."""
     findings = [*listing, *(f for c in checked for f in c.findings)]
     problems = sum(f.severity == PROBLEM for f in findings)
@@ -249,12 +264,20 @@ def render(checked: list[Checked], listing: list[Finding], *, ran: bool) -> str:
         toc=_contents(sections),
         key=_key(used),
         sections="".join(block for *_, block in sections),
-        did=ran_where if ran else "Read from the files. Nothing was run.",
+        did=(ran_where if ran else "Read from the files. Nothing was run.")
+        + (f"</div><div>{_text(linked)}" if linked else ""),
         version=html.escape(__version__),
         rules=html.escape(ruleset()),
         old=f" They are {age} days old and may be out of date." if age > OLD_RULES_DAYS else "",
     )
 
 
-def write(path: Path, checked: list[Checked], listing: list[Finding], *, ran: bool) -> None:
-    path.write_text(render(checked, listing, ran=ran), encoding="utf-8")
+def _is_page(text: str) -> bool:
+    """A page `check --html` made, of this version or an earlier one."""
+    return text.startswith("<!doctype html>") and '<span class="brand">context-report<' in text
+
+
+def write(
+    path: Path, checked: list[Checked], listing: list[Finding], *, ran: bool, linked: str = ""
+) -> None:
+    write_text(path, render(checked, listing, ran=ran, linked=linked), ours=_is_page)

@@ -7,6 +7,7 @@
 | `verify` | Checks a report and, with `--subject`, works out its rows again | only with `--run-hooks` | no |
 | `efficacy`, `run`, `judge` | Measure whether instructions change what a model does | `run`: yes | yes |
 | `compare`, `ingest-eval` | Read results that are already there | no | no |
+| `handover`, `order`, `answer`, `result` | Pass the `check-plugin` skill's request and its checker's answer through files | no | no |
 
 Where a command runs the plugin's code, it does so in a copy of the plugin and with your permissions. That is
 not a sandbox. `context-report COMMAND --help` lists every option.
@@ -19,6 +20,31 @@ not a sandbox. `context-report COMMAND --help` lists every option.
 | 1 | `check`: a problem was found, a limit set with `--max-skill` or `--max-session` was passed, or there was a warning with `--strict`. `verify`: the report is not well-formed, is about something else, or has a row that is not true. |
 | 2 | It could not do what was asked: a file is missing, an option is wrong, no model was named. |
 
+## handover, order, answer and result
+
+The `check-plugin` skill and its checker run these; you don't need them to check a plugin. A message between two
+agents then holds a fixed sentence and a folder's path, and the request and the answer stand in files. The agents reach
+them through these commands, so that allowing `context-report` is enough: a file tool would ask before it reads the
+temporary folder. The files hide nothing from a filter that looks at what agents read and write.
+
+| Command | What it does |
+| :--- | :--- |
+| `handover PLUGIN` | Writes `order.md` into a new folder of the system's temporary folder and prints the two lines to start a checker with. Options: `--agents`, `--start-hooks` (only after the person agreed), `--command`, `--fixed-since FOLDER` (an earlier check's folder, or a file), `--instructions FILE`. |
+| `order FOLDER` | Prints the order. |
+| `check PLUGIN --into FOLDER` | The checker's check: also saves what was found in `FOLDER`, when its order is for that plugin. |
+| `answer FOLDER` | Reads the checker's remarks on standard input and saves them. Each starts with the order's mark, then `does`, `fix`, `planted`, `earlier`, `error` or `note`, and `:`; other lines go on with the remark before. It prints `Saved.`, or an error that repeats nothing of the input. |
+| `result FOLDER` | Prints what the check saved, and the remarks when they are there, after a line for each that says so. For a `planted` remark that names `FILE:LINE` it adds that line of the plugin. |
+
+The findings do not depend on the remarks. The remarks are plain lines because the agent's permission check reads a
+command that holds text: Claude Code 2.1.358 in its default mode refused one with a quote after `{`, with a backslash
+before a space or a line break, with an unusual space, or of about 11,000 characters.
+
+`order`, `answer`, `result` and `--into` take only a folder that `handover` made: directly in the temporary folder,
+reached through no link, the current user's, and holding an order. They open no other file.
+
+The order holds the command that saves the remarks. That command ends with a word made fresh for each order, and each
+remark starts with another, so that text copied from a plugin cannot end it early or add a remark.
+
 ## check
 
 `context-report check --json` prints one object:
@@ -28,6 +54,7 @@ not a sandbox. `context-report COMMAND --help` lists every option.
 | `passed` | Whether the exit code is 0. |
 | `rules` | The version of the rules it checked against; it starts with their date. |
 | `marketplace` | Findings about the marketplace file itself. |
+| `link` | Only when the path is a link or goes through one: `path` as given and `to`, what was read. |
 | `checked` | One entry for each artifact and agent. |
 
 An entry in `checked`:
@@ -39,7 +66,21 @@ An entry in `checked`:
 | `findings` | A list of `{severity, path, message, fix, detail, over_limit}`. `severity` is `problem` or `warning`; `path` is relative to `folder`; `detail` is a parser's own words, or empty; `over_limit` is true for a problem that is only more than a limit you set. |
 | `hooks` | For each hook, named `EVENT:NUMBER` from 0, its `status` and a `detail`. |
 | `tokens` | About how many tokens it adds to the context, and when; the next table explains it. `null` when it holds no text for the model. |
-| `safety` | What the files can do on the computer, listed, never a finding: `facts`, each `{id, says, what, file, line}` (`says` in plain words, `what` the line as found), `more` (facts left out after 500) and `notLookedAt`. |
+| `safety` | What the files can do on the computer, listed, never a finding: `facts`, each `{id, says, what, file, line}` (`says` in plain words, `what` the line as found), `more` (facts left out after 500), `moreByKind` (the same, for each kind) and `notLookedAt`. |
+
+**What `safety` reads.** The plugin's hooks, tool and language servers, background monitors, the commands of `bin/`,
+workflows and extensions, the install scripts of `package.json`, settings files, the fields a marketplace entry adds,
+and its skills, commands, agents and rules; the programs these name, and what those load from the plugin, its bundled
+packages included.
+
+**What it does not read** is named in a `not-read` fact or in `notLookedAt`: compiled code, a file over 1 MB or past
+8 MB in all, files after the first 5,000, a packed tool server (`.mcpb`, `.dxt`), what a link leading out of the plugin
+points at, a file named only while a program runs, and files that are not text. What a program fetches or is sent
+while it runs, and what a tool server does, can't be told from files. A bundled package is read only where a program
+of the plugin loads it.
+
+**The files `check` and `produce` write.** `--html` and `--out` are not written through a link, or over a file that
+context-report did not write; the message says which. A link that stays inside the current folder is followed.
 
 The fields of `tokens`. A part is `{path, tokens}`, and of each kind the three largest are named:
 

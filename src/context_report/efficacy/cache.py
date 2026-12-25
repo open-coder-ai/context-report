@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 from typing import Protocol
 
 from context_report.efficacy.core import Judge, Runner
+from context_report.terminal import printable
+from context_report.write import json_that, refusal, write_text
 
 
 def key_for(*parts: object) -> str:
@@ -37,11 +40,21 @@ class MemStore:
         self._d[key] = value
 
 
+_is_cache = json_that(
+    lambda doc: isinstance(doc, dict) and all(isinstance(v, str) for v in doc.values())
+)
+
+
 class FileStore:
     """JSON-file cache that persists across runs. Load-once, write-through on set."""
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
+        # Said before any model is paid for; the run goes on, with nothing kept for the next.
+        self.kept_out = refusal(self.path, _is_cache)
+        if self.kept_out:
+            said = f"warning: {self.kept_out}. Nothing is cached"
+            print(printable(said), file=sys.stderr)  # noqa: T201
         self._d: dict[str, str] = {}
         if self.path.exists():
             try:
@@ -54,8 +67,8 @@ class FileStore:
 
     def set(self, key: str, value: str) -> None:
         self._d[key] = value
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(self._d, sort_keys=True), encoding="utf-8")
+        if not self.kept_out:
+            write_text(self.path, json.dumps(self._d, sort_keys=True), ours=_is_cache)
 
 
 class CachingRunner:

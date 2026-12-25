@@ -4,11 +4,11 @@
 
 | Version | Supported |
 |---|---|
-| 0.6.x (latest) | yes |
+| 0.8.x (latest) | yes |
 | older | no |
 
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0. Only
-the latest `0.6.x` release is supported.
+the latest `0.8.x` release is supported.
 
 ## Reporting a vulnerability
 

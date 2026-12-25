@@ -3,15 +3,61 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
-## [Unreleased]
+## [0.8.0] - 2026-12-24
 
 ### Added
 
-- `check` lists what a plugin's files can do on your computer: hooks, tool servers, what may run without asking,
-  addresses, packages, places written outside its folder, invisible characters, a file that is downloaded and run,
-  keys that are read, a safety check turned off, a sentence that tells the agent to keep something from you.
-  Nothing is run or fetched. It is a list: it adds no warning and never changes the exit code. `--json` and
-  `--html` have it.
+- `handover` writes what a checker is to do into a file and prints two lines; `order` prints it, `check --into` saves
+  what the tool found beside it, `answer` saves the checker's remarks, and `result` prints both. The `check-plugin`
+  skill and its checker use them, so that no file tool has to open the temporary folder. A second check names the folder
+  of the first.
+- The findings are saved by the check itself: if the checker's remarks can't be saved, you still get them, and the skill
+  says that the remarks are missing. The remarks are plain marked lines, which the agent's permission check reads.
+
+### Changed
+
+- `check-plugin` and its checker hand each other files, so that a filter on messages between agents is not tripped by
+  a plugin's folder or a finding, and the checker replies `Saved.`. After a refusal by a hook or a permission rule the
+  skill stops and says so.
+- Both skills need `context-report` 0.8.0 or later.
+- For Claude Code, the warning about a skill or command without a `description` says what happens: the first line of its
+  text is shown instead. A report made by 0.7.0 or earlier that holds this warning no longer verifies: make it again.
+- The `check-plugin` skill names the largest part when used, and gives the sum only as "all parts together".
+- Each command of the skills and the checker is one program call, run where the session is, instead of a chain that
+  first makes a new empty folder. The `context-report` command takes the folder it is started in off Python's import
+  path, so that an empty or relative entry in `PYTHONPATH` loads nothing from it.
+- Text from a plugin or a finding goes into a file only with the agent's file tool.
+- After a refusal the skill quotes its exact words, and says whether it was a hook or a rule, or the agent's ordinary
+  permission question.
+
+## [0.7.0] - 2026-12-24
+
+### Added
+
+- `check` lists what a plugin's files can do on your computer: hooks, tool and language servers, background monitors,
+  commands put on the agent's shell path, install scripts, what may run without asking, addresses, packages, places
+  written outside its folder, invisible characters, a file that is downloaded and run, keys that are read, a safety
+  check turned off, a sentence that tells the agent to keep something from you. Nothing is run or fetched. It is a
+  list: it adds no warning and never changes the exit code. `--json` and `--html` have it.
+- What can run and was not read is named, with its reason. "Nothing of the kinds looked for was seen" is said only
+  when there is no such line.
+- A marketplace entry's own hooks, servers and parts are read, and so are the programs a command names and what they
+  load from the plugin.
+- Where a plugin has more facts than are listed, their number is said by kind.
+- `check` says when the path is a link and where it leads. In the GitHub Action a link out of the workspace fails.
+
+### Changed
+
+- Every file the program writes (`--html`, `--out`, a run's folder, the cache) is written beside its name and renamed,
+  never through a link and never over a file context-report did not write.
+- The digest of a folder covers the links inside it, by name and target. A report made by 0.6.0 or earlier for a
+  plugin with links no longer verifies, and `verify` says why: make it again.
+- The skills run their commands from a new empty folder.
+
+### Fixed
+
+- Front matter that stands for very much through YAML aliases is reported, whichever field holds it.
+- A manifest's `"skills": true` is reported and the check goes on, and so is a `mcpServers` of the wrong type.
 
 ## [0.6.0] - 2026-12-23
 
@@ -338,6 +384,8 @@ paired-ablation measurement, and three measurements in the paper.
   a client. Efficacy is always a `claimed` row. The tokenizer is an approximation. Coding agents
   only: Claude Code, Codex CLI, GitHub Copilot, Cursor.
 
+[0.8.0]: https://github.com/open-coder-ai/context-report/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/open-coder-ai/context-report/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/open-coder-ai/context-report/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/open-coder-ai/context-report/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/open-coder-ai/context-report/compare/v0.3.0...v0.4.0

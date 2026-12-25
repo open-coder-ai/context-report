@@ -21,6 +21,16 @@ You need Python 3.10 or later, on Linux, macOS or Windows. On Windows hooks are 
 pip install context-report
 ```
 
+> **Is it a stranger's code?** Take care before you use this plugin on it. Code you don't know can hold text and files
+> made to trick tools and AI agents, not only people. `check` reads a plugin and is built not to run it, unless you add
+> `--run` (`run: true` in the Action). `produce`, and `verify` with `--run-hooks`, do run its hooks, and `efficacy` and
+> `run` give instructions to a model. An empty list means that nothing of the kinds it looks for was seen; it doesn't
+> say that the plugin is safe.
+>
+> - Know where the code comes from and what it is, before you start.
+> - Open it in a throwaway place, such as a container or a cloud session, not beside your own files and keys.
+> - Keep this plugin up to date.
+
 ```console
 $ context-report check --run ./my-plugin
 my-plugin: plugin for claude_code
@@ -52,7 +62,8 @@ Tokens for claude_code are estimates: words and marks times 1.5, measured with o
 ```
 
 Under **What it can do on your computer**, `check` lists what it read in the plugin's files, such as the commands it runs
-and the addresses it calls; it runs nothing for this and does not see everything.
+and the addresses it calls; it runs nothing for this and does not see everything. What can run and was not read is
+named, with its reason ([what is read and what is not](docs/cli.md#check)).
 
 **`--run` runs the plugin's own code, with your permissions.** It works in a copy, so the plugin stays as it
 was, but a copy is not a sandbox: use `--run` only on code you trust. Without it, `check` only reads files.
@@ -137,7 +148,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           persist-credentials: false
-      - uses: open-coder-ai/context-report@e23ccd9cc64e47e6efb9ba6d5534d9b84c3c1f5c  # v0.6.0
+      - uses: open-coder-ai/context-report@74f867d7a049a5860a6983305feda7dbd9cf5f44  # v0.8.0
 ```
 
 Each version is named by its commit, so nobody can change what you run. For a newer one, see the

@@ -14,6 +14,7 @@ Install with `pip install context-report`.
 - `context-report check --run PATH` also starts every hook with a small test event, in a copy of the plugin.
   **This runs the plugin's own code with your permissions. Do it only for code the user trusts.** For each hook
   it says `ran`, `failed`, `broken` or `unknown`, and how much text it gave the model.
+- `check` also lists what the files can do on the computer, and names what can run and was not read.
 - `context-report check --html FILE PATH` also writes the result as a page.
 - `context-report produce` writes a report that someone else can verify, and `context-report verify REPORT
   --subject PATH --run-hooks` does so. Both run the plugin's hooks. Each row of a report is `re-derivable`

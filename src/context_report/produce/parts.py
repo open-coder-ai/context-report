@@ -12,6 +12,7 @@ from typing import Any
 
 from context_report.frontmatter import (
     FrontmatterError,
+    TooMuchError,
     claude_split,
     may_have_field,
     split,
@@ -253,7 +254,8 @@ def out_of_reach(root: Path, target: str, manifest: Any) -> list[str]:
     for kind, folders in _folders(target).items():
         if kind in (SKILL, COMMAND):
             declared = fields.get(f"{kind}s")
-            named = [declared] if isinstance(declared, str) else declared or []
+            named = [declared] if isinstance(declared, str) else declared
+            named = named if isinstance(named, list) else []
             where |= {*folders["folders"], *(n for n in named if isinstance(n, str))}
     tops = [PurePosixPath(os.path.normpath(w)) for w in where]
     links = [PurePosixPath(n) for n in links_leaving(root)]
@@ -461,6 +463,8 @@ def read_fields(text: str, target: str) -> tuple[dict[str, Any], str]:
         if target == "claude_code":
             return claude_split(text)
         return split(text)
+    except TooMuchError as exc:
+        return exc.kept, split_loosely(text)[1]
     except FrontmatterError:
         return {}, text
 

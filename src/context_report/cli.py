@@ -12,6 +12,13 @@ from typing import Any
 from context_report import __version__, terminal
 from context_report.check import add_check_parser, run_check
 from context_report.efficacy.cli import add_efficacy_parser, run_efficacy
+from context_report.handover import (
+    add_handover_parsers,
+    run_answer,
+    run_handover,
+    run_order,
+    run_result,
+)
 from context_report.produce.run import add_produce_parser, parse_env, run_produce
 from context_report.recompute import Recomputation, recompute
 from context_report.run.cli import add_run_parser, run_run
@@ -72,6 +79,7 @@ def _build_parser() -> argparse.ArgumentParser:
     add_compare_parser(subparsers)
     add_judge_parser(subparsers)
     add_ingest_eval_parser(subparsers)
+    add_handover_parsers(subparsers)
     return parser
 
 
@@ -172,6 +180,8 @@ def _human_report(
         lines.extend(f"  - {e}" for e in verification.schema_errors)
     if verification.subject_digest_matches is False:
         lines.append("subject digest MISMATCH: this report does not describe the given artifact")
+        if verification.note:
+            lines.append(verification.note)
     # Deliberately "well-formed and bound", never "good" or "passed" -- see Verification.ok.
     lines.append(f"well-formed and bound: {verification.ok}")
     if recomputation:
@@ -203,6 +213,10 @@ def main(argv: list[str] | None = None) -> int:
         "judge": run_judge,
         "compare": run_compare,
         "verify": _run_verify,
+        "handover": run_handover,
+        "answer": run_answer,
+        "order": run_order,
+        "result": run_result,
     }
     try:
         return dispatch[args.command](args)
