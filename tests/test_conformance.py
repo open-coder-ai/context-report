@@ -134,7 +134,7 @@ def test_a_hook_type_the_agent_skips_is_a_problem(tmp_path: Path) -> None:
         ("skills/s/SKILL.md", "---\nname: s\n---\n", "warning", "no `description`"),
         ("skills/s/SKILL.md", f"---\ndescription: {'x' * 1600}\n---\n", "warning", "cuts it at"),
         ("agents/a.md", "---\nname: a\n---\n", "warning", "no `description`"),
-        ("commands/c.md", "---\n[\n---\n", "warning", "no `---` block"),
+        ("commands/c.md", "---\n[\n---\n", "problem", "drops every field"),
     ],
 )
 def test_frontmatter_the_model_will_not_see(

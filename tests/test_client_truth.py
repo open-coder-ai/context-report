@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+import base64
+import json
 from pathlib import Path
 
-from context_report.produce.conformance import conformance_row
+import pytest
+
+from context_report.produce.conformance import conformance_row, findings
+from context_report.produce.parts import read_fields
 from context_report.rows import FAILED, WARNED
+
+FIXTURES = Path(__file__).parent / "fixtures"
+FRONTMATTER = json.loads((FIXTURES / "claude-frontmatter.json").read_text("utf-8"))["skills"]
 
 
 def _write(root: Path, name: str, data: bytes) -> Path:
@@ -20,6 +28,18 @@ def _plugin(root: Path, files: dict[str, bytes]) -> Path:
     for name, data in files.items():
         _write(root, name, data)
     return root
+
+
+@pytest.mark.parametrize("row", FRONTMATTER, ids=[r["shape"] for r in FRONTMATTER])
+def test_a_skill_is_a_problem_exactly_when_the_client_refuses_its_block(
+    tmp_path: Path, row: dict[str, str]
+) -> None:
+    data = row["text"].encode() if "text" in row else base64.b64decode(row["base64"])
+    _plugin(tmp_path, {f"skills/{row['shape']}/SKILL.md": data})
+    found = findings(tmp_path, "plugin", "claude_code")
+    assert any(f.severity == "problem" for f in found) == (row["client"] == "error"), found
+    if "failed to parse" in row.get("clientSaid", ""):
+        assert read_fields(data.decode(), "claude_code")[0] == {}
 
 
 def _agents(tmp_path: Path) -> Path:

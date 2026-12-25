@@ -12,6 +12,7 @@ from typing import Any
 
 from context_report.frontmatter import (
     FrontmatterError,
+    claude_split,
     may_have_field,
     split,
     split_loosely,
@@ -454,12 +455,11 @@ def field_text(meta: dict[str, Any], name: str) -> str:
 def read_fields(text: str, target: str) -> tuple[dict[str, Any], str]:
     """A part's frontmatter as this client reads it, or no fields when it reads none.
 
-    Claude Code takes the plain `key: value` lines of a block that is not valid YAML; whether the
-    others do is not documented.
+    Claude Code drops every field of a block it can't read; see `claude_split`.
     """
-    if target == "claude_code":
-        return split_loosely(text)
     try:
+        if target == "claude_code":
+            return claude_split(text)
         return split(text)
     except FrontmatterError:
         return {}, text

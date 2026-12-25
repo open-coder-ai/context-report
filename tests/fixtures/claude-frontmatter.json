@@ -1,0 +1,299 @@
+{
+ "readFrom": "claude plugin validate, Claude Code 2.1.358",
+ "skills": [
+  {
+   "shape": "amp",
+   "text": "---\nname: amp\ndescription: &convert files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "at",
+   "text": "---\nname: at\ndescription: @file converts\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "backtick",
+   "text": "---\nname: backtick\ndescription: `convert` files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "bang",
+   "text": "---\nname: bang\ndescription: !important convert files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "blank-first",
+   "text": "\n---\nname: blank-first\ndescription: Convert files\n---\nBody\n",
+   "client": "warning",
+   "clientSaid": "frontmatter: No frontmatter block found"
+  },
+  {
+   "shape": "bom",
+   "text": "﻿---\nname: bom\ndescription: Convert files\n---\nBody\n",
+   "client": "ok"
+  },
+  {
+   "shape": "brace",
+   "text": "---\nname: brace\ndescription: {Convert} files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "bracket",
+   "text": "---\nname: bracket\ndescription: [Convert] files between formats\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "close-nonl",
+   "text": "---\nname: close-nonl\ndescription: Convert files\n---",
+   "client": "ok"
+  },
+  {
+   "shape": "colon",
+   "text": "---\nname: colon\ndescription: Use when: the user asks\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "colon-2",
+   "text": "---\nname: colon-2\ndescription: Examples: user: hi, assistant: hello\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "comment",
+   "text": "---\n# comment\nname: comment\ndescription: Convert files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "crlf",
+   "text": "---\nname: crlf\r\ndescription: Convert files\r\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "dash",
+   "text": "---\nname: dash\ndescription: - Convert files\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "frontmatter: YAML frontmatter failed to parse: YAML Parse error: Unexpected token"
+  },
+  {
+   "shape": "dash-space",
+   "text": "--- \nname: dash-space\ndescription: Convert files\n---  \nBody\n",
+   "client": "ok"
+  },
+  {
+   "shape": "date",
+   "text": "---\nname: date\ndescription: Convert\nmetadata:\n  date: 2024-13-45\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "dquote-inner",
+   "text": "---\nname: dquote-inner\ndescription: \"Say \"convert\" to use it\"\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "frontmatter: YAML frontmatter failed to parse: YAML Parse error: Unexpected token"
+  },
+  {
+   "shape": "dquote-then",
+   "text": "---\nname: dquote-then\ndescription: \"Convert\" files between formats\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "frontmatter: YAML frontmatter failed to parse: YAML Parse error: Unexpected token"
+  },
+  {
+   "shape": "dup",
+   "text": "---\nname: dup\ndescription: one\ndescription: two\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "emoji",
+   "text": "---\nname: emoji\ndescription: 🚀 Convert files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "fold-colon-other",
+   "text": "---\nname: fold-colon-other\ndescription: >\n  Converts a file from one format to another. Use when someone asks to convert it.\nwhen_to_use: Use when: asked\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "frontmatter: YAML frontmatter failed to parse: YAML Parse error: Unexpected token"
+  },
+  {
+   "shape": "fold-hint2",
+   "text": "---\nname: fold-hint2\ndescription: >\n  Converts a file from one format to another. Use when someone asks to convert it.\nargument-hint: [filename] [format]\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "frontmatter: YAML frontmatter failed to parse: YAML Parse error: Unexpected token"
+  },
+  {
+   "shape": "fold-tools-star",
+   "text": "---\nname: fold-tools-star\ndescription: >-\n  Converts a file from one format to another. Use when someone asks to convert it.\nallowed-tools: *\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "frontmatter: YAML frontmatter failed to parse: YAML Parse error: Unexpected token"
+  },
+  {
+   "shape": "four-dash",
+   "text": "----\nname: four-dash\ndescription: Convert files\n----\nBody\n",
+   "client": "warning",
+   "clientSaid": "frontmatter: No frontmatter block found"
+  },
+  {
+   "shape": "gt",
+   "text": "---\nname: gt\ndescription: > Convert files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "hash",
+   "text": "---\nname: hash\ndescription: Convert files #convert\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "hr-in-desc",
+   "text": "---\nname: hr-in-desc\ndescription: Convert --- files\n---\nBody\n",
+   "client": "ok"
+  },
+  {
+   "shape": "indent",
+   "text": "---\n  name: indent\n  description: Convert files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "latin1",
+   "base64": "LS0tCm5hbWU6IGxhdGluMQpkZXNjcmlwdGlvbjogRvxyIERhdGVpZW4KLS0tCkJvZHkK",
+   "client": "ok"
+  },
+  {
+   "shape": "list-desc",
+   "text": "---\nname: list-desc\ndescription:\n  - one\n  - two\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "description: description must be a string, got array"
+  },
+  {
+   "shape": "lit-hint2",
+   "text": "---\nname: lit-hint2\ndescription: |\n  Converts a file from one format to another. Use when someone asks to convert it.\nargument-hint: [filename] [format]\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "frontmatter: YAML frontmatter failed to parse: YAML Parse error: Unexpected token"
+  },
+  {
+   "shape": "map-desc",
+   "text": "---\nname: map-desc\ndescription:\n  a: one\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "description: description must be a string, got object"
+  },
+  {
+   "shape": "merge",
+   "text": "---\nbase: &b\n  license: MIT\n<<: *b\nname: merge\ndescription: Convert files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "no-close",
+   "text": "---\nname: no-close\ndescription: Convert files\nBody\n",
+   "client": "warning",
+   "clientSaid": "frontmatter: No frontmatter block found"
+  },
+  {
+   "shape": "noblank-key",
+   "text": "---\nname: noblank-key\ndescription:Convert files\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "frontmatter: YAML frontmatter failed to parse: YAML Parse error: Unexpected token"
+  },
+  {
+   "shape": "nonascii",
+   "text": "---\nname: nonascii\ndescription: Konvertiert Dateien – für „alle“ 文件\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "none",
+   "text": "# Just a heading\nBody\n",
+   "client": "warning",
+   "clientSaid": "frontmatter: No frontmatter block found"
+  },
+  {
+   "shape": "null-desc",
+   "text": "---\nname: null-desc\ndescription:\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "num-desc",
+   "text": "---\nname: num-desc\ndescription: 42\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "pct",
+   "text": "---\nname: pct\ndescription: %convert files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "pipe",
+   "text": "---\nname: pipe\ndescription: | Convert files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "plain-cont",
+   "text": "---\nname: plain-cont\ndescription: Converts a file from one format to another. Use when someone asks to convert it.\n  And another line of it.\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "plain-cont-colon",
+   "text": "---\nname: plain-cont-colon\ndescription: Use when: the user asks\n  to convert files\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "frontmatter: YAML frontmatter failed to parse: YAML Parse error: Unexpected token"
+  },
+  {
+   "shape": "plain-cont-hint2",
+   "text": "---\nname: plain-cont-hint2\ndescription: Converts a file from one format to another. Use when someone asks to convert it.\n  And another line of it.\nargument-hint: [a] [b]\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "squote-in",
+   "text": "---\nname: squote-in\ndescription: 'It's good to convert'\n---\n# Heading\nBody text here.\n",
+   "client": "error",
+   "clientSaid": "frontmatter: YAML frontmatter failed to parse: YAML Parse error: Unexpected token"
+  },
+  {
+   "shape": "star",
+   "text": "---\nname: star\ndescription: *Convert* files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "tab",
+   "text": "---\nname: tab\ndescription:\tConvert files\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "tab-indent",
+   "text": "---\nname: tab-indent\ndescription: Convert files\nmetadata:\n\tversion: 1\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "tag",
+   "text": "---\nname: tag\ndescription: Convert files\nversion: !!python/name:os.system x\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "tools-list-bad",
+   "text": "---\nname: tools-list-bad\ndescription: Convert\nallowed-tools: Bash(git add:*), Bash(git status:*)\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "tools-q",
+   "text": "---\nname: tools-q\ndescription: Convert\nallowed-tools: [Read, Write] and more\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "trail-dots",
+   "text": "---\nname: trail-dots\ndescription: Convert files\n...\n---\n# Heading\nBody text here.\n",
+   "client": "ok"
+  },
+  {
+   "shape": "upper",
+   "text": "---\nName: X\nDescription: Convert files\n---\n# Heading\nBody text here.\n",
+   "client": "warning",
+   "clientSaid": "description: No description in frontmatter, so Claude won't see this skill listed in local sessions"
+  },
+  {
+   "shape": "utf16",
+   "base64": "//4tAC0ALQAKAG4AYQBtAGUAOgAgAHUAdABmADEANgAKAGQAZQBzAGMAcgBpAHAAdABpAG8AbgA6ACAAQwBvAG4AdgBlAHIAdAAgAGYAaQBsAGUAcwAKAC0ALQAtAAoAQgBvAGQAeQAKAA==",
+   "client": "warning",
+   "clientSaid": "frontmatter: No frontmatter block found"
+  },
+  {
+   "shape": "yamlend",
+   "text": "---\nname: yamlend\ndescription: Convert files\n...\nBody\n",
+   "client": "warning",
+   "clientSaid": "frontmatter: No frontmatter block found"
+  }
+ ]
+}

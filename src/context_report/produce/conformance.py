@@ -11,7 +11,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from context_report.frontmatter import FrontmatterError, split
+from context_report.frontmatter import FrontmatterError, UnreadableError, claude_split, split
 from context_report.produce import matcher, static
 from context_report.produce.discover import (
     Bundle,
@@ -35,7 +35,6 @@ from context_report.produce.parts import (
     field_text,
     hooks_inside,
     parts_of,
-    read_fields,
 )
 from context_report.produce.paths import (
     TOO_LARGE,
@@ -506,6 +505,9 @@ def _description_findings(
     `alone` is an agent's file checked by itself: a project's or a user's agent needs a name and a
     description, while a plugin's is taken under its file's name.
     """
+    if target == "claude_code" and isinstance(meta.get("description"), (list, dict)):
+        text = "`description` is not text, so Claude Code drops it"
+        return [problem(name, text, "write it as one line of text")]
     missing = [f for f in ("name", "description") if not field_text(meta, f)]
     if alone and part.kind == AGENT and target == "claude_code" and missing:
         fields = " and ".join(f"`{f}`" for f in missing)
@@ -533,20 +535,29 @@ def _description_findings(
 
 def _part_findings(part: Part, name: str, target: str, *, alone: bool) -> list[Finding]:
     """What a skill, command or agent file's frontmatter gets wrong."""
+    claude = target == "claude_code"
     try:
         if too_large(part.path):
             return [problem(name, TOO_LARGE, "shorten it")]
-        text = part.path.read_text("utf-8")
+        # Claude Code reads a file that is not UTF-8 all the same.
+        text = part.path.read_text("utf-8", errors="replace" if claude else "strict")
     except (OSError, UnicodeDecodeError):
         return [problem(name, "is missing or is not UTF-8 text", "add it as a UTF-8 file")]
     if part.kind == COMMAND and not text.startswith("---"):
         return []  # a command may be plain text
     try:
-        meta, _ = split(text)
+        meta, _ = (claude_split if claude else split)(text)
+    except UnreadableError as exc:
+        return [
+            problem(
+                name,
+                "the `---` block at the top can't be parsed, so Claude Code drops every field in "
+                "it, the name and description too",
+                "make it valid YAML: quote a value that holds `: `, quotes or brackets",
+                str(exc).splitlines()[0],
+            )
+        ]
     except FrontmatterError as exc:
-        meta, _ = read_fields(text, target)
-        if field_text(meta, "description"):  # this client reads it all the same
-            return _description_findings(part, name, meta, target, alone=alone)
         return [
             warning(
                 name,
