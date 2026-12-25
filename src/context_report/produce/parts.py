@@ -337,7 +337,8 @@ def parts_of(subject: Path, subject_kind: str, target: str, manifest: Any = None
     if subject_kind == "subagent":
         return [Part(AGENT, subject)]
     if subject_kind == "instruction-file":
-        return [Part(TEXT, subject)]
+        # A rule file says in its own front matter whether it is in every session.
+        return [Part(RULE if subject.suffix.lower() == ".mdc" else TEXT, subject)]
     if subject_kind == "mcp-server":
         return [Part(TEXT, p) for p in _files(subject, "*.json")]
     if subject_kind == "hook":

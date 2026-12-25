@@ -10,7 +10,8 @@ from typing import Any
 
 from context_report.produce import discover
 from context_report.produce.findings import Finding, problem
-from context_report.produce.paths import inside
+from context_report.produce.parts import read_fields
+from context_report.produce.paths import inside, too_large
 
 DEFAULT_TARGET = "claude_code"
 #: A manifest that only one target reads, so finding it says who the plugin is for.
@@ -26,6 +27,8 @@ _OWN_MANIFEST = {
 def kind_of(path: Path) -> str:
     """What this path is, from its own files; a ValueError says how to name it instead."""
     if path.is_file():
+        if path.suffix.lower() == ".md" and _is_agent_file(path):
+            return "subagent"
         if path.suffix.lower() in (".md", ".mdc"):
             return "instruction-file"
         raise ValueError(f"{path}: not a plugin, skill or Markdown file; name its --kind")
@@ -40,6 +43,17 @@ def kind_of(path: Path) -> str:
         f"{path}: found no plugin manifest, SKILL.md, hooks/ or skills/ here; name its --kind, or "
         "point at the plugin's own folder"
     )
+
+
+def _is_agent_file(path: Path) -> bool:
+    """A file in an `agents` folder whose front matter describes it."""
+    if path.resolve().parent.name != "agents" or too_large(path):
+        return False
+    try:
+        text = path.read_text("utf-8", errors="replace")
+    except OSError:
+        return False
+    return bool(read_fields(text, DEFAULT_TARGET)[0].get("description"))
 
 
 def _root_manifest_targets(path: Path) -> list[str]:

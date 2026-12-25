@@ -27,6 +27,7 @@ from context_report.produce.discover import (
     handlers_in,
     hooks_in,
     load_json,
+    manifests_in,
     no_dot_slash,
     read_bundle,
     unread_hooks,
@@ -641,7 +642,8 @@ def findings(
     for part in parts_of(subject, subject_kind, target, manifest):
         if part.kind in (SKILL, COMMAND, AGENT):
             name = part.path.relative_to(subject).as_posix() if subject.is_dir() else subject.name
-            alone = subject_kind == "subagent"
+            # An agent's file in a plugin's own folder is that plugin's.
+            alone = subject_kind == "subagent" and not manifests_in(subject.resolve().parents[1])
             out.extend(_part_findings(part, name, target, alone=alone))
     if subject_kind == "skill" and not file_inside(subject, "SKILL.md"):
         out.append(problem("SKILL.md", why_not(subject, "SKILL.md"), "add it"))
