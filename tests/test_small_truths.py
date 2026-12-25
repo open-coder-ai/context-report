@@ -42,3 +42,16 @@ def test_a_skill_linked_from_outside_is_said_to_be_left_out_of_the_count(tmp_pat
     (root / "skills" / "s").symlink_to(other / "skills" / "s")
     [said] = check(root).tokens["notCounted"]
     assert said == "what skills/s leads to, outside the plugin; Claude Code may read it"
+
+
+def test_a_matcher_for_anything_is_every_tool_call(tmp_path: Path) -> None:
+    command = '{"type": "command", "command": "true"}'
+    hooks = f'{{"hooks": {{"PreToolUse": [{{"matcher": ".*", "hooks": [{command}]}}]}}}}'
+    assert "before every tool call" in _said(_plugin(tmp_path, {"hooks/hooks.json": hooks}))
+
+
+def test_what_monitors_print_is_named_as_not_counted(tmp_path: Path) -> None:
+    monitors = '[{"name": "m", "command": "tail -f log", "description": "d"}]'
+    root = _plugin(tmp_path, {"monitors/monitors.json": monitors})
+    said = check(root).tokens["notCounted"]
+    assert said == ["what the plugin's monitors print, which reaches the session"]

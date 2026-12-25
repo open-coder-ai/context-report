@@ -447,6 +447,9 @@ def uncounted(subject: Path, subject_kind: str, target: str, manifest: Any = Non
         and holds_something(own)
     )
     if target == "claude_code":
+        given = manifest.get("monitors") if isinstance(manifest, dict) else None
+        if given or file_inside(Path(subject), "monitors/monitors.json"):
+            out.append("what the plugin's monitors print, which reaches the session")
         out.extend(
             f"{name}, which this plugin forces on, so it is in every session"
             for name in _forced_styles(Path(subject))
