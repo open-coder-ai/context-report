@@ -115,10 +115,7 @@ def look(
     if len(names) == MAX_WALKED:
         reader.not_read(names[-1], why.TOO_MANY)
     unread_facts(seen, reader)
-    silent = sum(p.kind == AGENT for p in parts) and _without_tools(reader, parts)
-    if silent:
-        what = f"{silent} helper agents name no tools, so they get all the session has"
-        seen.fact("agent-tools", what, "", 0, f"{silent} helper agents get every tool you have")
+    _tools_left_open(seen, reader, parts)
     sends = {(f["file"], f["line"]) for f in seen.facts.values() if f["id"] == "net-out"}
     facts = [
         f
@@ -162,14 +159,28 @@ def _hidden_as_one(facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [*(f for f in facts if f["id"] != "hidden-text"), one]
 
 
-def _without_tools(reader: Reader, parts: list[Part]) -> int:
-    count = 0
+def _tools_left_open(seen: Seen, reader: Reader, parts: list[Part]) -> None:
+    """Say of the helper agents that name no tools which ones they get."""
+    named_none = _without_tools(reader, parts) if any(p.kind == AGENT for p in parts) else []
+    if silent := named_none.count(False):
+        what = f"{silent} helper agents name no tools, so they get all the session has"
+        seen.fact("agent-tools", what, "", 0, f"{silent} helper agents get every tool you have")
+    if ruled := named_none.count(True):
+        what = f"{ruled} helper agents name no tools, only ones they may not use"
+        said = f"{ruled} helper agents get every tool you have except those they rule out"
+        seen.fact("agent-tools", what, "", 0, said)
+
+
+def _without_tools(reader: Reader, parts: list[Part]) -> list[bool]:
+    """For each agent that names no tools, whether it names some it may not use."""
+    found = []
     for part in parts:
         path = file_inside(reader.root, reader.name_of(part.path)) if part.kind == AGENT else None
         if path and path.stat().st_size <= MAX_FILE:
             meta, _ = split_loosely(path.read_text("utf-8", errors="replace"))
-            count += "tools" not in meta
-    return count
+            if "tools" not in meta:
+                found.append(bool(meta.get("disallowedTools")))
+    return found
 
 
 def told(looked: dict[str, Any], most: int) -> Iterator[str]:

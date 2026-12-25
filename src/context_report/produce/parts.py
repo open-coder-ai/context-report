@@ -446,7 +446,41 @@ def uncounted(subject: Path, subject_kind: str, target: str, manifest: Any = Non
         and own.is_dir()
         and holds_something(own)
     )
+    if target == "claude_code":
+        out.extend(
+            f"{name}, which this plugin forces on, so it is in every session"
+            for name in _forced_styles(Path(subject))
+        )
+        if away := _within_the_marketplace(
+            Path(subject), out_of_reach(Path(subject), target, manifest)
+        ):
+            out.append(f"what {named(away)} leads to, outside the plugin; Claude Code may read it")
     return out
+
+
+def _within_the_marketplace(plugin: Path, away: list[str]) -> list[str]:
+    """Of the links out of the plugin, those that stay in the marketplace that holds it, as one to
+    a sibling plugin's skill does: an installed plugin gets what they lead to."""
+    own = plugin.resolve()
+    listing = ".claude-plugin/marketplace.json"
+    root = next((d for d in [own, *own.parents][:5] if os.path.isfile(d / listing)), None)
+    if root is None:
+        return []
+    return [n for n in away if inside(root, os.path.relpath((own / n).resolve(), root))]
+
+
+def _forced_styles(root: Path) -> list[str]:
+    """The output styles of the default folder that say `force-for-plugin: true`."""
+    folder = inside(root, "output-styles")
+    if folder is None or not folder.is_dir():
+        return []
+    return [
+        f"output-styles/{p.name}"
+        for p in sorted(folder.glob("*.md"))
+        if file_inside(root, f"output-styles/{p.name}")
+        and field_text(read_fields(_text_of(p), "claude_code")[0], "force-for-plugin").lower()
+        in _YES
+    ]
 
 
 def field_text(meta: dict[str, Any], name: str) -> str:
