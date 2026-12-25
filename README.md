@@ -202,6 +202,7 @@ the output says so when these rules are more than 90 days old.
   work, such as the reason why it refuses a call.
 - What comes into the context through the tools a skill makes the agent use: files it reads, output of commands.
 - What a hook says that is no command, such as a web address or a prompt. The output names it as not counted.
+- What files that an instruction file imports add to a session. They are not counted yet, and the output does not say so.
 - Whether a hook it cannot follow works. It is listed as "can't tell", never counted as working.
 - Whether a hook starts on Windows. It notices a script that a command written for Windows names and that is
   missing, not whether a command meant for a Unix shell works there.
