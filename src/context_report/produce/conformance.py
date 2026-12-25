@@ -83,6 +83,28 @@ def rules_age(today: date | None = None) -> int:
     return ((today or datetime.now(timezone.utc).date()) - read_on).days
 
 
+def _names_it(declared: Any, folder: Path) -> bool:
+    """Whether the manifest sends the agent into this folder, which it then reads."""
+    paths = declared if isinstance(declared, list) else [declared]
+    where = folder.as_posix()
+    return any(
+        isinstance(p, str) and f"{posixpath.normpath(p)}/".startswith(f"{where}/") for p in paths
+    )
+
+
+def _for_gemini(root: Path, doc: HooksDoc) -> bool:
+    """Whether this is Gemini CLI's own hooks file: beside its manifest, and every command in it
+    starts from the variable only Gemini sets. Its event names are right for that agent."""
+    commands = [
+        handler.get("command") for _, entry in event_entries(doc) for handler in handlers_in(entry)
+    ]
+    return (
+        file_inside(root, "gemini-extension.json")
+        and bool(commands)
+        and all(isinstance(c, str) and "${extensionPath}" in c for c in commands)
+    )
+
+
 def _manifest_findings(root: Path, bundle: Bundle, target: str, *, listed: bool) -> list[Finding]:
     path = bundle.manifest_path
     if path is None:
@@ -116,7 +138,8 @@ def _manifest_findings(root: Path, bundle: Bundle, target: str, *, listed: bool)
                 f"move it to {d}/ at the top of the plugin",
             )
             for d in _PLUGIN_FOLDERS
-            if (own := inside(root, folder / d)) is not None
+            if not _names_it(bundle.manifest.get(d), folder / d)
+            and (own := inside(root, folder / d)) is not None
             and own.is_dir()
             and holds_something(own)
         )
@@ -244,7 +267,10 @@ def _entries_finding(source: str, event: str, entries: Any) -> Finding | None:
     return None
 
 
-def _doc_findings(doc: HooksDoc, rules: dict[str, Any], target: str) -> list[Finding]:
+def _doc_findings(
+    doc: HooksDoc, rules: dict[str, Any], target: str, *, names: bool = True
+) -> list[Finding]:
+    """What is wrong with one hooks document. `names` says whether to judge its event names."""
     if not isinstance(doc.body, dict):
         return [problem(doc.source, "is not a JSON object", 'write it as {"hooks": {...}}')]
     wrapped = "hooks" in doc.body
@@ -265,7 +291,8 @@ def _doc_findings(doc: HooksDoc, rules: dict[str, Any], target: str) -> list[Fin
     for event, entries in events.items():
         if not wrapped and not isinstance(entries, list):
             continue  # a stamp such as Cursor's `version`, not an event
-        out.append(_event_finding(doc.source, event, rules, target))
+        if names:
+            out.append(_event_finding(doc.source, event, rules, target))
         out.append(_entries_finding(doc.source, event, entries))
     counts: dict[str, int] = {}
     for event, entry in event_entries(doc):
@@ -636,7 +663,8 @@ def findings(
         out.extend(_declared_part_findings(subject, bundle, target))
         out.extend(_mcp_findings(subject, bundle, target))
         for doc in bundle.docs:
-            out.extend(_doc_findings(doc, rules, target))
+            own = not _for_gemini(subject, doc)
+            out.extend(_doc_findings(doc, rules, target, names=own))
             out.extend(_module_findings(subject, doc, rules))
         out.extend(unread_hooks(name) for name in bundle.unread_parts)
         out.extend(_matcher_findings(bundle.docs, rules, target))
