@@ -113,8 +113,19 @@ class ForbiddenCall:
 class TabsIndent:
     name = "tabs-indent"
 
+    #: What turns down the word that follows it in the same part of a sentence.
+    _NOT: ClassVar[str] = (
+        r"(?i)\b(?:no|not|never|avoid|don'?t|without|instead of|over|than)\b[^.,;]{0,30}"
+    )
+
     def applies(self, rule: str) -> bool:
-        return bool(re.search(r"(?i)\btabs?\b", rule))
+        """Only a rule that asks for tabs; one the other way round is left to the model."""
+        spaces = re.search(r"(?i)\bspaces?\b", rule)
+        if not re.search(r"(?i)\btabs?\b", rule) or not (spaces or re.search("(?i)indent", rule)):
+            return False
+        if re.search(self._NOT + r"\btabs?\b", rule):
+            return False
+        return not spaces or bool(re.search(self._NOT + r"\bspaces?\b", rule))
 
     def obeys(self, rule: str, code: str) -> bool:
         indented = [ln for ln in code.splitlines() if ln[:1] in (" ", "\t")]
