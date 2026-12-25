@@ -118,11 +118,13 @@ wrote the plugin never marks its own work:
 | Copilot | `copilot plugin marketplace add open-coder-ai/context-report`, then `copilot plugin install context-report@context-report` | `/check-plugin` |
 | Cursor | In Customize, choose **From GitHub Repository** and import `open-coder-ai/context-report`. | `/check-plugin` |
 
-To update or remove the Claude Code plugin, in the terminal:
+To update the Claude Code plugin, in the terminal, then restart Claude Code:
 
-    # update
+    claude plugin marketplace update context-report
     claude plugin update context-report@context-report
-    # remove
+
+To remove it, in the terminal:
+
     claude plugin uninstall context-report@context-report
 
 The agent uses the `context-report` command, and offers to install it if it is missing. A second skill,
