@@ -155,15 +155,26 @@ def entry_of(plugin: Path, target: str) -> tuple[dict[str, Any], str] | None:
         if listing:
             stamp = os.stat(root / listing)
             key = (root, listing, stamp.st_mtime_ns, stamp.st_size)
-            if entry := _listed(key, bare=info["bare_sources"]).get(own):
-                return entry, listing
+            if entries := _listed(key, bare=info["bare_sources"]).get(own):
+                return entries[0], listing
         if os.path.exists(root / ".git"):
             break
     return None
 
 
+def entries_of(root: Path, plugin: Path, target: str) -> list[dict[str, Any]]:
+    """Every entry of the marketplace in `root` that lists this folder for this agent."""
+    info = discover.layout(target) or {}
+    listing = next((n for n in info.get("marketplaces", []) if os.path.isfile(root / n)), None)
+    if not listing:
+        return []
+    stamp = os.stat(root / listing)
+    key = (root.resolve(), listing, stamp.st_mtime_ns, stamp.st_size)
+    return _listed(key, bare=info["bare_sources"]).get(plugin.resolve(), [])
+
+
 @lru_cache(maxsize=4)
-def _listed(key: tuple[Path, str, int, int], *, bare: bool) -> dict[Path, dict[str, Any]]:
+def _listed(key: tuple[Path, str, int, int], *, bare: bool) -> dict[Path, list[dict[str, Any]]]:
     """The folders a marketplace file lists, read once however many of them are checked.
 
     `key` is its folder, its name, and when and how long it was written.
@@ -176,10 +187,10 @@ def _listed(key: tuple[Path, str, int, int], *, bare: bool) -> dict[Path, dict[s
     metadata = doc.get("metadata")
     base = metadata.get("pluginRoot") if isinstance(metadata, dict) else None
     base = base if isinstance(base, str) else None
-    found: dict[Path, dict[str, Any]] = {}
+    found: dict[Path, list[dict[str, Any]]] = {}
     for entry in entries:
         if path := _local_plugin(root, entry, base, bare=bare)[0]:
-            found.setdefault(path, entry)
+            found.setdefault(path, []).append(entry)
     return found
 
 

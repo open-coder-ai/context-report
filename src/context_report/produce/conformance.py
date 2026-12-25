@@ -602,6 +602,19 @@ def _part_findings(part: Part, name: str, target: str, *, alone: bool) -> list[F
     return _description_findings(part, name, meta, target, alone=alone)
 
 
+def entry_findings(root: Path, doc: HooksDoc, target: str) -> list[Finding]:
+    """What is wrong with hooks written outside the plugin, in its marketplace entry."""
+    rules = facts("rules").get(target)
+    if rules is None:
+        return []
+    hooks = hooks_in(Bundle(None, None, (doc,), ()))
+    return [
+        *_doc_findings(doc, rules, target),
+        *_matcher_findings((doc,), rules, target),
+        *_hook_findings(root, hooks, target),
+    ]
+
+
 def findings(
     subject: Path, subject_kind: str, target: str, *, listed: bool = False
 ) -> list[Finding]:
