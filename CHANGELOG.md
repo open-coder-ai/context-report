@@ -3,6 +3,10 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Per in-toto convention, `0.X` versions are major: fields may change until 1.0.
 
+## [Unreleased]
+
+- context-report is no longer developed; 0.8.1 is the last version.
+
 ## [0.8.1] - 2026-12-25
 
 ### Changed

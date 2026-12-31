@@ -1,5 +1,13 @@
 <img src="https://raw.githubusercontent.com/open-coder-ai/context-report/main/docs/figures/cover.svg" width="100%" alt="context-report cover: the question 'Does your plugin really run?', the labels Ran, Failed, Broken and Can't tell, and an example hook whose script is there but which ends with an error when it is run.">
 
+> **No longer developed (December 2026).** The last version, 0.8.1, can still be installed and used. It gets no more fixes, not even for security, and what it knows about Claude Code, Codex, Copilot and Cursor will go out of date.
+>
+> **Why we stopped.** We tried it on 12 public plugins, 6 of them with a fault that their authors repaired later. It found 2 of the 6 and raised no false alarm. Claude Code's built-in check found one of these two as well. That is too little, and we know of no current outside user.
+>
+> **What to use instead.** For a Claude Code plugin, run `claude plugin validate ./my-plugin`. To see how many tokens an installed plugin adds, run `claude plugin details my-plugin`. Then read each hook and each script it starts, or ask an agent and check its claims. Look for a missing file, a script without execute permission, and a path that only works on your computer: `validate` reports none of these.
+>
+> Thank you to the two people who tried it and told us what was missing.
+
 # context-report
 
 **What does your plugin put in the agent's context, and does it really run?**
