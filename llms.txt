@@ -1,5 +1,6 @@
 # context-report
 
+> No longer developed since December 2026; the last version, 0.8.1, can still be used.
 > A command-line tool that measures what an AI agent plugin, skill or instruction file adds to the agent's
 > context, and finds what is broken in it and how to fix it, for Claude Code, Codex, Copilot and Cursor. It can
 > start the plugin's hooks to see whether they really run and what they tell the model. It uses no AI model for
